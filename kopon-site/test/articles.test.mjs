@@ -167,8 +167,8 @@ const fakeNet = ({ reddit = 'ok', youtubeKey = false } = {}) => async (url, init
   if (url.includes('oauth.reddit.com')) { assert.equal(init.headers.Authorization, 'Bearer tok'); return j({ data: { children: [{ data: { title: 'OAuth post', score: 10, created_utc: NOW / 1000 - H, permalink: '/r/LiverpoolFC/comments/9/' } }] } }); }
   if (url.includes('reddit.com')) return reddit === 'ok' ? j({ data: { children: [] } }) : j({}, 403);
   if (url.includes('api.bsky.app')) return j({ posts: [{ uri: 'at://d/app.bsky.feed.post/z', author: { handle: 'f.bsky.social' }, record: { text: 'Liverpool!', createdAt: new Date(NOW - 1000).toISOString() }, likeCount: 1 }] });
-  if (url.includes('googleapis.com/youtube/v3/search')) return j({ items: [{ id: { videoId: 'k1' } }] });
-  if (url.includes('googleapis.com/youtube/v3/videos')) return j({ items: [{ id: 'k1', snippet: { title: 'Key video', channelTitle: 'Ch', publishedAt: '2026-12-04T09:00:00Z' }, statistics: { viewCount: '77' } }] });
+  if (url.includes('googleapis.com/youtube/v3/search')) return j({ items: [{ id: { videoId: 'k1' } }, { id: { videoId: 'k2' } }] });
+  if (url.includes('googleapis.com/youtube/v3/videos')) return j({ items: [{ id: 'k1', snippet: { title: 'Key video: Liverpool reaction', channelTitle: 'Ch', publishedAt: '2026-12-04T09:00:00Z' }, statistics: { viewCount: '77' } }, { id: 'k2', snippet: { title: 'Chelsea 2-1 Crystal Palace | HIGHLIGHTS', channelTitle: 'Chelsea Football Club', publishedAt: '2026-12-04T09:00:00Z' }, statistics: { viewCount: '999999' } }] });
   if (url.includes('youtube.com/feeds')) return new Response('<feed><entry><yt:videoId>f1</yt:videoId><title>Feed video</title><published>2026-12-04T10:00:00Z</published><media:statistics views="5"/></entry></feed>');
   return new Response('<rss><channel></channel></rss>', { status: 200 });
 };
@@ -183,7 +183,7 @@ test('trends: each source reports how it got on, and one failing never stops the
   const k = await gatherTrends({ fetchImpl: fakeNet(), config, now: NOW, env: { REDDIT_CLIENT_ID: 'id', REDDIT_CLIENT_SECRET: 'secret', YOUTUBE_API_KEY: 'yk' } });
   assert.equal(k.sources.reddit.via, 'Reddit API');
   assert.deepEqual(k.reddit.map((p) => p.title), ['OAuth post']);
-  assert.deepEqual(k.youtube.map((v) => [v.title, v.views]), [['Key video', 77]]);
+  assert.deepEqual(k.youtube.map((v) => [v.title, v.views]), [['Key video: Liverpool reaction', 77]], 'other clubs\' videos are left out');
   const bad = await gatherTrends({ fetchImpl: fakeNet(), config, now: NOW, env: { REDDIT_CLIENT_ID: 'id', REDDIT_CLIENT_SECRET: 'wrong' } });
   assert.equal(bad.sources.reddit.ok, false);
 });
