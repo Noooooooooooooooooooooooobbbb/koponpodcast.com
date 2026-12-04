@@ -2,7 +2,7 @@
 title: Trey Nyoni signs new Liverpool deal: faith in youth rewarded
 date: 2026-12-04
 summary: Trey Nyoni, 19, has signed a new long-term Liverpool contract, reported to run to 2032. Why it matters, and what fans are saying.
-status: draft
+status: published
 preview: 8d5748bec4215443
 sources:
   - ESPN | https://www.espn.co.uk/football/story/_/id/50684392/trey-nyoni-liverpool-ngumoha
@@ -21,7 +21,7 @@ On the eve of a trip to Stamford Bridge, Liverpool have delivered some genuinely
 
 It is easy to forget how quickly this has happened. Nyoni arrived from Leicester City as a 16-year-old in September 2023 and made his debut off the bench in an FA Cup tie against Southampton in February 2024. For a while he was the classic "one for the future" name, the lad you hoped to see in the cup and on pre-season tours.
 
-That changed this summer. According to ESPN, he caught Iraola's eye on the club's pre-season tour of the United States, and he has since helped fill the gap left by Curtis Jones's move to Inter Milan. ESPN puts his tally this season at 17 appearances in all competitions, and he reached another landmark along the way with his first Liverpool goal, in the Champions League against Fenerbahçe. Sports Mole notes he has now made 37 appearances for the club in total and has recently won his first England Under-21 caps.
+That changed this summer. According to ESPN, he caught Iraola's eye on the club's pre-season tour of the United States, and he has since helped fill the gap left by Curtis Jones's move to Inter Milan. ESPN puts his tally this season at 17 appearances in all competitions. Those 17 games add up to 804 minutes, which works out at about 47 minutes a game, so he is still being managed carefully and has plenty of room to grow into the side. He reached another landmark along the way with his first Liverpool goal, in the Champions League against Fenerbahçe. Sports Mole notes he has now made 37 appearances for the club in total and has recently won his first England Under-21 caps.
 
 What stands out when you watch him is the composure. He has been asked to play a slightly deeper role this season, as Hayters TV points out, and he has taken to it like someone who has been doing it for years rather than months.
 
