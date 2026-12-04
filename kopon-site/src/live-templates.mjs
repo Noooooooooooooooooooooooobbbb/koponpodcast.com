@@ -16,7 +16,7 @@ export function livePage(ctx) {
   const nextLine = next ? `<p class="lede">Next: <strong>${esc(next.home.shortName || next.home.name)} v ${esc(next.away.shortName || next.away.name)}</strong>, ${esc(next.comp || '')}, ${esc(ukWhen(next.date, next.tbc))}.</p>` : '';
   const content = `
 <div class="wrap page-head">
-<p class="crumbs"><a href="/">Home</a> / Live</p>
+<p class="crumbs"><a href="/">Home</a> / Live match centre</p>
 <h1 class="page-title">Live match centre</h1>
 <p class="lede">Every Liverpool match as it happens: the score, goals, cards and substitutions, live stats and the line-ups. It updates by itself, so there's no need to refresh.</p>
 </div>
@@ -35,6 +35,10 @@ export function livePage(ctx) {
 <div id="lv-stats"></div>
 </section>
 </div>
+<section class="block lv-graphics" id="lv-graphics" aria-labelledby="lv-g-h" hidden>
+<h2 class="h2" id="lv-g-h">Match graphics</h2>
+<div id="lv-g"></div>
+</section>
 <section class="block lv-lineups" id="lv-lineups" aria-labelledby="lv-xi-h" hidden>
 <h2 class="h2" id="lv-xi-h">Line-ups</h2>
 <div class="chips lv-tabs" id="lv-tabs" role="group" aria-label="Choose a team"></div>

@@ -73,7 +73,7 @@ function boxscore(e) {
     ].map(([name, v]) => ({ name, displayValue: String(v), label: name })) , _shots: shots, _goals: goals };
   };
   const H = mk(e._h, e._hs), A = mk(e._a, e._as);
-  const commentary = [], rosters = [];
+  const commentary = [], rosters = [], keyEvents = [];
   for (const [side, opp] of [[H, A], [A, H]]) {
     const nm = side.team.displayName, who = PLAYERS[side.team.id] || PLAYERS.default;
     const scorers = Array.from({ length: side._goals }, () => pick(who));
@@ -84,10 +84,24 @@ function boxscore(e) {
       const starter = i < 11;
       return { athlete: { id: String(side.team.id === '364' ? jersey * 7 : 9000 + i), displayName: name }, jersey: String(jersey), formationPlace: starter ? String(i + 1) : '0', position: { abbreviation: pos }, starter, subbedIn: !starter && i < 13, subbedOut: starter && i === 10, plays: i === 10 || i === 11 ? [{ substitution: true, clock: { displayValue: "65'" } }] : [], stats };
     }) });
-    for (const s of scorers) commentary.push({ text: `Goal! ${H.team.displayName} 1, ${A.team.displayName} 0. ${s} (${nm}) right footed shot ${pick(SPOTS)} to the bottom left corner.` });
-    for (let s = side._goals; s < side._shots; s++) commentary.push({ text: `Attempt ${pick(['missed', 'saved', 'blocked'])}. ${pick(who)} (${nm}) ${rnd() < 0.2 ? 'header' : 'left footed shot'} ${pick(SPOTS)}${rnd() < 0.2 ? ' following a corner' : ''} misses to the left.` });
+    const at = (k, n) => { const min = 3 + ((k * 37 + n * 11) % 88); return { time: { value: min * 60, displayValue: `${min}'` }, play: { team: { displayName: nm }, fieldPositionX: 72 + ((k * 13 + n * 7) % 27), fieldPositionY: 22 + ((k * 29 + n * 17) % 56) } }; };
+    const kind = side === H ? 0 : 1;
+    scorers.forEach((s, k) => {
+      const c = at(k, kind);
+      c.play.type = { type: 'goal' };
+      commentary.push({ ...c, text: `Goal! ${H.team.displayName} 1, ${A.team.displayName} 0. ${s} (${nm}) right footed shot ${pick(SPOTS)} to the bottom left corner.` });
+      keyEvents.push({ id: `g${kind}${k}`, type: { type: 'goal', text: 'Goal' }, scoringPlay: true, clock: { displayValue: c.time.displayValue }, period: { number: 1 }, team: { id: side.team.id }, participants: [{ athlete: { displayName: s } }] });
+    });
+    for (let s = side._goals; s < side._shots; s++) {
+      const c = at(s, kind), what = pick(['missed', 'saved', 'blocked']);
+      c.play.type = { type: { missed: 'shot-off-target', saved: 'shot-on-target', blocked: 'shot-blocked' }[what] };
+      commentary.push({ ...c, text: `Attempt ${what}. ${pick(who)} (${nm}) ${rnd() < 0.2 ? 'header' : 'left footed shot'} ${pick(SPOTS)}${rnd() < 0.2 ? ' following a corner' : ''} misses to the left.` });
+    }
   }
-  return { rosters, boxscore: { teams: [H, A].map(({ _shots, _goals, ...t }) => t) }, header: { competitions: [{ competitors: [{ id: e._h, score: String(e._hs) }, { id: e._a, score: String(e._as) }] }] }, commentary };
+  commentary.sort((a, b) => a.time.value - b.time.value);
+  keyEvents.sort((a, b) => parseInt(a.clock.displayValue, 10) - parseInt(b.clock.displayValue, 10));
+  const comp = (id, ha, sc) => ({ id, homeAway: ha, team: team(id), score: String(sc) });
+  return { rosters, keyEvents, boxscore: { teams: [H, A].map(({ _shots, _goals, ...t }) => t) }, header: { competitions: [{ date: e.date, status: { type: { state: 'post', completed: true, shortDetail: 'FT' } }, competitors: [comp(e._h, 'home', e._hs), comp(e._a, 'away', e._as)] }] }, commentary };
 }
 function previewSummary(e) {
   const h2h = [{ gameDate: '2026-03-01T15:00Z', homeTeamId: e._h, awayTeamId: e._a, homeTeamScore: '2', awayTeamScore: '1', leagueName: LEAGUES[e._slug] }, { gameDate: '2025-10-05T15:00Z', homeTeamId: e._a, awayTeamId: e._h, homeTeamScore: '1', awayTeamScore: '1', leagueName: LEAGUES[e._slug] }];

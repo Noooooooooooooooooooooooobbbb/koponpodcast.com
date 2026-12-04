@@ -19,6 +19,7 @@ export function snapshot(ms) {
   comp.date = new Date(LIVE_KICKOFF).toISOString().replace(/:00\.000Z$/, 'Z');
   const happened = (k) => Date.parse(k.wallclock) - realKo <= ms;
   sum.keyEvents = ms < 0 ? [] : sum.keyEvents.filter(happened);
+  sum.commentary = ms < 0 ? [] : (sum.commentary || []).filter((c) => Date.parse(c.play.wallclock) - realKo <= ms);
   // the clock
   let status;
   if (ms < 0) status = { type: { name: 'STATUS_SCHEDULED', state: 'pre', completed: false, description: 'Scheduled', detail: 'Sat, November 8th at 12:30 PM EST', shortDetail: '11/8 - 12:30 PM EST' } };

@@ -33,6 +33,13 @@ export default {
   // Tell Bing & co. about new pages straight after each build (IndexNow). false to turn off.
   indexNow: true,
 
+  // ── Nightly articles: what fans are talking about (/api/trends) ──────────
+  // YouTube channels whose newest videos and view counts are checked (when no YOUTUBE_API_KEY is set).
+  // Find a channel's id on its "About" page (Share channel → Copy channel ID): it starts with UC.
+  trends: {
+    youtubeChannels: [{ name: 'Liverpool FC', id: 'UC9LQwHZoucFT94I2h6JOcjw' }],
+  },
+
   // Text in show notes after which listing excerpts stop (boilerplate)
   excerptStopMarkers: ['YNWA!! KOP ON YOUTUBE', 'KOP ON YOUTUBE', '“Kop On!” is a podcast'],
 

@@ -64,11 +64,28 @@
       sort();
     });
     var setPressed = function (group, btn) { group.querySelectorAll('.chip').forEach(function (c) { c.setAttribute('aria-pressed', String(c === btn)); }); };
+    // position and competition filters work together
+    var pos = '', comp = '';
+    var filter = function () {
+      Array.prototype.forEach.call(tbody.rows, function (r) {
+        var c = r.getAttribute('data-comp');
+        r.hidden = (!!pos && r.getAttribute('data-pos') !== pos) || (c !== null && c !== comp);
+      });
+    };
     document.querySelectorAll('.player-tools [data-pos]').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        var pos = btn.getAttribute('data-pos');
+        pos = btn.getAttribute('data-pos');
         setPressed(btn.parentNode, btn);
-        Array.prototype.forEach.call(tbody.rows, function (r) { r.hidden = !!pos && r.getAttribute('data-pos') !== pos; });
+        filter();
+      });
+    });
+    var compNote = document.getElementById('players-comp');
+    document.querySelectorAll('.player-tools [data-comp]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        comp = btn.getAttribute('data-comp');
+        setPressed(btn.parentNode, btn);
+        filter();
+        if (compNote) compNote.textContent = comp ? 'This season, ' + btn.textContent + ' only.' : 'This season, all competitions.';
       });
     });
     document.querySelectorAll('.player-tools [data-mode]').forEach(function (btn) {

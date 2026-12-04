@@ -40,7 +40,7 @@ const fixtureFetch = async (url, init) => {
   return new Response(await readFile(f, 'utf8'));
 };
 
-const env = { KOPON_FEED_FILE: feedFile };
+const env = { KOPON_FEED_FILE: feedFile, KOPON_ARTICLES_DIR: opt('--articles', join(here, 'fixtures/articles')) };
 if (args.includes('--no-news')) env.KOPON_SKIP_NEWS = '1';
 if (args.includes('--no-stats')) env.KOPON_SKIP_STATS = '1';
 if (!args.includes('--stats-no-keys')) { env.FOOTBALL_DATA_KEY = 'fd-test-key'; env.API_FOOTBALL_KEY = 'af-test-key'; }

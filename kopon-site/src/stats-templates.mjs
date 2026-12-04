@@ -3,6 +3,7 @@
 import { esc, jsonForScript, slugify } from '../lib/text.mjs';
 import { layout, commentsBlock } from './templates.mjs';
 import { featureLinks } from './feature-templates.mjs';
+import { lastXISection, pickTeamSection } from './match-templates.mjs';
 
 // ---- formatting ----------------------------------------------------------------------
 const UK = (opts) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', ...opts });
@@ -49,7 +50,8 @@ function resultsList(ctx) {
   const us = ctx.stats.team;
   return `<ul class="results">${list.map((r) => {
     const [h, a, hs, as] = r.home ? [us, r.opp, r.gf, r.ga] : [r.opp, us, r.ga, r.gf];
-    return `<li class="result">${badge(r.r)}<span class="rs-teams"><span class="rs-team${r.home ? ' us' : ''}">${esc(h.shortName || h.name)}</span><span class="rs-score">${esc(num(hs))}–${esc(num(as))}</span><span class="rs-team${r.home ? '' : ' us'}">${esc(a.shortName || a.name)}</span></span><span class="rs-meta">${esc(compName(r.comp))} · <time datetime="${esc(r.date)}">${esc(fmtDay(r.date))}</time></span></li>`;
+    const inner = `${badge(r.r)}<span class="rs-teams"><span class="rs-team${r.home ? ' us' : ''}">${esc(h.shortName || h.name)}</span><span class="rs-score">${esc(num(hs))}–${esc(num(as))}</span><span class="rs-team${r.home ? '' : ' us'}">${esc(a.shortName || a.name)}</span></span><span class="rs-meta">${esc(compName(r.comp))} · <time datetime="${esc(r.date)}">${esc(fmtDay(r.date))}</time>${r.report ? '<span class="rs-go"> · Shot map &amp; stats →</span>' : ''}</span>`;
+    return r.report ? `<li class="result has-link"><a href="/stats/matches/${esc(r.report)}/">${inner}</a></li>` : `<li class="result">${inner}</li>`;
   }).join('')}</ul>`;
 }
 
@@ -126,7 +128,8 @@ function rankRows(ctx) {
 // [key, heading, title, per-90 allowed, decimals]
 const PLAYER_COLS = [
   ['apps', 'Apps', 'Appearances (starts in brackets)'], ['mins', 'Mins', 'Minutes played'],
-  ['goals', 'G', 'Goals', true], ['assists', 'A', 'Assists', true], ['shots', 'Sh', 'Shots', true], ['shotsOn', 'SoT', 'Shots on target', true],
+  ['goals', 'G', 'Goals', true], ['xg', 'xG', 'Expected goals: the chance quality of his shots', true], ['assists', 'A', 'Assists', true], ['xa', 'xA', 'Expected assists: the chance quality of the shots he set up', true],
+  ['shots', 'Sh', 'Shots', true], ['shotsOn', 'SoT', 'Shots on target', true], ['bc', 'BC', 'Big chances: shots worth 0.3 xG or more', true],
   ['keyPasses', 'KP', 'Key passes (passes that led to a shot)', true], ['passPct', 'Pass%', 'Pass accuracy'], ['dribbles', 'Drb', 'Successful dribbles', true],
   ['tackles', 'Tkl', 'Tackles', true], ['ints', 'Int', 'Interceptions', true], ['duelsWonPct', 'Duel%', 'Duels won'], ['yellow', 'YC', 'Yellow cards'], ['red', 'RC', 'Red cards'], ['rating', 'Rating', 'Average match rating (out of 10)'],
 ];
@@ -142,33 +145,36 @@ function playersSection(ctx) {
   };
   const cols = PLAYER_COLS.filter(([k]) => ps.some((p) => p[k] != null));
   const espn = ctx.stats.playersSource === 'ESPN';
+  const comps = espn ? (ctx.stats.playerComps || []).filter((c) => c.players?.length) : [];
   const per90 = (p, k) => (p.mins ? (p[k] / p.mins) * 90 : 0);
   const cell = (p, [k, , , p90]) => {
     let v = p[k], txt = v == null ? '–' : String(v);
     if (k === 'apps') txt = `${p.apps} (${p.starts})`;
     if (k === 'passPct' || k === 'duelsWonPct') txt = v == null ? '–' : `${v}%`;
     if (k === 'rating') txt = v == null ? '–' : v.toFixed(2);
+    if ((k === 'xg' || k === 'xa') && v != null) txt = v.toFixed(1);
     if (k === 'mins') txt = v.toLocaleString('en-GB');
     return `<td data-v="${esc(v ?? -1)}"${p90 ? ` data-p90="${esc(per90(p, k).toFixed(2))}" data-tot="${esc(txt)}"` : ''}>${esc(txt)}</td>`;
   };
   return `<section class="block" aria-labelledby="players-h">
 <div class="section-head"><h2 id="players-h">Player stats</h2></div>
-<p class="fine">This season, all competitions.</p>
+<p class="fine players-comp" id="players-comp" aria-live="polite">This season, all competitions.</p>
 <div class="leaders">
-${lead('Goals', 'goals')}${lead('Assists', 'assists')}${lead('Key passes', 'keyPasses')}${espn ? lead('Shots on target', 'shotsOn') : ''}${lead('Dribbles', 'dribbles')}${lead('Tackles', 'tackles')}${espn ? lead('Saves', 'saves') : ''}${lead(espn ? 'Kop On rating' : 'Best rating', 'rating', (v) => v.toFixed(2), regular.length ? regular : ps, (v) => v != null)}
+${lead('Goals', 'goals')}${espn ? lead('Chance quality (xG)', 'xg', (v) => v.toFixed(1)) : ''}${lead('Assists', 'assists')}${lead('Key passes', 'keyPasses')}${espn ? lead('Shots on target', 'shotsOn') : ''}${lead('Dribbles', 'dribbles')}${lead('Tackles', 'tackles')}${espn ? lead('Saves', 'saves') : ''}${lead(espn ? 'Kop On rating' : 'Best rating', 'rating', (v) => v.toFixed(2), regular.length ? regular : ps, (v) => v != null)}
 </div>
 <div class="player-tools">
 <div class="chips" role="group" aria-label="Show players by position"><button type="button" class="chip" data-pos="" aria-pressed="true">All</button>${Object.entries(POS).filter(([p]) => ps.some((x) => x.pos === p)).map(([p, s]) => `<button type="button" class="chip" data-pos="${esc(p)}" aria-pressed="false">${esc(s)}</button>`).join('')}</div>
+${comps.length ? `<div class="chips" role="group" aria-label="Competition"><button type="button" class="chip" data-comp="" aria-pressed="true">All competitions</button>${comps.map((c, i) => `<button type="button" class="chip" data-comp="${i + 1}" aria-pressed="false">${esc(c.name)}</button>`).join('')}</div>` : ''}
 <div class="chips" role="group" aria-label="Numbers shown"><button type="button" class="chip" data-mode="tot" aria-pressed="true">Totals</button><button type="button" class="chip" data-mode="p90" aria-pressed="false">Per 90 mins</button></div>
 </div>
 <div class="table-wrap" data-allow-scroll><table class="players" id="players-table">
 <caption class="visually-hidden">Player stats this season. Select a column heading to sort.</caption>
 <thead><tr><th scope="col" class="c-player"><button type="button" class="sort" data-sort="name">Player</button></th><th scope="col"><abbr title="Position">Pos</abbr></th>${cols.map(([k, h, t]) => `<th scope="col" aria-sort="${k === 'mins' ? 'descending' : 'none'}"><button type="button" class="sort" data-sort="${esc(k)}" title="${esc(t)}">${esc(h)}</button></th>`).join('')}</tr></thead>
-<tbody>${ps.map((p) => `<tr data-pos="${esc(p.pos)}" data-mins="${esc(p.mins)}"><th scope="row" class="c-player" data-v="${esc(p.name)}">${esc(p.name)}</th><td>${esc(POS[p.pos] || p.pos || '–')}</td>${cols.map((c) => cell(p, c)).join('')}</tr>`).join('')}</tbody>
+<tbody>${[[0, ps], ...comps.map((c, i) => [i + 1, c.players.filter((p) => p.mins > 0)])].map(([ci, list]) => list.map((p) => `<tr data-pos="${esc(p.pos)}" data-mins="${esc(p.mins)}"${comps.length ? ` data-comp="${ci || ''}"` : ''}${ci ? ' hidden' : ''}><th scope="row" class="c-player" data-v="${esc(p.name)}">${esc(p.name)}</th><td>${esc(POS[p.pos] || p.pos || '–')}</td>${cols.map((c) => cell(p, c)).join('')}</tr>`).join('')).join('')}</tbody>
 </table></div>
 <p class="fine p90-note" hidden>Per 90 minutes: players with fewer than 270 minutes are listed last when sorting, so short cameos don't top the table.</p>
 <p class="fine player-key">${cols.filter(([k, h]) => h.length <= 6 && h.toLowerCase() !== k).map(([, h, t]) => `<span><b>${esc(h)}</b> ${esc(t.toLowerCase())}</span>`).join(' · ')}.</p>
-<p class="fine">${espn ? 'Worked out from ESPN line-ups and match stats. Minutes are estimated from substitution times, and the rating is Kop On\'s own (goals, assists, shots, saves, clean sheets, results and cards).' : 'Source: API-Football.'}</p>
+<p class="fine">${espn ? 'Worked out from ESPN line-ups, match stats and commentary. Minutes are estimated from substitution times. xG, xA, big chances and key passes are Kop On\'s own estimates from where each shot was taken and who set it up, and the rating is Kop On\'s own (goals, assists, shots, saves, clean sheets, results and cards).' : 'Source: API-Football.'}</p>
 </section>`;
 }
 
@@ -288,7 +294,8 @@ export function previewPage(ctx, p) {
   const hn = p.home.shortName || p.home.name, an = p.away.shortName || p.away.name;
   const title = `${hn} v ${an}`;
   const path = `/stats/${p.slug}/`;
-  const desc = `${title} preview (${compName(p.comp)}, ${fmtDay(p.date)}): form, team news, head to head, stats and talking points.`;
+  const desc = `${title} preview (${compName(p.comp)}, ${fmtDay(p.date)}): form, team news, last line-ups, head to head, stats and talking points.`;
+  const pick = pickTeamSection(ctx, p);
   const content = `
 <div class="wrap page-head">
 <p class="crumbs"><a href="/">Home</a> / <a href="/stats/">Stats</a> / Preview</p>
@@ -297,7 +304,6 @@ export function previewPage(ctx, p) {
 <p class="match-meta"><time datetime="${esc(p.tbc ? String(p.date).slice(0, 10) : p.date)}">${esc(p.tbc ? `${fmtDay(p.date)}, kick-off time to be confirmed` : `${fmtDay(p.date)}, ${fmtTime(p.date)} UK time`)}</time>${p.venue ? ` · ${esc(p.venue)}` : ''}</p>
 </div>
 <div class="wrap preview">
-${ctx.stats?.fans?.lineup?.matchId === p.id ? `<p class="fz-band fz-inline"><span class="kicker">Fan zone</span><a href="/fans/lineup/">Pick your XI for this match →</a></p>` : ''}
 ${ctx.stats?.next?.[0]?.id === p.id ? `<p class="fz-band fz-inline"><span class="kicker">Live</span><a href="/live/">Follow this match live: score, action and stats →</a></p>` : ''}
 ${p.points?.length ? `<section class="block first" aria-labelledby="tp-h"><h2 class="h2" id="tp-h">Talking points</h2><ul class="points">${p.points.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></section>` : ''}
 ${p.error ? '<p class="stats-empty">Some of the numbers for this match could not be fetched; they will appear after the next update.</p>' : ''}
@@ -306,6 +312,8 @@ ${p.error ? '<p class="stats-empty">Some of the numbers for this match could not
 <section class="block" aria-labelledby="news-h"><h2 class="h2" id="news-h">Team news</h2>
 <div class="two"><div><h3 class="h3">${esc(hn)}</h3>${newsList(p.out?.home)}</div><div><h3 class="h3">${esc(an)}</h3>${newsList(p.out?.away)}</div></div>
 <p class="fine">${newsCredit(p)}</p></section>
+${pick}
+${lastXISection(ctx, p)}
 ${seasonCompare(p)}
 ${leagueCompare(ctx, p)}
 ${tableSnippet(ctx, p)}
@@ -321,5 +329,5 @@ ${commentsBlock(ctx.comments, { pageId: `match-${p.id}`, url: config.siteUrl + p
     competitor: [{ '@type': 'SportsTeam', name: p.home.name }, { '@type': 'SportsTeam', name: p.away.name }],
     ...(p.venue ? { location: { '@type': 'Place', name: p.venue, address: p.venue } } : {}),
   };
-  return layout(ctx, { path, active: '/stats/', title: `${title} preview`, description: desc, stats: true, jsonLd: [ld] }, content);
+  return layout(ctx, { path, active: '/stats/', title: `${title} preview`, description: desc, stats: true, preview: !!pick, jsonLd: [ld] }, content);
 }

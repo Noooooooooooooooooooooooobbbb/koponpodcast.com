@@ -19,10 +19,13 @@ import { esc, slugify } from '../lib/text.mjs';
 import { newsOptions } from '../lib/news.mjs';
 import * as T from '../src/templates.mjs';
 import { statsPage, previewPage } from '../src/stats-templates.mjs';
+import { matchPage, reportPath } from '../src/match-templates.mjs';
 import { fansHub, lineupPage, ratingsPage, fansJson, ratePath } from '../src/fans-templates.mjs';
 import { livePage } from '../src/live-templates.mjs';
 import { featurePage, featurePath } from '../src/feature-templates.mjs';
 import features from '../content/features.mjs';
+import { loadArticles, articlePath, previewPath } from '../lib/articles.mjs';
+import { articlePage, articlesIndex } from '../src/article-templates.mjs';
 import { buildStats } from '../lib/stats/index.mjs';
 import { episodeArt } from '../lib/art.mjs';
 import { changedUrls } from '../lib/indexnow.mjs';
@@ -75,7 +78,7 @@ async function buildAssets(outDir, config) {
     assets[name] = `/assets/${name}?v=${hash(buf)}`;
   }
   // modules before the files that import them (their addresses carry a version)
-  for (const name of ['site.css', 'player.js', 'search.js', 'comments.js', 'editor.js', 'stats.js', 'news-render.js', 'news.js', 'fans-core.js', 'fans-ui.js', 'lineup.js', 'ratings.js', 'live-core.js', 'live.js', 'live-strip.js']) {
+  for (const name of ['site.css', 'player.js', 'search.js', 'comments.js', 'editor.js', 'stats.js', 'news-render.js', 'news.js', 'fans-core.js', 'fans-ui.js', 'lineup.js', 'ratings.js', 'live-core.js', 'match-graphics.js', 'preview.js', 'live.js', 'live-strip.js']) {
     let text = await readFile(join(srcDir, name), 'utf8');
     text = text.replace(/from '\.\/([\w-]+\.js)'/g, (m, dep) => (assets[dep] ? `from '${assets[dep]}'` : m));
     await writeFile(join(outDir, 'assets', name), text);
@@ -280,7 +283,10 @@ export async function build(options = {}) {
 
   const ownPhotos = await copyOwnPhotos(outDir, config, log);
   const stats = await loadStats(config, live, fetchImpl, env, builtAt, log, ownPhotos);
-  const ctx = { config, show, episodes, news, assets, comments, builtAt, stats: stats.data, features };
+  // Kop On! articles (content/articles/*.md): published ones are listed; drafts only get a private preview page
+  const articles = await loadArticles(env.KOPON_ARTICLES_DIR || join(ROOT, 'content/articles'));
+  for (const p of articles.problems) console.warn(`  article ${p.file} left out: ${p.problems.join('; ')}`);
+  const ctx = { config, show, episodes, news, assets, comments, builtAt, stats: stats.data, features, articles: articles.published };
 
   await writeOut(outDir, 'index.html', T.homePage(ctx));
   await writeOut(outDir, 'episodes/index.html', T.episodesPage(ctx));
@@ -298,6 +304,11 @@ export async function build(options = {}) {
   } catch (err) {
     console.warn(`  stats pages failed (${err.message}); publishing a placeholder`);
     await writeOut(outDir, 'stats/index.html', statsPage({ ...ctx, stats: null }));
+  }
+  // A page for each recent result (one failing never stops the others)
+  const reports = [];
+  for (const r of stats.data?.reports || []) {
+    try { await writeOut(outDir, `${reportPath(r).slice(1)}index.html`, matchPage(ctx, r)); reports.push(r); } catch (err) { console.warn(`  match page ${r.slug} failed (${err.message}); left out`); }
   }
   // Written stats features (content/features.mjs); one that fails is left out and the rest of the site still publishes
   const featurePages = [];
@@ -320,6 +331,10 @@ export async function build(options = {}) {
     await writeOut(outDir, 'data/fans.json', fansJson(plain));
     ratePages = [];
   }
+  await writeOut(outDir, 'articles/index.html', articlesIndex(ctx, articles.published));
+  for (const a of articles.published) await writeOut(outDir, `${articlePath(a).slice(1)}index.html`, articlePage(ctx, a, { more: articles.published }));
+  for (const a of articles.drafts) await writeOut(outDir, `${previewPath(a).slice(1)}index.html`, articlePage(ctx, a, { draft: true, more: articles.published }));
+  if (articles.published.length || articles.drafts.length) console.log(`  articles: ${articles.published.length} published, ${articles.drafts.length} draft${articles.drafts.length === 1 ? '' : 's'}${articles.problems.length ? `, ${articles.problems.length} with problems (left out)` : ''}`);
   await writeOut(outDir, 'live/index.html', livePage(ctx));
   await writeOut(outDir, '404.html', T.notFoundPage(ctx));
   await writeOut(outDir, 'editor/index.html', T.editorPage(ctx));
@@ -331,7 +346,9 @@ export async function build(options = {}) {
   const urls = [
     ['/', episodes[0].dateIso], ['/episodes/', episodes[0].dateIso], ['/news/', today], ['/live/', today], ['/stats/', today], ['/community/', today],
     ...previews.map((p) => [`/stats/${p.slug}/`, today]),
+    ...reports.map((r) => [reportPath(r), String(r.date).slice(0, 10)]),
     ...featurePages.map((f) => [featurePath(f), f.date]),
+    ['/articles/', articles.published[0]?.date || today], ...articles.published.map((a) => [articlePath(a), a.date]),
     ['/fans/', today], ['/fans/lineup/', today], ...ratePages.map((p) => [p, today]),
     ...config.rooms.map((r) => [`/community/${r.slug}/`, today]),
     ...episodes.map((ep) => [`/episodes/${ep.slug}/`, ep.dateIso, ep.art]),
@@ -339,13 +356,13 @@ export async function build(options = {}) {
   const day = (d) => String(d || today).slice(0, 10);
   // Episode artwork is listed too, so it can appear in image search
   await writeOut(outDir, 'sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${urls.map(([u, d, img]) => `  <url><loc>${esc(config.siteUrl + u)}</loc><lastmod>${day(d)}</lastmod>${img ? `<image:image><image:loc>${esc(img)}</image:loc></image:image>` : ''}</url>`).join('\n')}\n</urlset>\n`);
-  await writeOut(outDir, 'robots.txt', `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /editor/\nDisallow: /stats-cache.json\n\nSitemap: ${config.siteUrl}/sitemap.xml\n`);
+  await writeOut(outDir, 'robots.txt', `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /editor/\nDisallow: /articles/preview/\nDisallow: /stats-cache.json\n\nSitemap: ${config.siteUrl}/sitemap.xml\n`);
   // Read by the scheduled checker to decide whether a rebuild is needed
   // Pages for search engines to look at again (sent by the scheduled check once this build is live)
-  const indexNow = changedUrls({ siteUrl: config.siteUrl, live, episodes, everyBuild: ['/', '/episodes/', '/news/', '/live/', '/stats/', ...previews.map((p) => `/stats/${p.slug}/`), '/fans/', '/fans/lineup/', ...ratePages] });
+  const indexNow = changedUrls({ siteUrl: config.siteUrl, live, episodes, everyBuild: ['/', '/episodes/', '/news/', '/articles/', ...articles.published.filter((a) => (builtAt - Date.parse(`${a.date}T00:00:00Z`)) < 3 * 86400000).map(articlePath), '/live/', '/stats/', ...previews.map((p) => `/stats/${p.slug}/`), ...reports.filter((r) => builtAt - Date.parse(r.date) < 3 * 86400000).map(reportPath), '/fans/', '/fans/lineup/', ...ratePages] });
   await writeOut(outDir, 'site-status.json', JSON.stringify({ builtAt: builtAt.toISOString(), indexNow, signature, count: episodes.length, latestGuid: episodes[0].guid, latestTitle: episodes[0].title, slugs: Object.fromEntries(episodes.map((e) => [e.guid, e.slug])), shortsFeedIds: shorts.feedIds, shorts: shorts.all, nextKickoff: stats.data && !stats.data.stale ? stats.data.nextKickoff || null : null, inPlay: stats.data && !stats.data.stale ? stats.data.inPlay || null : null }, null, 2));
 
-  log(`  wrote ${episodes.length + 9 + config.rooms.length + previews.length + ratePages.length} pages to ${outDir}`);
+  log(`  wrote ${episodes.length + 9 + config.rooms.length + previews.length + reports.length + ratePages.length} pages to ${outDir}`);
   return { episodes, news, outDir, assets, stats: stats.data };
 }
 

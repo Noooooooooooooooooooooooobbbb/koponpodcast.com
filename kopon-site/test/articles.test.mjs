@@ -1,0 +1,199 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, writeFile, readdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { markdown, inline, plainText } from '../lib/markdown.mjs';
+import { parseArticle, checkArticle, loadArticles } from '../lib/articles.mjs';
+import { redditPosts, blueskyPosts, youtubeFromFeed, gatherTrends } from '../lib/trends.mjs';
+import { handleTrends } from '../netlify/functions/trends.mjs';
+import config from '../site.config.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const FIX = join(here, 'fixtures/articles');
+
+// ---- Markdown ------------------------------------------------------------------------------------
+test('markdown: headings, emphasis, lists, quotes, dividers', () => {
+  const h = markdown('## Big\n\n### Small\n\nSome **bold** and *italic* text\nacross lines.\n\n- one\n- two\n\n1. first\n2. second\n\n> Quote line\n> — @fan on [Bluesky](https://bsky.app/x)\n\n---\n\nEnd.');
+  assert.match(h, /<h2>Big<\/h2>/);
+  assert.match(h, /<h3>Small<\/h3>/);
+  assert.match(h, /<p>Some <strong>bold<\/strong> and <em>italic<\/em> text across lines\.<\/p>/);
+  assert.match(h, /<ul><li>one<\/li><li>two<\/li><\/ul>/);
+  assert.match(h, /<ol><li>first<\/li><li>second<\/li><\/ol>/);
+  assert.match(h, /<blockquote><p>Quote line<\/p><footer>@fan on <a href="https:\/\/bsky.app\/x" target="_blank" rel="noopener noreferrer">Bluesky<\/a><\/footer><\/blockquote>/);
+  assert.match(h, /<hr>/);
+});
+
+test('markdown: never lets HTML or unsafe links through', () => {
+  const h = markdown('<script>alert(1)</script>\n\n[x](javascript:alert(1)) [y](http://plain.example) [z](/stats/) <img src=x onerror=alert(1)>\n\n# not a heading');
+  assert.doesNotMatch(h, /<script|<img|javascript:|href="http:/);
+  assert.match(h, /&lt;script&gt;/);
+  assert.match(h, /<a href="\/stats\/">z<\/a>/, 'site links open in the same tab');
+  assert.match(h, /<p># not a heading<\/p>/);
+  assert.equal(inline('[a "b"](https://e.com/?q="x")'), 'a &quot;b&quot;', 'quotes in an address make it unsafe');
+  assert.equal(inline('a & b'), 'a &amp; b');
+  assert.equal(inline('5*3 and 2*4'), '5*3 and 2*4', 'lone stars stay stars');
+  assert.equal(plainText('## Hi [there](https://x.com) **you**'), 'Hi there you');
+});
+
+// ---- Articles ------------------------------------------------------------------------------------
+const words = (n) => Array.from({ length: n }, (_, i) => `word${i}`).join(' ');
+const good = (over = {}) => ({ slug: 'a-b', fileDate: '2026-12-04', title: 'T', date: '2026-12-04', summary: 'S', status: 'draft', preview: 'abcdef0123456789', image: '', sources: [{ name: 'A', url: 'https://a.com' }, { name: 'B', url: 'https://b.com' }], body: words(300), ...over });
+
+test('articles: a good article passes, and each rule catches its problem', () => {
+  assert.deepEqual(checkArticle(good()), []);
+  const cases = [
+    [{ slug: '' }, /file name/], [{ title: 'x'.repeat(111) }, /title/], [{ date: '4 Dec' }, /date must/], [{ date: '2026-12-05' }, /must match/],
+    [{ summary: 'x'.repeat(156) }, /summary/], [{ summary: '' }, /summary/], [{ status: 'live' }, /status/], [{ preview: 'ABC' }, /preview/],
+    [{ image: 'http://x.com/a.jpg' }, /image/], [{ body: words(100) }, /too short/], [{ body: words(2100) }, /too long/],
+    [{ sources: [{ name: 'A', url: 'https://a.com' }] }, /two sources/], [{ sources: [{ name: 'A', url: 'https://a.com' }, { name: 'B', url: 'http://b.com' }] }, /https address/],
+    [{ body: `${words(300)} <b>x</b>` }, /no HTML/], [{ body: `# Title\n\n${words(300)}` }, /## or ###/], [{ body: `${words(300)} [a](www.x.com)` }, /must start with/],
+  ];
+  for (const [over, re] of cases) assert.match(checkArticle(good(over)).join(' | '), re, JSON.stringify(over).slice(0, 60));
+});
+
+test('articles: front matter is read, including sources and quoted values', () => {
+  const a = parseArticle('---\ntitle: "Quoted: title"\ndate: 2026-12-04\nsummary: Hi | there\nstatus: Published\npreview: abcdef0123456789\nsources:\n  - BBC Sport | https://bbc.co.uk/x\n  - Echo | https://e.co.uk\n---\n\nBody **here**.\n', '2026-12-04-quoted-title.md');
+  assert.equal(a.title, 'Quoted: title');
+  assert.equal(a.slug, 'quoted-title');
+  assert.equal(a.status, 'published');
+  assert.equal(a.summary, 'Hi | there');
+  assert.deepEqual(a.sources, [{ name: 'BBC Sport', url: 'https://bbc.co.uk/x' }, { name: 'Echo', url: 'https://e.co.uk' }]);
+  assert.equal(a.body, 'Body **here**.');
+  assert.throws(() => parseArticle('no front matter', 'x.md'), /must start/);
+  assert.equal(parseArticle('---\r\ntitle: Windows\r\n---\r\nBody', 'x.md').title, 'Windows', 'Windows line endings');
+});
+
+test('articles: the fixture folder loads into published, drafts and problems', async () => {
+  const { published, drafts, problems } = await loadArticles(FIX);
+  assert.deepEqual(published.map((a) => a.slug), ['liverpools-midfield-is-finally-clicking']);
+  assert.deepEqual(drafts.map((a) => a.slug), ['team-news-and-what-it-means']);
+  assert.deepEqual(problems.map((p) => p.file), ['2026-10-21-broken-article.md']);
+  assert.deepEqual(await loadArticles(join(FIX, 'missing')), { published: [], drafts: [], problems: [] });
+});
+
+test('articles: the command line makes, checks, publishes and unpublishes', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'kopon-art-'));
+  const run = (...a) => execFileSync(process.execPath, [join(here, '../scripts/article.mjs'), ...a], { env: { ...process.env, KOPON_ARTICLES_DIR: dir }, encoding: 'utf8' });
+  const made = JSON.parse(run('new', 'Salah’s 300th goal: what it means', '--date', '2026-12-04'));
+  assert.equal(made.slug, 'salah-s-300th-goal-what-it-means');
+  assert.match(made.preview, /^https:\/\/koponpodcast\.com\/articles\/preview\/[a-f0-9]{16}\/$/);
+  // the template itself isn't valid until it's written
+  assert.throws(() => run('check'), /Command failed/);
+  const again = JSON.parse(run('new', 'Salah’s 300th goal: what it means', '--date', '2026-12-04'));
+  assert.equal(again.slug, 'salah-s-300th-goal-what-it-means-2', 'a second article with the same headline gets its own address');
+  assert.notEqual(again.preview, made.preview);
+  // fill the first one in properly, delete the second
+  const text = (await readFile(made.file, 'utf8')).replace('summary: ', 'summary: A fine summary.').replace('  - Source name | https://', '  - BBC | https://bbc.co.uk/sport\n  - Echo | https://liverpoolecho.co.uk').replace('Write the article here.', words(300));
+  await writeFile(made.file, text);
+  const { unlink } = await import('node:fs/promises'); await unlink(again.file);
+  assert.match(run('check'), /DRAFT/);
+  assert.match(run('publish', made.slug), /Published: https:\/\/koponpodcast\.com\/articles\/salah-s-300th-goal-what-it-means\//);
+  assert.match(await readFile(made.file, 'utf8'), /\nstatus: published\n/);
+  assert.match(run('list'), /PUBLISHED/);
+  assert.match(run('unpublish', made.slug), /Back to draft/);
+  assert.throws(() => run('publish', 'nope'), /Command failed/);
+  assert.throws(() => run('new', 'X', '--date', 'tomorrow'), /Command failed/);
+  assert.equal((await readdir(dir)).length, 1);
+});
+
+test('articles: the built site has the article, the hidden draft, and keeps the broken one out', async () => {
+  const out = await mkdtemp(join(tmpdir(), 'kopon-site-'));
+  execFileSync(process.execPath, [join(here, 'build-fixture-site.mjs'), '--out', out, '--no-stats'], { encoding: 'utf8', stdio: 'pipe' });
+  const page = await readFile(join(out, 'articles/liverpools-midfield-is-finally-clicking/index.html'), 'utf8');
+  assert.match(page, /<h1 class="page-title" id="art-h">Liverpool&#39;s midfield is finally clicking<\/h1>|<h1 class="page-title" id="art-h">Liverpool's midfield is finally clicking<\/h1>/);
+  assert.match(page, /"@type":"NewsArticle"/);
+  assert.doesNotMatch(page, /noindex/);
+  assert.match(page, /<blockquote>/);
+  const draft = await readFile(join(out, 'articles/preview/fedcba9876543210/index.html'), 'utf8');
+  assert.match(draft, /Draft: not published/);
+  assert.match(draft, /<meta name="robots" content="noindex/);
+  assert.doesNotMatch(draft, /NewsArticle/);
+  assert.match(draft, /Team news &amp; what it means/);
+  await assert.rejects(readFile(join(out, 'articles/team-news-and-what-it-means/index.html')), 'a draft has no public address');
+  await assert.rejects(readFile(join(out, 'articles/broken-article/index.html')));
+  const sitemap = await readFile(join(out, 'sitemap.xml'), 'utf8');
+  assert.match(sitemap, /\/articles\/liverpools-midfield-is-finally-clicking\//);
+  assert.doesNotMatch(sitemap, /articles\/preview|team-news-and-what/);
+  assert.match(await readFile(join(out, 'robots.txt'), 'utf8'), /Disallow: \/articles\/preview\//);
+  const list = await readFile(join(out, 'articles/index.html'), 'utf8');
+  assert.match(list, /midfield is finally clicking/);
+  assert.doesNotMatch(list, /Team news/);
+  const home = await readFile(join(out, 'index.html'), 'utf8');
+  assert.match(home, /Latest from Kop On!/);
+  assert.doesNotMatch(home, /fedcba9876543210/);
+  assert.match(await readFile(join(out, 'news/index.html'), 'utf8'), /Kop On! articles/);
+  for (const f of ['index.html', 'articles/index.html', 'sitemap.xml']) assert.doesNotMatch(await readFile(join(out, f), 'utf8'), /fedcba9876543210/, `${f} must not reveal the draft`);
+});
+
+// ---- Trends --------------------------------------------------------------------------------------
+const NOW = Date.parse('2026-12-04T20:00:00Z');
+const H = 3600;
+
+test('trends: Reddit posts are filtered and ranked', () => {
+  const kids = [
+    { title: 'Match thread', score: 900, stickied: true, created_utc: NOW / 1000 - H },
+    { title: 'Old', score: 5000, created_utc: NOW / 1000 - 50 * H },
+    { title: 'NSFW', score: 4000, over_18: true, created_utc: NOW / 1000 - H },
+    { title: 'Second', score: 300, created_utc: NOW / 1000 - 2 * H, permalink: '/r/LiverpoolFC/comments/2/', is_self: true, selftext: 'text', author: 'b', num_comments: 9 },
+    { title: 'First', score: 800, created_utc: NOW / 1000 - 3 * H, permalink: '/r/LiverpoolFC/comments/1/', url: 'https://bbc.co.uk/x', author: 'a', link_flair_text: 'News' },
+  ].map((data) => ({ data }));
+  const p = redditPosts({ data: { children: kids } }, NOW);
+  assert.deepEqual(p.map((x) => x.title), ['First', 'Second']);
+  assert.equal(p[0].url, 'https://www.reddit.com/r/LiverpoolFC/comments/1/');
+  assert.equal(p[0].link, 'https://bbc.co.uk/x');
+  assert.equal(p[0].author, 'u/a');
+  assert.equal(p[1].link, '');
+});
+
+test('trends: Bluesky posts are de-duplicated, on-topic and safe', () => {
+  const post = (uri, text, likes, extra = {}) => ({ uri: `at://did:x/app.bsky.feed.post/${uri}`, author: { handle: 'fan.bsky.social', displayName: 'Fan' }, record: { text, createdAt: new Date(NOW - H * 1000).toISOString() }, likeCount: likes, repostCount: 0, ...extra });
+  const p = blueskyPosts([[post('a', 'Up the Reds, Liverpool!', 10), post('b', 'Nothing to do with football', 999)], [post('a', 'Up the Reds, Liverpool!', 10), post('c', 'LFC win', 3, { repostCount: 10 }), post('d', 'Anfield rocking', 50, { labels: [{ val: 'porn' }] }), post('e', 'liverpool yesterday', 99, { record: { text: 'liverpool', createdAt: '2026-11-01T00:00:00Z' } })]], NOW);
+  assert.deepEqual(p.map((x) => x.text), ['LFC win', 'Up the Reds, Liverpool!']);
+  assert.equal(p[1].url, 'https://bsky.app/profile/fan.bsky.social/post/a');
+});
+
+test('trends: YouTube feed entries in the last two days, with views', () => {
+  const entry = (id, title, when, views) => `<entry><yt:videoId>${id}</yt:videoId><title>${title}</title><published>${when}</published><media:statistics views="${views}"/></entry>`;
+  const xml = `<feed>${entry('v1', 'Highlights &amp; reaction', '2026-12-04T10:00:00Z', 1200)}${entry('v2', 'Old one', '2026-11-20T10:00:00Z', 9999)}</feed>`;
+  assert.deepEqual(youtubeFromFeed(xml, 'Liverpool FC', NOW), [{ title: 'Highlights & reaction', channel: 'Liverpool FC', views: 1200, url: 'https://www.youtube.com/watch?v=v1', created: '2026-12-04T10:00:00.000Z' }]);
+});
+
+const fakeNet = ({ reddit = 'ok', youtubeKey = false } = {}) => async (url, init = {}) => {
+  const j = (o, s = 200) => new Response(JSON.stringify(o), { status: s });
+  if (url.includes('access_token')) return init.headers?.Authorization === 'Basic aWQ6c2VjcmV0' ? j({ access_token: 'tok' }) : j({ error: 'nope' }, 401);
+  if (url.includes('oauth.reddit.com')) { assert.equal(init.headers.Authorization, 'Bearer tok'); return j({ data: { children: [{ data: { title: 'OAuth post', score: 10, created_utc: NOW / 1000 - H, permalink: '/r/LiverpoolFC/comments/9/' } }] } }); }
+  if (url.includes('reddit.com')) return reddit === 'ok' ? j({ data: { children: [] } }) : j({}, 403);
+  if (url.includes('api.bsky.app')) return j({ posts: [{ uri: 'at://d/app.bsky.feed.post/z', author: { handle: 'f.bsky.social' }, record: { text: 'Liverpool!', createdAt: new Date(NOW - 1000).toISOString() }, likeCount: 1 }] });
+  if (url.includes('googleapis.com/youtube/v3/search')) return j({ items: [{ id: { videoId: 'k1' } }] });
+  if (url.includes('googleapis.com/youtube/v3/videos')) return j({ items: [{ id: 'k1', snippet: { title: 'Key video', channelTitle: 'Ch', publishedAt: '2026-12-04T09:00:00Z' }, statistics: { viewCount: '77' } }] });
+  if (url.includes('youtube.com/feeds')) return new Response('<feed><entry><yt:videoId>f1</yt:videoId><title>Feed video</title><published>2026-12-04T10:00:00Z</published><media:statistics views="5"/></entry></feed>');
+  return new Response('<rss><channel></channel></rss>', { status: 200 });
+};
+
+test('trends: each source reports how it got on, and one failing never stops the rest', async () => {
+  const t = await gatherTrends({ fetchImpl: fakeNet({ reddit: 'blocked' }), config, now: NOW });
+  assert.deepEqual(t.sources.reddit, { ok: false, error: 'HTTP 403' });
+  assert.equal(t.sources.bluesky.ok, true);
+  assert.equal(t.sources.youtube.via, 'channel feeds');
+  assert.ok(Array.isArray(t.news.top) && Array.isArray(t.news.items));
+  assert.equal(t.generated, '2026-12-04T20:00:00.000Z');
+  const k = await gatherTrends({ fetchImpl: fakeNet(), config, now: NOW, env: { REDDIT_CLIENT_ID: 'id', REDDIT_CLIENT_SECRET: 'secret', YOUTUBE_API_KEY: 'yk' } });
+  assert.equal(k.sources.reddit.via, 'Reddit API');
+  assert.deepEqual(k.reddit.map((p) => p.title), ['OAuth post']);
+  assert.deepEqual(k.youtube.map((v) => [v.title, v.views]), [['Key video', 77]]);
+  const bad = await gatherTrends({ fetchImpl: fakeNet(), config, now: NOW, env: { REDDIT_CLIENT_ID: 'id', REDDIT_CLIENT_SECRET: 'wrong' } });
+  assert.equal(bad.sources.reddit.ok, false);
+});
+
+test('trends: the /api/trends address is cached briefly when sources fail', async () => {
+  const r = await handleTrends(new Request('https://x/api/trends'), { fetchImpl: fakeNet({ reddit: 'blocked' }), now: NOW });
+  assert.equal(r.headers.get('X-Robots-Tag'), 'noindex');
+  assert.match(r.headers.get('Netlify-CDN-Cache-Control'), /s-maxage=1800/);
+  const body = await r.json();
+  assert.equal(body.sources.reddit.ok, false);
+  const down = await handleTrends(new Request('https://x/api/trends'), { fetchImpl: async () => new Response('down', { status: 503 }), now: NOW });
+  assert.match(down.headers.get('Netlify-CDN-Cache-Control'), /s-maxage=120/);
+});

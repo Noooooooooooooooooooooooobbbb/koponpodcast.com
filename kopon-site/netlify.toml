@@ -45,3 +45,10 @@
   [headers.values]
     Cache-Control = "no-cache"
     X-Robots-Tag = "noindex"
+
+# Article drafts: private preview pages, never in search results
+[[headers]]
+  for = "/articles/preview/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "public, max-age=0, must-revalidate"

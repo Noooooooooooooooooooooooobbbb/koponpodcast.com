@@ -1,0 +1,61 @@
+// Kop On! articles: the article page, the list at /articles/, and the strip on the home and News pages
+import { esc } from '../lib/text.mjs';
+import { markdown } from '../lib/markdown.mjs';
+import { articlePath, previewPath, readingMinutes } from '../lib/articles.mjs';
+import { layout } from './templates.mjs';
+
+const fmtDate = (iso) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
+const shortDate = (iso) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
+
+export function articlePage(ctx, a, { draft = false, more = [] } = {}) {
+  const path = draft ? previewPath(a) : articlePath(a);
+  const others = more.filter((x) => x.slug !== a.slug).slice(0, 3);
+  const content = `
+${draft ? `<div class="draft-banner" role="note"><div class="wrap"><strong>Draft: not published.</strong> Only people with this link can see it, and search engines are told to ignore it. It goes live at koponpodcast.com${esc(articlePath(a))} once approved.</div></div>` : ''}
+<article class="wrap article" aria-labelledby="art-h">
+<header class="page-head art-head">
+<p class="crumbs"><a href="/">Home</a> / <a href="/articles/">Articles</a></p>
+<h1 class="page-title" id="art-h">${esc(a.title)}</h1>
+<p class="lede">${esc(a.summary)}</p>
+<p class="art-meta"><span>By Kop On!</span> · <time datetime="${esc(a.date)}">${esc(fmtDate(a.date))}</time> · ${readingMinutes(a)} min read</p>
+</header>
+<div class="notes art-body">
+${markdown(a.body)}
+</div>
+<footer class="art-foot">
+<h2 class="h3">Sources</h2>
+<ul class="art-sources">${a.sources.map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a></li>`).join('')}</ul>
+<p class="fine">Written by Kop On! from the day's news and what Liverpool fans were talking about. Quotes from fans are credited to their public posts. Spotted a mistake? Tell us in the comments on the latest episode.</p>
+</footer>
+${others.length ? `<section class="block" aria-labelledby="more-h"><div class="section-head"><h2 id="more-h">More from Kop On!</h2></div>${articleCards(others)}</section>` : ''}
+<p style="margin-top:32px"><a href="/articles/">← All articles</a></p>
+</article>`;
+  const url = ctx.config.siteUrl + path;
+  const jsonLd = draft ? [] : [{
+    '@context': 'https://schema.org', '@type': 'NewsArticle', headline: a.title, description: a.summary, datePublished: a.date, url, mainEntityOfPage: url,
+    author: { '@type': 'Organization', '@id': `${ctx.config.siteUrl}/#org`, name: 'Kop On!' }, publisher: { '@id': `${ctx.config.siteUrl}/#org` },
+    ...(a.image ? { image: a.image } : {}), about: { '@type': 'SportsTeam', name: 'Liverpool FC' },
+  }];
+  return layout(ctx, { path, active: '/news/', title: a.title, crumbTitle: a.title, description: a.summary, image: a.image || undefined, published: a.date, ogType: 'article', jsonLd, noindex: draft }, content);
+}
+
+export function articleCards(list) {
+  return `<div class="rooms art-cards">${list.map((a) => `<article class="room"><a href="${articlePath(a)}"><h3>${esc(a.title)}</h3><p>${esc(a.summary)}</p><span class="go"><time datetime="${esc(a.date)}">${esc(shortDate(a.date))}</time> · ${readingMinutes(a)} min read →</span></a></article>`).join('')}</div>`;
+}
+
+export function articlesIndex(ctx, list) {
+  const content = `
+<div class="wrap page-head">
+<p class="crumbs"><a href="/">Home</a> / Articles</p>
+<h1 class="page-title">Kop On! articles</h1>
+<p class="lede">Our take on the biggest Liverpool stories, written each evening from the day's news and what fans are talking about.</p>
+</div>
+<div class="wrap">${list.length ? articleCards(list) : '<p class="fine">The first article is on its way.</p>'}</div>`;
+  return layout(ctx, { path: '/articles/', active: '/news/', title: 'Liverpool articles', description: 'Kop On! articles on the biggest Liverpool FC stories, written from the day\'s news and what fans are talking about.' }, content);
+}
+
+// The latest articles, for the home and News pages
+export function articlesBand(list, { heading = 'Latest from Kop On!', n = 3 } = {}) {
+  if (!list?.length) return '';
+  return `<section class="wrap block art-band" aria-labelledby="art-band-h"><div class="section-head"><h2 id="art-band-h">${esc(heading)}</h2><a class="more" href="/articles/">All articles →</a></div>${articleCards(list.slice(0, n))}</section>`;
+}

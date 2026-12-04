@@ -1,5 +1,7 @@
 // ESPN's free public football data (no key). Ported from Flappy Jim
 // (public/js/espn.js, lib/teamstats.js, lib/espndays.js) to run at build time.
+import { shotList } from '../match.mjs';
+
 export const API = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
 export const STANDINGS_API = 'https://site.api.espn.com/apis/v2/sports/soccer/';
 
@@ -433,11 +435,19 @@ export function posGroup(pos) {
   if (/^(F|CF|ST|S|SS|RW|LW|W|RF|LF)(-|$)/.test(p)) return 'Attacker';
   return '';
 }
+const r2 = (v) => Math.round(v * 100) / 100;
 const pstat = (p, ...keys) => { for (const k of keys) { const x = (p.stats || []).find((s) => s.name === k || s.abbreviation === k); if (x) { const v = parseFloat(x.value ?? x.displayValue); if (Number.isFinite(v)) return v; } } return 0; };
 export function playerLines(sum, teamId) {
   const r = (sum?.rosters || []).find((x) => String(x.team?.id ?? '') === String(teamId));
   if (!r) return null;
   const minOf = (p) => { const pl = (p.plays || []).find((x) => x.substitution || /sub/i.test(x.type?.text || '')); const m = pl ? parseInt(pl.clock?.displayValue ?? pl.clock ?? '', 10) : NaN; return Number.isFinite(m) ? m : null; };
+  // shots from the commentary: chance quality (xG), chances set up (xA), key passes, big chances
+  const cs = sum?.header?.competitions?.[0]?.competitors || [];
+  const team = (c) => ({ name: c?.team?.displayName || '', short: c?.team?.shortDisplayName || '', abbr: c?.team?.abbreviation || '' });
+  const H = cs.find((c) => c.homeAway === 'home') || cs[0], A = cs.find((c) => c.homeAway === 'away') || cs[1];
+  const mySide = String(H?.team?.id ?? H?.id ?? '') === String(teamId) ? 'home' : String(A?.team?.id ?? A?.id ?? '') === String(teamId) ? 'away' : null;
+  const shots = mySide && H && A ? shotList(sum, team(H), team(A)).filter((s) => s.side === mySide) : [];
+  const by = (name, key) => shots.filter((s) => s[key] && sameName(s[key], name));
   const out = [];
   for (const p of r.roster || []) {
     const played = p.starter || p.subbedIn || pstat(p, 'subIns', 'SUB') > 0 || pstat(p, 'appearances', 'APP') > 0;
@@ -447,6 +457,8 @@ export function playerLines(sum, teamId) {
     out.push({ n: p.athlete?.displayName || p.athlete?.shortName || '', pos: posGroup(p.position?.abbreviation) || posGroup(p.athlete?.position?.abbreviation) || posGroup(p.position?.name), st: p.starter ? 1 : 0, m: mins,
       g: pstat(p, 'totalGoals', 'goals', 'G'), a: pstat(p, 'goalAssists', 'assists', 'A'), sh: pstat(p, 'totalShots', 'shots', 'SH'), so: pstat(p, 'shotsOnTarget', 'ST', 'SOT'),
       sv: pstat(p, 'saves', 'SV'), fd: pstat(p, 'foulsSuffered', 'FA'), fc: pstat(p, 'foulsCommitted', 'FC'), y: pstat(p, 'yellowCards', 'YC'), r: pstat(p, 'redCards', 'RC'), og: pstat(p, 'ownGoals', 'OG') });
+    const me = out[out.length - 1], name = me.n, mine = by(name, 'player'), made = by(name, 'assist');
+    if (shots.length) Object.assign(me, { xg: r2(mine.reduce((a, s) => a + s.xg, 0)), xa: r2(made.reduce((a, s) => a + s.xg, 0)), kp: made.length, bc: mine.filter((s) => s.xg >= 0.3).length });
   }
   return out.filter((x) => x.n);
 }
@@ -459,7 +471,9 @@ function flappyRating(x, gf, ga) {
   if (!x.st) v = 6 + (v - 6) * 0.6;
   return Math.max(3, Math.min(10, v));
 }
+const PLAYER_CACHE = 2; // bump when playerLines changes, so old matches are read again
 export async function espnPlayerSeason(espn, fixtures, teamId, now, cache, { maxNew = 40 } = {}) {
+  if (cache.v !== PLAYER_CACHE) { cache.ev = {}; cache.v = PLAYER_CACHE; }
   cache.ev ||= {};
   const start = seasonStart(now).getTime();
   const games = fixtures.past.filter((e) => e.done && e.hs != null && Date.parse(e.date) >= start);
@@ -469,20 +483,28 @@ export async function espnPlayerSeason(espn, fixtures, teamId, now, cache, { max
   await Promise.all(todo.map(async (e) => {
     try { const lines = playerLines(await summary(espn, e), teamId); if (lines && lines.length) cache.ev[e.id] = lines; } catch { /* try again next build */ }
   }));
-  const P = new Map();
+  const all = new Map(), byComp = new Map();
   let counted = 0;
+  const add = (P, x, gf, ga) => {
+    let p = P.get(x.n);
+    if (!p) P.set(x.n, (p = { id: x.n, name: x.n, photo: '', age: null, pos: x.pos, apps: 0, starts: 0, mins: 0, goals: 0, assists: 0, shots: 0, shotsOn: 0, saves: 0, fouled: 0, fouls: 0, yellow: 0, red: 0, rw: 0, xg: null, xa: null, kp: null, bc: null }));
+    p.pos ||= x.pos; p.apps++; p.starts += x.st; p.mins += x.m;
+    p.goals += x.g; p.assists += x.a; p.shots += x.sh; p.shotsOn += x.so; p.saves += x.sv; p.fouled += x.fd; p.fouls += x.fc; p.yellow += x.y; p.red += x.r;
+    // xG and friends only from matches with commentary
+    if (x.xg != null) { p.xg = (p.xg || 0) + x.xg; p.xa = (p.xa || 0) + x.xa; p.kp = (p.kp || 0) + x.kp; p.bc = (p.bc || 0) + x.bc; }
+    p.rw += flappyRating(x, gf, ga);
+  };
   for (const e of games) {
     const lines = cache.ev[e.id]; if (!lines) continue;
     counted++;
     const home = e.home.id === String(teamId), gf = home ? e.hs : e.as, ga = home ? e.as : e.hs;
-    for (const x of lines) {
-      let p = P.get(x.n);
-      if (!p) P.set(x.n, (p = { id: x.n, name: x.n, photo: '', age: null, pos: x.pos, apps: 0, starts: 0, mins: 0, goals: 0, assists: 0, shots: 0, shotsOn: 0, saves: 0, fouled: 0, fouls: 0, yellow: 0, red: 0, rw: 0 }));
-      p.pos ||= x.pos; p.apps++; p.starts += x.st; p.mins += x.m;
-      p.goals += x.g; p.assists += x.a; p.shots += x.sh; p.shotsOn += x.so; p.saves += x.sv; p.fouled += x.fd; p.fouls += x.fc; p.yellow += x.y; p.red += x.r;
-      p.rw += flappyRating(x, gf, ga);
-    }
+    const comp = String(e.league || 'Other').replace(/^(English|UEFA|Spanish)\s+/i, '').trim() || 'Other';
+    if (!byComp.has(comp)) byComp.set(comp, { n: 0, P: new Map() });
+    byComp.get(comp).n++;
+    for (const x of lines) { add(all, x, gf, ga); add(byComp.get(comp).P, x, gf, ga); }
   }
-  const players = [...P.values()].map(({ rw, ...p }) => ({ ...p, keyPasses: null, passes: null, passPct: null, dribbles: null, dribblesTried: null, tackles: null, ints: null, blocks: null, duelsWonPct: null, conceded: null, rating: p.apps ? Math.round((rw / p.apps) * 100) / 100 : null })).sort((a, b) => b.mins - a.mins);
-  return { players, counted, matches: games.length };
+  const finish = (P) => [...P.values()].map(({ rw, kp, ...p }) => ({ ...p, xg: p.xg == null ? null : r2(p.xg), xa: p.xa == null ? null : r2(p.xa), keyPasses: kp, passes: null, passPct: null, dribbles: null, dribblesTried: null, tackles: null, ints: null, blocks: null, duelsWonPct: null, conceded: null, rating: p.apps ? r2(rw / p.apps) : null })).sort((a, b) => b.mins - a.mins);
+  // competitions with the most matches first
+  const comps = [...byComp.entries()].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0])).map(([name, c]) => ({ name, matches: c.n, players: finish(c.P) }));
+  return { players: finish(all), comps: comps.length > 1 ? comps : [], counted, matches: games.length };
 }

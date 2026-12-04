@@ -4,13 +4,14 @@
 import { formationSlots, pitchPos, PITCH_LINES } from './fans-core.js';
 import { face, esc } from './fans-ui.js';
 import { feedHtml, withHalfTimeScore, pollSeconds, clockLabel, clockWords, describe } from './live-core.js';
+import { matchGraphics } from './match-graphics.js';
 
 const app = document.getElementById('live-app');
 if (app) {
   const $ = (id) => document.getElementById(id);
   const TEAM = app.dataset.team || '364';
   const baseTitle = document.title;
-  let data = null, seen = null, timer = null, lastFetch = 0, side = null, showAll = false, failures = 0;
+  let data = null, seen = null, timer = null, lastFetch = 0, side = null, showAll = false, failures = 0, drawn = '';
 
   // ---- faces: Liverpool's squad photos from the fan zone ----------------------------------
   const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -130,6 +131,7 @@ ${lu.subs?.length ? `<h3 class="h3">Substitutes</h3><ul class="lv-list">${list(l
     $('lv-board').innerHTML = board(m);
     const has = m.state !== 'none';
     for (const id of ['lv-action', 'lv-stats-sec', 'lv-lineups']) $(id).hidden = !has;
+    if (!has) $('lv-graphics').hidden = true;
     if (has) {
       const evs = (m.events || []).length;
       const shown = showAll || evs <= 10 ? m : { ...m, events: m.events.slice(-10) };
@@ -140,6 +142,16 @@ ${lu.subs?.length ? `<h3 class="h3">Substitutes</h3><ul class="lv-list">${list(l
       side ||= ours;
       $('lv-tabs').innerHTML = ['home', 'away'].map((s) => `<button type="button" class="chip" data-side="${s}" aria-pressed="${s === side}">${esc((s === 'home' ? m.home : m.away).short)}</button>`).join('');
       $('lv-xi').innerHTML = lineupHtml(m, side);
+      // shot map, chance quality and momentum: only redrawn when something changed (keeps the shot list open)
+      const g = { shots: m.shots || [], momentum: m.momentum || null };
+      $('lv-graphics').hidden = !g.shots.length && !g.momentum;
+      const key = JSON.stringify([g, m.home.short, m.away.short]);
+      if (key !== drawn) {
+        const open = !!$('lv-g').querySelector('details[open]');
+        $('lv-g').innerHTML = matchGraphics({ home: m.home, away: m.away }, { ours, ...g });
+        if (open) $('lv-g').querySelector('details')?.setAttribute('open', '');
+        drawn = key;
+      }
       // a goal for Liverpool: a moment of celebration
       const ourGoal = (m.events || []).find((e) => fresh.has(e.id) && ['goal', 'pen-goal', 'own-goal'].includes(e.kind) && (e.for || e.team) === ours);
       if (ourGoal) { const b = $('lv-board').firstElementChild; b?.classList.add('is-goal'); setTimeout(() => b?.classList.remove('is-goal'), 6000); }

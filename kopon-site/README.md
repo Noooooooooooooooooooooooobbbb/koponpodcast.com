@@ -8,8 +8,9 @@ podcast's RSS feed and runs on Netlify.
 - **All episodes** (`/episodes/`): instant search
 - **Latest LFC news** (`/news/`): headlines from 13 sites (BBC Sport, the Guardian, the Athletic, the Liverpool Echo, This Is Anfield and more), with clickbait filtered out, refreshed automatically
 - **Top stories**: the five stories most sites are covering, each with a short summary, above the news on the home page and the news page. You can rewrite, hide or pin them at `/editor/`
-- **Stats** (`/stats/`): Liverpool's next five matches (each with a preview page: talking points, form, team news, season numbers, head to head and a match thread), recent results, the Premier League and Champions League tables, how Liverpool compare with every Premier League team (including xG), player stats and the league's top scorers
-- **Live match centre** (`/live/`): every Liverpool match as it happens (score, action, live stats and line-ups with faces), updating itself every 30 seconds, plus a LIVE strip on every page during matches
+- **Stats** (`/stats/`): Liverpool's next five matches (each with a preview page: talking points, form, team news, both teams' line-ups from their last match, Pick your team with the fans' XI so far, season numbers, head to head and a match thread), recent results (each with a match page: shot map, chance quality (xG), momentum, key numbers, key moments and line-ups), the Premier League and Champions League tables, how Liverpool compare with every Premier League team (including xG), player stats by competition (including xG, xA and key passes) and the league's top scorers
+- **Live match centre** (`/live/`): every Liverpool match as it happens (score, action, live stats, a live shot map, chance quality and momentum, and line-ups with faces), updating itself every 30 seconds, plus a LIVE strip on every page during matches
+- **Articles** (`/articles/`): a Kop On! article written each night from the day's news and what fans are posting, saved as a hidden draft for you to approve before it goes live
 - **Fan zone** (`/fans/`): visitors pick their XI for the next match on a pitch with the players' faces and compare it with the fans' combined XI, with a flip-out tab showing the opposition's predicted line-up. After each match they rate the players out of 10 and pick a player of the match, and you can publish Kop On's official ratings alongside
 - **Community** (`/community/`): forum rooms plus the episode threads
 - **YouTube Shorts**: clips from your channel appear automatically on the episode they were posted after
@@ -224,12 +225,13 @@ Each episode's own artwork (from the podcast feed) appears beside it on the home
 
 ## Live match centre (/live/)
 
-During every Liverpool match (all competitions ESPN covers: Premier League, Champions League, domestic cups) the **Live** page shows:
+During every Liverpool match (all competitions ESPN covers: Premier League, Champions League, domestic cups) the **Live match centre** page shows:
 
 - the score and match clock, with scorers;
 - the latest action, written by the site from the match facts (goals and assists, cards, substitutions, VAR, half-time and full time), newest first, with Liverpool goals highlighted;
 - live stats (possession, shots, shots on target, corners, pass accuracy, passes, saves, fouls, offsides, cards, tackles, interceptions);
-- both line-ups on the pitch, with Liverpool players' faces, cards, goals and who came on and off.
+- both line-ups on the pitch, with Liverpool players' faces, cards, goals and who came on and off;
+- **match graphics**: a shot map (every shot where it was taken, sized by how good the chance was), a running chance-quality (xG) chart and a momentum chart (who was on top in each five-minute spell), with a list of every shot for anyone who can't see the pictures. They're worked out from the facts in ESPN's match commentary (where each shot was taken and what happened), never copied from it.
 
 It updates by itself every 30 seconds, about a minute behind real time, with no rebuild needed. From 75 minutes before kick-off (line-ups usually arrive an hour before) to 4 hours after, a **LIVE strip** with the score appears under the menu on every page, and the "Live" menu item pulses red. Visitors can hide the strip for their visit. Outside match times the page shows the next match, and other pages don't contact the server at all.
 
@@ -238,3 +240,56 @@ How it works: `netlify/functions/live.mjs` (at `/api/live`) reads ESPN's free ma
 The other football services aren't used for this: football-data.org's free plan has delayed scores and no line-ups, cards or stats, and API-Football's free plan doesn't cover the current season.
 
 To try it locally, run `node scripts/dev-server.mjs --fixtures`. The test fixture replays a real match (Liverpool 0–1 Arsenal) through the 8 November 2026 fixture: open `http://localhost:8899/__now?t=2026-11-08T17:50:00Z`, then `/live/`.
+
+## Match pages (/stats/matches/)
+
+Every recent result on the Stats page links to its own page: the score and scorers, key numbers (possession, chance quality, shots, big chances and more), the same shot map, chance-quality and momentum charts as the live match centre, the key moments in order, and both line-ups. Pages are made for the last eight results, and each finished match is remembered in `stats-cache.json`, so it's only fetched once.
+
+Match previews also show **both teams' line-ups from their last match**, and the next match's preview has **Pick your team**, with a link to the picker and the fans' XI so far.
+
+The player table on `/stats/` can be filtered by competition, and includes **xG** (the chance quality of a player's shots), **xA** (the chance quality of the shots he set up), **key passes** and **big chances**. Like the team xG, these are Kop On's own estimates from ESPN's commentary.
+
+## Nightly articles (/articles/)
+
+Each night a Claude scheduled task writes one Liverpool article from the day's news and the most popular fan posts, and saves it as a **hidden draft**:
+
+1. It reads `https://koponpodcast.com/api/trends`, which gathers the day's Liverpool headlines (the same 13 news sites as `/news/`), the top posts on r/LiverpoolFC, the most-liked Liverpool posts on Bluesky and the most-watched Liverpool videos on YouTube.
+2. It writes the article in its own words, links every source it used, credits any fan post it quotes, and never presents a rumour as fact.
+3. It saves the draft and the site rebuilds. The draft lives at a private address (`/articles/preview/<code>/`) that isn't linked anywhere and that search engines are told to ignore.
+4. It sends you the preview link. **Read it, and reply "publish" in that task's chat** to make it live at `/articles/<name>/`, or tell it what to change. Nothing is published without your say-so.
+
+Published articles appear on the home page, the News page and `/articles/`, and go in the sitemap.
+
+### Making Reddit and YouTube work fully (optional)
+
+Without keys, `/api/trends` already uses the news sites, Bluesky and the official Liverpool FC YouTube channel. Reddit refuses requests from servers without an app key, so r/LiverpoolFC is left out until you add one.
+
+**Reddit (free):**
+
+1. Sign in to Reddit and open <https://www.reddit.com/prefs/apps>.
+2. Click **create another app…** (or **are you a developer? create an app…**).
+3. Name it `Kop On website`, choose **script**, and put `https://koponpodcast.com` in **redirect uri**. Click **create app**.
+4. Copy the code under the app's name (that's the **client ID**) and the **secret**.
+5. In Netlify, go to **Site configuration → Environment variables → Add a variable** and add `REDDIT_CLIENT_ID` and `REDDIT_CLIENT_SECRET`. Then **Deploys → Trigger deploy**.
+
+**YouTube (free, optional):** without a key the site uses the channels listed under `trends.youtubeChannels` in `site.config.mjs`. With a key it searches all of YouTube for the most-watched Liverpool videos.
+
+1. Open <https://console.cloud.google.com>, create a project called `Kop On`.
+2. Go to **APIs & Services → Library**, find **YouTube Data API v3** and click **Enable**.
+3. Go to **APIs & Services → Credentials → Create credentials → API key**. Copy the key.
+4. In Netlify, add the variable `YOUTUBE_API_KEY` and trigger a deploy.
+
+To check the sources, open `https://koponpodcast.com/api/trends`: under `sources`, each shows `"ok": true` or the error it hit.
+
+### Writing or editing an article yourself
+
+Articles are Markdown files in `content/articles/`, named like `2026-12-04-headline-words.md`. The easiest way to start one:
+
+```bash
+node scripts/article.mjs new "Your headline"   # makes a draft and prints its private preview link
+node scripts/article.mjs check                 # checks every article
+node scripts/article.mjs publish <name>        # makes a draft live
+node scripts/article.mjs unpublish <name>      # takes it back to a draft
+```
+
+Each article needs a title, a summary of up to 155 characters, 250 to 2,000 words and at least two linked sources. An article with a problem is left out of the build (the deploy log says why) and the rest of the site builds as normal.

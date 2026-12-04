@@ -8,6 +8,53 @@ import { buildFans } from '../fans/build.mjs';
 export { clubNorm, sameClub, findRow } from './clubs.mjs';
 import { sameClub, findRow } from './clubs.mjs';
 import { fetchFpl, fplOut } from './fpl.mjs';
+import { liveSummary } from '../live.mjs';
+import { matchTotals, shotList, momentum } from '../match.mjs';
+import { lineupFor, orderForFormation, surname } from '../fans/build.mjs';
+
+const REPORT_V = 1; // bump when the match report's shape changes, so old ones are rebuilt
+
+// A finished match, as its match page needs it (kept between builds: finished matches don't change)
+export function matchReport(sum, ev, teamId) {
+  const s = liveSummary(sum, ev);
+  // the schedule says it's finished even if the match page has no status: trust the schedule
+  if (s.state === 'pre' && ev.done && ev.hs != null && ev.as != null && !s.postponed) {
+    s.state = 'post';
+    if (s.home.score == null) { s.home.score = ev.home.id === s.home.id ? ev.hs : ev.as; s.away.score = ev.home.id === s.home.id ? ev.as : ev.hs; }
+    s.shots = shotList(sum, s.home, s.away); s.momentum = momentum(sum, s.home, s.away);
+  }
+  if (s.state !== 'post' || s.postponed || s.home.score == null) return null;
+  const ours = s.home.id === String(teamId) ? 'home' : s.away.id === String(teamId) ? 'away' : 'home';
+  const opp = ours === 'home' ? s.away : s.home;
+  const gf = s[ours].score, ga = opp.score;
+  return {
+    v: REPORT_V, id: s.id || String(ev.id), date: ev.date, comp: s.comp, venue: s.venue, detail: s.detail, pens: s.pens,
+    home: s.home, away: s.away, ours, r: gf > ga ? 'W' : gf < ga ? 'L' : s.pens ? (s.pens[ours === 'home' ? 0 : 1] > s.pens[ours === 'home' ? 1 : 0] ? 'W' : 'L') : 'D',
+    events: s.events, stats: s.stats, lineups: s.lineups, shots: s.shots, momentum: s.momentum, totals: matchTotals(s.shots || []),
+    attendance: sum?.gameInfo?.attendance || null, referee: (sum?.gameInfo?.officials || []).find((o) => /referee/i.test(o.position?.displayName || o.position?.name || '') || o.order === 1)?.displayName || '',
+  };
+}
+
+// A team's line-up in their last finished match before `before` (kept between builds)
+export async function lastLineup(espn, team, fixtures, before, cache = {}) {
+  const e = (fixtures?.past || []).find((x) => x.done && Date.parse(x.date) < before);
+  if (!e) return null;
+  const key = `${e.id}:${team.id}`;
+  if (key in cache) return cache[key] || null; // false: ESPN had no line-up for that match
+  const sum = await E.summary(espn, e).catch(() => null);
+  if (!sum) return null; // try again next build
+  const lu = lineupFor(sum, team.id);
+  if (!lu) { cache[key] = false; return null; }
+  const home = e.home.id === String(team.id), opp = home ? e.away : e.home, gf = home ? e.hs : e.as, ga = home ? e.as : e.hs;
+  const out = {
+    formation: lu.formation || '',
+    xi: orderForFormation(lu.xi, lu.formation || '4-3-3').map((p) => ({ name: p.name, short: surname(p.name), num: p.num, pos: p.pos })),
+    subsOn: lu.subs.filter((p) => p.cameOn).map((p) => p.name),
+    basedOn: { id: e.id, opp: opp.shortName || opp.name, date: e.date, comp: e.league, gs: [gf, ga], r: gf > ga ? 'W' : gf < ga ? 'L' : 'D', at: home ? 'H' : 'A' },
+  };
+  cache[key] = out;
+  return out;
+}
 
 const tableKey = (league) => (/premier league/i.test(league) ? 'pl' : /champions league/i.test(league) ? 'ucl' : null);
 
@@ -94,11 +141,44 @@ export async function buildStats({ fetchImpl, env = {}, config, now = new Date()
       cache.players ||= {};
       const r = await E.espnPlayerSeason(espn, mine, team.id, now, cache.players);
       data.players = r.players;
+      data.playerComps = r.comps;
       if (r.players.length) data.playersSource = 'ESPN';
       note('Player stats (ESPN line-ups)', r.players.length > 0, `${r.counted} of ${r.matches} matches`);
     } catch (err) {
       note('Player stats (ESPN line-ups)', false, err.message);
     }
+  }
+
+  // 4c. A page for each recent result: shot map, chance quality, momentum, stats and line-ups
+  data.reports = [];
+  if (mine) {
+    if (cache.reports?.v !== REPORT_V) cache.reports = { v: REPORT_V, ev: {} };
+    const R = cache.reports.ev;
+    const recent = mine.past.slice(0, sc.resultsCount || 8);
+    const keep = new Set(recent.map((e) => e.id));
+    for (const id of Object.keys(R)) if (!keep.has(id)) delete R[id];
+    const fresh = {};
+    await Promise.all(recent.filter((e) => !R[e.id]).map(async (e) => {
+      try {
+        const rep = matchReport(await E.summary(espn, e), e, team.id);
+        if (!rep) return;
+        // ESPN keeps tidying a match for a while after full time: only remember it once it's a few hours old
+        if (now.getTime() - Date.parse(e.date) > 6 * 3600000) R[e.id] = rep; else fresh[e.id] = rep;
+      } catch { /* the page appears after a later build */ }
+    }));
+    const used = new Set();
+    for (const e of recent) {
+      const rep = R[e.id] || fresh[e.id];
+      if (!rep) continue;
+      const opp = rep.ours === 'home' ? rep.away : rep.home;
+      let slug = `${String(e.date).slice(0, 10)}-${slugify(opp.short || opp.name)}`;
+      while (used.has(slug)) slug += '-2';
+      used.add(slug);
+      data.reports.push({ ...rep, slug });
+      const res = data.results.find((x) => x.id === e.id);
+      if (res) res.report = slug;
+    }
+    if (recent.length) note('Match pages (ESPN)', data.reports.length > 0, `${data.reports.length} of ${recent.length} recent matches`);
   }
 
   // 5. The next five matches, each with a preview
@@ -158,18 +238,26 @@ export async function buildStats({ fetchImpl, env = {}, config, now = new Date()
           out[side] = [...list, ...bans];
           newsSrc[side] = ['Fantasy Premier League', ...(bans.length ? ['ESPN'] : [])];
         }
+        // each side's line-up last time out
+        cache.lastxi ||= {};
+        const lastXI = {};
+        for (const side of ['home', 'away']) lastXI[side] = await lastLineup(espn, ev[side], fixOf[ev[side].id], before, cache.lastxi).catch(() => null);
         const tk = tableKey(ev.league);
         const table = tk && data.tables[tk] ? data.tables[tk].rows : [];
         const seasons = { home: E.teamSeason(fixOf[ev.home.id], ev.home.id, now), away: E.teamSeason(fixOf[ev.away.id], ev.away.id, now) };
         const ranks = tk === 'pl' ? data.ranks : null;
         const tableRows = { home: table.length ? findRow(table, ev.home) : null, away: table.length ? findRow(table, ev.away) : null };
         const points = E.talkingPoints({ ev, form, h2h, table, rows: tableRows, out, ranks });
-        data.previews.push({ ...card, afInjuries: usedAf, newsSources: newsSrc, form, h2h, out, seasons, tableKey: tk, tableRows, points, venue: sum.gameInfo?.venue?.fullName || ev.venue || '' });
+        data.previews.push({ ...card, afInjuries: usedAf, newsSources: newsSrc, form, h2h, out, seasons, tableKey: tk, tableRows, points, lastXI, venue: sum.gameInfo?.venue?.fullName || ev.venue || '' });
       } catch (err) {
         data.previews.push({ ...card, error: err.message, form: { home: [], away: [] }, h2h: [], out: { home: [], away: [] }, seasons: null, points: [] });
       }
     }
     if (upcoming.length) note('Match previews', true, `${upcoming.length} matches`);
+    // forget line-ups no coming match needs any more (keyed "<match id>:<team id>")
+    const teamsNow = new Set(data.previews.flatMap((p) => [String(p.home.id), String(p.away.id)]));
+    const lastIds = new Set(data.previews.flatMap((p) => ['home', 'away'].map((s) => p.lastXI?.[s]?.basedOn?.id)).filter(Boolean));
+    for (const k of Object.keys(cache.lastxi || {})) { const [mid, tid] = k.split(':'); if (!teamsNow.has(tid) || (cache.lastxi[k] && !lastIds.has(mid))) delete cache.lastxi[k]; }
   }
 
   // 6. The fan zone: squad, faces, predicted line-ups and matches to rate

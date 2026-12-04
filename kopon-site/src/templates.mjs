@@ -2,6 +2,7 @@
 import { esc, jsonForScript, clock } from '../lib/text.mjs';
 import { renderNewsGrid, renderNewsPage, renderTopStories, pickDiverse } from './assets/news-render.js';
 import { fansBand } from './fans-templates.mjs';
+import { articlesBand } from './article-templates.mjs';
 import { artAttrs, artSrc, episodeArt } from '../lib/art.mjs';
 
 // ---- icons --------------------------------------------------------------------
@@ -126,7 +127,7 @@ export function metaDescription(text, max = 155) {
 }
 
 // "Home › Episodes › Ron the Rattler!" for search results, from the page's address
-const SECTIONS = { episodes: 'Episodes', news: 'News', live: 'Live', stats: 'Stats', fans: 'Fan zone', community: 'Community', lineup: 'Pick your XI' };
+const SECTIONS = { episodes: 'Episodes', news: 'News', live: 'Live match centre', stats: 'Stats', fans: 'Fan zone', community: 'Community', lineup: 'Pick your XI' };
 export function breadcrumbLd(config, path, title) {
   const parts = path.split('/').filter(Boolean);
   if (!parts.length) return null;
@@ -160,7 +161,7 @@ function layoutInner(ctx, page, content) {
   const imgAlt = page.imageAlt || (page.image ? page.title || config.title : `${config.title}`);
   const crumbs = page.noindex || page.path === '/' ? null : breadcrumbLd(config, page.path, page.crumbTitle || page.title);
   const ver = config.verification || {};
-  const nav = [['Episodes', '/episodes/'], ['News', '/news/'], ['Live', '/live/'], ['Stats', '/stats/'], ['Fan zone', '/fans/'], ['Community', '/community/']];
+  const nav = [['Episodes', '/episodes/'], ['News', '/news/'], ['Live match centre', '/live/'], ['Stats', '/stats/'], ['Fan zone', '/fans/'], ['Community', '/community/']];
   // kick-off times for the LIVE strip ("d:" = date only, time not fixed yet)
   // (also a match on, or just played, when the page was built: the site rebuilds during and after matches)
   const built = ctx.builtAt ? new Date(ctx.builtAt).getTime() : Date.now();
@@ -177,6 +178,7 @@ function layoutInner(ctx, page, content) {
     page.fans === 'lineup' ? `<script type="module" src="${assets['lineup.js']}"></script>` : '',
     page.fans === 'ratings' ? `<script type="module" src="${assets['ratings.js']}"></script>` : '',
     page.live ? `<script type="module" src="${assets['live.js']}"></script>` : '',
+    page.preview && assets['preview.js'] ? `<script type="module" src="${assets['preview.js']}"></script>` : '',
     !page.live && kickoffs && assets['live-strip.js'] ? `<script type="module" src="${assets['live-strip.js']}"></script>` : '',
   ].join('');
 
@@ -292,6 +294,7 @@ ${latest.audio ? `${wave(latest, 48, `Seek within ${latest.title}`)}<div class="
 </div>
 </section>
 
+${articlesBand(ctx.articles)}
 ${fansBand(ctx)}
 <section class="wrap home-news" aria-labelledby="wire-h" data-news="grid">
 <div data-top-body>${renderTopStories(news.top || [], { now: ctx.builtAt.getTime(), relative: false })}</div>
@@ -437,6 +440,7 @@ export function newsPage(ctx) {
 <p class="lede">The newest Liverpool FC headlines from around the web, all in one place and refreshed automatically.</p>
 <p class="updated">Updated <span data-news-updated>${esc(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }).format(new Date(news.updated)))}</span></p>
 </div>
+${articlesBand(ctx.articles, { heading: 'Kop On! articles', n: 3 })}
 <div class="wrap">
 <div data-top-body>${renderTopStories(news.top || [], { now: ctx.builtAt.getTime(), relative: false })}</div>
 <h2 class="visually-hidden">All headlines</h2>

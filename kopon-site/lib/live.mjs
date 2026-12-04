@@ -6,6 +6,7 @@
 // ESPN's commentary.
 import * as E from './stats/espn.mjs';
 import { orderForFormation } from './fans/build.mjs';
+import { shotList, momentum } from './match.mjs';
 
 const MIN = 60000;
 export const WINDOW = { before: 75 * MIN, after: 4 * 60 * MIN }; // show the match from 75 min before kick-off to 4 h after
@@ -165,6 +166,9 @@ export function liveSummary(sum, ev = {}) {
     pens: shootout(H) != null && shootout(A) != null && (shootout(H) || shootout(A)) ? [shootout(H), shootout(A)] : null,
     stats: matchStats(sum, home.id, away.id),
     lineups: { home: lineups(sum, home, events), away: lineups(sum, away, events) },
+    // match graphics: every shot, and who was on top (from ESPN's commentary)
+    shots: state === 'pre' ? [] : shotList(sum, home, away),
+    momentum: state === 'pre' ? null : momentum(sum, home, away),
   };
 }
 
