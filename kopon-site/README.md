@@ -260,17 +260,11 @@ Each night a Claude scheduled task writes one Liverpool article from the day's n
 
 Published articles appear on the home page, the News page and `/articles/`, and go in the sitemap.
 
-### Making Reddit and YouTube work fully (optional)
+### Reddit and YouTube
 
-Without keys, `/api/trends` already uses the news sites, Bluesky and the official Liverpool FC YouTube channel. Reddit refuses requests from servers without an app key, so r/LiverpoolFC is left out until you add one.
+Without any keys, `/api/trends` uses the news sites, Bluesky and the official Liverpool FC YouTube channel.
 
-**Reddit (free):**
-
-1. Sign in to Reddit and open <https://www.reddit.com/prefs/apps>.
-2. Click **create another app…** (or **are you a developer? create an app…**).
-3. Name it `Kop On website`, choose **script**, and put `https://koponpodcast.com` in **redirect uri**. Click **create app**.
-4. Copy the code under the app's name (that's the **client ID**) and the **secret**.
-5. In Netlify, go to **Site configuration → Environment variables → Add a variable** and add `REDDIT_CLIENT_ID` and `REDDIT_CLIENT_SECRET`. Then **Deploys → Trigger deploy**.
+**Reddit isn't available.** Reddit stopped giving out free access keys for this kind of use (new requests closed on 31 October 2026) and switched off its public RSS feeds on 13 November 2026, so r/LiverpoolFC is left out. The site and the nightly article work fine without it. If you already have Reddit app keys from before then, you can still add them in Netlify as `REDDIT_CLIENT_ID` and `REDDIT_CLIENT_SECRET`.
 
 **YouTube (free, optional):** without a key the site uses the channels listed under `trends.youtubeChannels` in `site.config.mjs`. With a key it searches all of YouTube for the most-watched Liverpool videos.
 
