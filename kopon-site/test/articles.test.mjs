@@ -126,6 +126,104 @@ test('articles: the built site has the article, the hidden draft, and keeps the 
   assert.doesNotMatch(home, /fedcba9876543210/);
   assert.match(await readFile(join(out, 'news/index.html'), 'utf8'), /Kop On! articles/);
   for (const f of ['index.html', 'articles/index.html', 'sitemap.xml']) assert.doesNotMatch(await readFile(join(out, f), 'utf8'), /fedcba9876543210/, `${f} must not reveal the draft`);
+  // the Publish button: only on the draft's private page
+  assert.match(draft, /<form id="art-publish" class="art-publish" data-file="2026-10-23-team-news-and-what-it-means\.md" data-preview="fedcba9876543210" hidden>/);
+  assert.match(draft, /<script src="\/assets\/publish\.js\?v=[a-f0-9]+" defer><\/script>/);
+  for (const f of ['articles/liverpools-midfield-is-finally-clicking/index.html', 'index.html', 'articles/index.html']) {
+    const html = await readFile(join(out, f), 'utf8');
+    assert.doesNotMatch(html, /art-publish|publish\.js/, `${f} must not have the Publish button`);
+  }
+  assert.match(await readFile(join(out, 'assets/publish.js'), 'utf8'), /\/api\/articles/);
+});
+
+test('articles: the Publish button publishes a draft through GitHub, safely', async () => {
+  const { handleArticles, withStatus, articlesDir } = await import('../lib/article-publish.mjs');
+  const name = '2026-10-23-team-news-and-what-it-means.md';
+  const draftText = await readFile(join(FIX, name), 'utf8');
+  assert.match(draftText, /\nstatus: draft\n/);
+  assert.equal(articlesDir({}), 'kopon-site/content/articles');
+  assert.equal(articlesDir({ GITHUB_FILE: 'content/top-stories.mjs' }), 'content/articles');
+  assert.equal(articlesDir({ GITHUB_ARTICLES_DIR: '/x/y/' }), 'x/y');
+  assert.match(withStatus(draftText, 'published'), /\nstatus: published\n/);
+  assert.equal(withStatus(draftText.replace(/\nstatus: draft\n/, '\n'), 'published'), null);
+  assert.equal(withStatus('no front matter\nstatus: draft\n', 'published'), null, 'only the status line in the --- block is changed');
+
+  let files, puts, shaN;
+  const reset = (text = draftText) => { files = new Map([[name, { text, sha: 's0' }]]); puts = []; shaN = 0; };
+  const gh = async (url, init = {}) => {
+    const m = url.match(/^https:\/\/api\.github\.com\/repos\/owen\/kopon\/contents\/kopon-site\/content\/articles\/([^?]+)(\?ref=main)?$/);
+    assert.ok(m, `unexpected address ${url}`);
+    assert.equal(init.headers.Authorization, 'Bearer tok');
+    const f = files.get(decodeURIComponent(m[1]));
+    if (!init.method || init.method === 'GET') return f ? new Response(JSON.stringify({ content: Buffer.from(f.text).toString('base64'), sha: f.sha })) : new Response('{}', { status: 404 });
+    const body = JSON.parse(init.body);
+    puts.push(body);
+    if (!f || body.sha !== f.sha) return new Response('{}', { status: 409 });
+    const sha = 's' + (++shaN);
+    files.set(decodeURIComponent(m[1]), { text: Buffer.from(body.content, 'base64').toString('utf8'), sha });
+    return new Response(JSON.stringify({ content: { sha } }));
+  };
+  const env = { EDITOR_PASSWORD: 'correct horse', GITHUB_TOKEN: 'tok', GITHUB_REPO: 'owen/kopon' };
+  const deps = { env, fetchImpl: gh, siteUrl: 'https://koponpodcast.com', delay: async () => {} };
+  const post = (body) => new Request('https://x/api/articles', { method: 'POST', body: JSON.stringify(body) });
+  const ok = { action: 'publish', password: 'correct horse', file: name, preview: 'fedcba9876543210' };
+
+  reset();
+  let r = await handleArticles(new Request('https://x/api/articles'), deps);
+  assert.equal(r.status, 405);
+  r = await handleArticles(post({ ...ok, password: 'wrong one' }), deps);
+  assert.equal(r.status, 401);
+  r = await handleArticles(post(ok), { ...deps, env: { GITHUB_TOKEN: 'tok', GITHUB_REPO: 'owen/kopon' } });
+  assert.equal(r.status, 503, 'switched off without a password');
+  r = await handleArticles(post(ok), { ...deps, env: { EDITOR_PASSWORD: 'correct horse' } });
+  assert.equal(r.status, 503, 'clear message when GitHub is not set up');
+  r = await handleArticles(new Request('https://x/api/articles', { method: 'POST', body: 'not json' }), deps);
+  assert.equal(r.status, 400);
+  r = await handleArticles(post({ ...ok, action: 'delete' }), deps);
+  assert.equal(r.status, 400);
+  for (const bad of [{ file: '../../netlify.toml' }, { file: '2026-10-23-x.md/../../y.md' }, { file: 'top-stories.mjs' }, { preview: 'FEDCBA9876543210' }, { preview: '' }]) {
+    r = await handleArticles(post({ ...ok, ...bad }), deps);
+    assert.equal(r.status, 400, `rejects ${JSON.stringify(bad)}`);
+  }
+  r = await handleArticles(post({ ...ok, preview: '0000000000000000' }), deps);
+  assert.equal(r.status, 403, 'the preview code must match the article');
+  r = await handleArticles(post({ ...ok, file: '2026-10-24-gone.md' }), deps);
+  assert.equal(r.status, 404);
+  assert.equal(puts.length, 0, 'nothing written by any of the refused requests');
+
+  r = await handleArticles(post(ok), deps);
+  let j = await r.json();
+  assert.equal(r.status, 200, JSON.stringify(j));
+  assert.equal(j.live, 'https://koponpodcast.com/articles/team-news-and-what-it-means/');
+  assert.equal(puts.length, 1);
+  assert.equal(puts[0].sha, 's0'); assert.equal(puts[0].branch, 'main');
+  assert.match(puts[0].message, /^Publish article: Team news & what it means/);
+  const after = files.get(name).text;
+  assert.equal(after, draftText.replace('\nstatus: draft\n', '\nstatus: published\n'), 'only the status line changes');
+  assert.deepEqual(checkArticle(parseArticle(after, name)), []);
+
+  r = await handleArticles(post(ok), deps);
+  j = await r.json();
+  assert.equal(r.status, 200); assert.equal(j.already, true);
+  assert.equal(puts.length, 1, 'pressing it twice does not write again');
+
+  reset(draftText.replace(/summary: .*/, 'summary: ' + 'x'.repeat(200)));
+  r = await handleArticles(post(ok), deps);
+  assert.equal(r.status, 422, 'an article with problems is never published');
+  assert.match((await r.json()).error, /summary/);
+  assert.equal(puts.length, 0);
+
+  reset();
+  const racing = async (url, init = {}) => { if (init.method === 'PUT') files.set(name, { ...files.get(name), sha: 'changed' }); return gh(url, init); };
+  r = await handleArticles(post(ok), { ...deps, fetchImpl: racing });
+  assert.equal(r.status, 409, 'changed elsewhere in the meantime');
+
+  r = await handleArticles(post(ok), { ...deps, fetchImpl: async () => new Response('{}', { status: 401 }) });
+  assert.equal(r.status, 502);
+  assert.match((await r.json()).error, /GITHUB_TOKEN/);
+  r = await handleArticles(post(ok), { ...deps, fetchImpl: async () => { throw Object.assign(new Error('slow'), { name: 'TimeoutError' }); } });
+  assert.equal(r.status, 502);
+  assert.match((await r.json()).error, /took too long/);
 });
 
 // ---- Trends --------------------------------------------------------------------------------------

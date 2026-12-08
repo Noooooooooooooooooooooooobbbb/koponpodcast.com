@@ -172,6 +172,7 @@ function layoutInner(ctx, page, content) {
     `<script src="${assets['player.js']}" defer></script>`,
     page.search ? `<script src="${assets['search.js']}" defer></script>` : '',
     page.editor ? `<script src="${assets['editor.js']}" defer></script>` : '',
+    page.publish && assets['publish.js'] ? `<script src="${assets['publish.js']}" defer></script>` : '',
     content.includes('data-disqus=') ? `<script src="${assets['comments.js']}" defer></script>` : '',
     page.news ? `<script type="module" src="${assets['news.js']}"></script>` : '',
     page.stats ? `<script src="${assets['stats.js']}" defer></script>` : '',

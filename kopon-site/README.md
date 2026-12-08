@@ -98,6 +98,8 @@ Type your password and you'll see the five automatic stories. You can rewrite a 
 
 The editor expects the website files inside a `kopon-site` folder in the repository, which is how you uploaded them. If you ever move them to the top level, add `GITHUB_FILE` = `content/top-stories.mjs`.
 
+**Publishing a draft article yourself.** Each draft's private preview page has a **Publish** button at the top, in the yellow "Draft" box. Type your editor password (the same `EDITOR_PASSWORD`), press **Publish** and confirm: the article goes live at its normal address in about two minutes. It uses the same three Netlify settings as the editor, so there is nothing extra to set up. The button only appears on private preview pages, needs the password, and only works for the draft whose preview link you are on. If the article still has a problem (for example a summary that is too long), it won't publish and tells you why.
+
 ---
 
 ## The fan zone (`/fans/`)

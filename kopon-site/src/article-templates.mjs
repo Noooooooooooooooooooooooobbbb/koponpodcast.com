@@ -11,7 +11,12 @@ export function articlePage(ctx, a, { draft = false, more = [] } = {}) {
   const path = draft ? previewPath(a) : articlePath(a);
   const others = more.filter((x) => x.slug !== a.slug).slice(0, 3);
   const content = `
-${draft ? `<div class="draft-banner" role="note"><div class="wrap"><strong>Draft: not published.</strong> Only people with this link can see it, and search engines are told to ignore it. It goes live at koponpodcast.com${esc(articlePath(a))} once approved.</div></div>` : ''}
+${draft ? `<div class="draft-banner" role="note"><div class="wrap"><strong>Draft: not published.</strong> Only people with this link can see it, and search engines are told to ignore it. It goes live at koponpodcast.com${esc(articlePath(a))} once approved.
+<form id="art-publish" class="art-publish" data-file="${esc(a.file)}" data-preview="${esc(a.preview)}" hidden>
+<label class="art-publish-pw">Editor password <input class="ed-input" type="password" autocomplete="current-password" required></label>
+<button class="btn btn-primary" type="submit">Publish</button>
+<p id="art-publish-status" class="art-publish-status" role="status" aria-live="polite"></p>
+</form></div></div>` : ''}
 <article class="wrap article" aria-labelledby="art-h">
 <header class="page-head art-head">
 <p class="crumbs"><a href="/">Home</a> / <a href="/articles/">Articles</a></p>
@@ -36,7 +41,7 @@ ${others.length ? `<section class="block" aria-labelledby="more-h"><div class="s
     author: { '@type': 'Organization', '@id': `${ctx.config.siteUrl}/#org`, name: 'Kop On!' }, publisher: { '@id': `${ctx.config.siteUrl}/#org` },
     ...(a.image ? { image: a.image } : {}), about: { '@type': 'SportsTeam', name: 'Liverpool FC' },
   }];
-  return layout(ctx, { path, active: '/news/', title: a.title, crumbTitle: a.title, description: a.summary, image: a.image || undefined, published: a.date, ogType: 'article', jsonLd, noindex: draft }, content);
+  return layout(ctx, { path, active: '/news/', title: a.title, crumbTitle: a.title, description: a.summary, image: a.image || undefined, published: a.date, ogType: 'article', jsonLd, noindex: draft, publish: draft }, content);
 }
 
 export function articleCards(list) {

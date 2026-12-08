@@ -78,7 +78,7 @@ async function buildAssets(outDir, config) {
     assets[name] = `/assets/${name}?v=${hash(buf)}`;
   }
   // modules before the files that import them (their addresses carry a version)
-  for (const name of ['site.css', 'player.js', 'search.js', 'comments.js', 'editor.js', 'stats.js', 'news-render.js', 'news.js', 'fans-core.js', 'fans-ui.js', 'lineup.js', 'ratings.js', 'live-core.js', 'match-graphics.js', 'preview.js', 'live.js', 'live-strip.js']) {
+  for (const name of ['site.css', 'player.js', 'search.js', 'comments.js', 'editor.js', 'publish.js', 'stats.js', 'news-render.js', 'news.js', 'fans-core.js', 'fans-ui.js', 'lineup.js', 'ratings.js', 'live-core.js', 'match-graphics.js', 'preview.js', 'live.js', 'live-strip.js']) {
     let text = await readFile(join(srcDir, name), 'utf8');
     text = text.replace(/from '\.\/([\w-]+\.js)'/g, (m, dep) => (assets[dep] ? `from '${assets[dep]}'` : m));
     await writeFile(join(outDir, 'assets', name), text);
