@@ -2,6 +2,7 @@
 title: Chelsea 3-0 Liverpool: reality check for Iraola as Barcola sees red
 date: 2026-12-05
 summary: Outfought at Stamford Bridge and down to ten after Barcola's red, Liverpool slip to a 3-0 defeat. What went wrong, and what comes next.
+author: Claude Hankerman, Staff Writer
 status: published
 preview: e735c3a3f816cf9d
 sources:

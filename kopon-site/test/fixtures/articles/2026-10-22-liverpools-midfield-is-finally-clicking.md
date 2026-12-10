@@ -2,6 +2,7 @@
 title: Liverpool's midfield is finally clicking
 date: 2026-10-22
 summary: How the midfield turned the corner this month, what fans are saying, and three things to watch before Sunday.
+author: Engo Claudius, Staff Writer
 status: published
 preview: 0123456789abcdef
 sources:

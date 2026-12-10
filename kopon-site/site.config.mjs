@@ -39,6 +39,19 @@ export default {
   trends: {
     youtubeChannels: [{ name: 'Liverpool FC', id: 'UC9LQwHZoucFT94I2h6JOcjw' }],
   },
+  // The byline on each article ("By …"). Each new article gets the one used longest ago, so they
+  // take turns. Add, remove or reorder names here; an article keeps the byline it was made with
+  // (it's the author: line in its file).
+  articles: {
+    bylines: [
+      'Claude Spafflestein, Staff Writer',
+      'Claude Hankerman, Staff Writer',
+      'Claude Spedowski, Staff Writer',
+      'Engo Claudius, Staff Writer',
+      'Thierry Spenkclaude, Staff Writer',
+      'Jean-Claude Van Daaaaaaaamn, Staff Writer',
+    ],
+  },
 
   // Text in show notes after which listing excerpts stop (boilerplate)
   excerptStopMarkers: ['YNWA!! KOP ON YOUTUBE', 'KOP ON YOUTUBE', '“Kop On!” is a podcast'],

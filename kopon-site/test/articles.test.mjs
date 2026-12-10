@@ -6,7 +6,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { markdown, inline, plainText } from '../lib/markdown.mjs';
-import { parseArticle, checkArticle, loadArticles } from '../lib/articles.mjs';
+import { parseArticle, checkArticle, loadArticles, nextByline } from '../lib/articles.mjs';
 import { redditPosts, blueskyPosts, youtubeFromFeed, gatherTrends } from '../lib/trends.mjs';
 import { handleTrends } from '../netlify/functions/trends.mjs';
 import config from '../site.config.mjs';
@@ -66,6 +66,23 @@ test('articles: front matter is read, including sources and quoted values', () =
   assert.equal(parseArticle('---\r\ntitle: Windows\r\n---\r\nBody', 'x.md').title, 'Windows', 'Windows line endings');
 });
 
+test('articles: bylines are read, checked and take turns', () => {
+  const a = parseArticle('---\ntitle: T\ndate: 2026-12-04\nsummary: S\nauthor: Jean-Claude Van Daaaaaaaamn, Staff Writer\nstatus: draft\npreview: abcdef0123456789\n---\n\nBody.\n', '2026-12-04-t.md');
+  assert.equal(a.author, 'Jean-Claude Van Daaaaaaaamn, Staff Writer');
+  assert.equal(parseArticle('---\ntitle: T\n---\nB', '2026-12-04-t.md').author, '', 'the byline is optional');
+  assert.match(checkArticle(good({ author: 'x'.repeat(81) })).join(' | '), /author/);
+  const list = ['A, Staff Writer', 'B, Staff Writer', 'C, Staff Writer'];
+  assert.equal(nextByline([], list), 'A, Staff Writer', 'starts at the top of the list');
+  assert.equal(nextByline([], []), '');
+  const made = [];
+  const picks = [];
+  for (let i = 0; i < 7; i++) { const p = nextByline(made, list); picks.push(p[0]); made.push({ author: p, date: `2026-12-1${i}`, file: `2026-12-1${i}-x.md` }); }
+  assert.equal(picks.join(''), 'ABCABCA', 'each name takes its turn and none repeats back to back');
+  assert.equal(nextByline([{ author: 'B, Staff Writer', date: '2026-12-01' }, { author: 'Someone Else', date: '2026-12-09' }, { author: 'A, Staff Writer', date: '2026-12-02' }], list), 'C, Staff Writer', 'never-used names go first; unknown names are ignored');
+  assert.equal(nextByline([{ author: 'A, Staff Writer', date: '2026-12-05' }, { author: 'B, Staff Writer', date: '2026-12-01' }, { author: 'C, Staff Writer', date: '2026-12-03' }], list), 'B, Staff Writer', 'the one used longest ago is next');
+  assert.ok(config.articles.bylines.length >= 2 && config.articles.bylines.every((b) => b.length <= 80), 'the site has a list of bylines');
+});
+
 test('articles: the fixture folder loads into published, drafts and problems', async () => {
   const { published, drafts, problems } = await loadArticles(FIX);
   assert.deepEqual(published.map((a) => a.slug), ['liverpools-midfield-is-finally-clicking']);
@@ -80,11 +97,17 @@ test('articles: the command line makes, checks, publishes and unpublishes', asyn
   const made = JSON.parse(run('new', 'Salah’s 300th goal: what it means', '--date', '2026-12-04'));
   assert.equal(made.slug, 'salah-s-300th-goal-what-it-means');
   assert.match(made.preview, /^https:\/\/koponpodcast\.com\/articles\/preview\/[a-f0-9]{16}\/$/);
+  assert.equal(made.author, config.articles.bylines[0], 'a new article gets a byline');
+  assert.match(await readFile(made.file, 'utf8'), new RegExp(`\\nauthor: ${made.author}\\n`));
   // the template itself isn't valid until it's written
   assert.throws(() => run('check'), /Command failed/);
   const again = JSON.parse(run('new', 'Salah’s 300th goal: what it means', '--date', '2026-12-04'));
   assert.equal(again.slug, 'salah-s-300th-goal-what-it-means-2', 'a second article with the same headline gets its own address');
   assert.notEqual(again.preview, made.preview);
+  assert.equal(again.author, config.articles.bylines[1], 'the next article gets the next byline');
+  const nodate = JSON.parse(run('new', 'No date given here'));
+  assert.equal(nodate.slug, 'no-date-given-here', 'the whole headline is kept when no --date is given');
+  await (await import('node:fs/promises')).unlink(nodate.file);
   // fill the first one in properly, delete the second
   const text = (await readFile(made.file, 'utf8')).replace('summary: ', 'summary: A fine summary.').replace('  - Source name | https://', '  - BBC | https://bbc.co.uk/sport\n  - Echo | https://liverpoolecho.co.uk').replace('Write the article here.', words(300));
   await writeFile(made.file, text);
@@ -99,12 +122,17 @@ test('articles: the command line makes, checks, publishes and unpublishes', asyn
   assert.equal((await readdir(dir)).length, 1);
 });
 
+let draft0;
 test('articles: the built site has the article, the hidden draft, and keeps the broken one out', async () => {
   const out = await mkdtemp(join(tmpdir(), 'kopon-site-'));
   execFileSync(process.execPath, [join(here, 'build-fixture-site.mjs'), '--out', out, '--no-stats'], { encoding: 'utf8', stdio: 'pipe' });
   const page = await readFile(join(out, 'articles/liverpools-midfield-is-finally-clicking/index.html'), 'utf8');
   assert.match(page, /<h1 class="page-title" id="art-h">Liverpool&#39;s midfield is finally clicking<\/h1>|<h1 class="page-title" id="art-h">Liverpool's midfield is finally clicking<\/h1>/);
   assert.match(page, /"@type":"NewsArticle"/);
+  assert.match(page, /<p class="art-meta"><span>By Engo Claudius, Staff Writer<\/span>/, 'the byline is shown');
+  assert.match(page, /<meta name="author" content="Engo Claudius">/);
+  assert.doesNotMatch(page, /<meta name="author" content="Owen Thomas">/, 'articles are not credited to Owen');
+  assert.match(draft0 = await readFile(join(out, 'articles/preview/fedcba9876543210/index.html'), 'utf8'), /<span>By Kop On!<\/span>/, 'no author line: By Kop On!');
   assert.doesNotMatch(page, /noindex/);
   assert.match(page, /<blockquote>/);
   const draft = await readFile(join(out, 'articles/preview/fedcba9876543210/index.html'), 'utf8');

@@ -2,6 +2,7 @@
 title: Alisson's Jota pledge and contract hopes lead Liverpool's Porto build-up as Gakpo returns
 date: 2026-12-08
 summary: Alisson vows Diogo Jota will always be remembered, says he wants to stay at Liverpool, and Gakpo is back in training before Porto.
+author: Thierry Spenkclaude, Staff Writer
 status: published
 preview: 8652ef008e18253d
 sources:

@@ -2,6 +2,7 @@
 title: Trey Nyoni signs new Liverpool deal: faith in youth rewarded
 date: 2026-12-04
 summary: Trey Nyoni, 19, has signed a new long-term Liverpool contract, reported to run to 2032. Why it matters, and what fans are saying.
+author: Claude Spafflestein, Staff Writer
 status: published
 preview: 8d5748bec4215443
 sources:

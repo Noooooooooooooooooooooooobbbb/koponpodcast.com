@@ -4,6 +4,7 @@
 //   title: Iraola's first 100 days in numbers
 //   date: 2026-12-04
 //   summary: One or two sentences for search results and the article lists (up to 155 characters).
+//   author: Claude Hankerman, Staff Writer   ← the byline, shown as "By …" (optional: "Kop On!" if left out)
 //   status: draft            ← "draft" (only at its private preview address) or "published"
 //   preview: 3f9c2a7b1d4e6f80 ← the private preview code (16 letters/numbers), set when the draft is made
 //   sources:
@@ -41,7 +42,7 @@ export function parseArticle(text, file = '') {
   return {
     file, slug: fm ? fm[2] : '', fileDate: fm ? fm[1] : '',
     title: meta.title || '', date: meta.date || '', summary: meta.summary || '',
-    status: (meta.status || 'draft').toLowerCase(), preview: meta.preview || '', image: meta.image || '',
+    author: meta.author || '', status: (meta.status || 'draft').toLowerCase(), preview: meta.preview || '', image: meta.image || '',
     sources, body: m[2].trim(),
   };
 }
@@ -54,6 +55,7 @@ export function checkArticle(a) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(a.date) || !Number.isFinite(Date.parse(`${a.date}T12:00:00Z`))) p.push('date must look like 2026-12-04');
   else if (a.fileDate && a.fileDate !== a.date) p.push(`the date (${a.date}) and the file name (${a.fileDate}) must match`);
   if (!a.summary || a.summary.length > 155) p.push(`summary needed, up to 155 characters (it is ${a.summary.length})`);
+  if (a.author && a.author.length > 80) p.push('the author line can be up to 80 characters');
   if (!['draft', 'published'].includes(a.status)) p.push('status must be draft or published');
   if (!/^[a-f0-9]{16}$/.test(a.preview)) p.push('preview must be 16 letters a–f and numbers 0–9');
   if (a.image && !/^https:\/\/[^\s"'<>]+$/.test(a.image)) p.push('image must be an https address');
@@ -89,3 +91,20 @@ export async function loadArticles(dir) {
 export const articlePath = (a) => `/articles/${a.slug}/`;
 export const previewPath = (a) => `/articles/preview/${a.preview}/`;
 export const readingMinutes = (a) => Math.max(1, Math.round(plainText(a.body).split(' ').length / 220));
+
+/**
+ * The byline for a new article: the one from the list used longest ago (never used counts as
+ * longest ago; ties go in list order), so the names take turns.
+ * @param {{ author?: string, date?: string, file?: string }[]} existing  articles already made
+ * @param {string[]} bylines
+ */
+export function nextByline(existing, bylines) {
+  const names = (bylines || []).map((b) => String(b).trim()).filter(Boolean);
+  if (!names.length) return '';
+  const last = new Map();
+  for (const a of existing || []) {
+    const key = `${a.date || ''}|${a.file || ''}`;
+    if (names.includes(a.author) && !(last.get(a.author) > key)) last.set(a.author, key);
+  }
+  return names.reduce((best, n) => ((last.get(n) || '') < (last.get(best) || '') ? n : best), names[0]);
+}

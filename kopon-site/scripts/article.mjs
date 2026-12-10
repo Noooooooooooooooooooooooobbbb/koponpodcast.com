@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomBytes } from 'node:crypto';
-import { loadArticles, parseArticle, articlePath, previewPath } from '../lib/articles.mjs';
+import { loadArticles, parseArticle, articlePath, previewPath, nextByline } from '../lib/articles.mjs';
 import { slugify } from '../lib/text.mjs';
 import config from '../site.config.mjs';
 
@@ -39,17 +39,21 @@ try {
   if (cmd === 'new') {
     const di = args.indexOf('--date');
     const date = di >= 0 ? args[di + 1] : ukToday();
-    const title = args.filter((_, i) => i !== di && i !== di + 1).join(' ').trim();
+    const title = args.filter((_, i) => di < 0 || (i !== di && i !== di + 1)).join(' ').trim();
     if (!title) throw new Error('give the headline: node scripts/article.mjs new "Headline here"');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('date must look like 2026-12-04');
     let slug = slugify(title).slice(0, 70).replace(/-+$/, '');
     await mkdir(DIR, { recursive: true });
-    const taken = new Set((await readdir(DIR)).map((f) => f.replace(/^\d{4}-\d{2}-\d{2}-/, '').replace(/\.md$/, '')));
+    const names = (await readdir(DIR)).filter((f) => f.endsWith('.md'));
+    const taken = new Set(names.map((f) => f.replace(/^\d{4}-\d{2}-\d{2}-/, '').replace(/\.md$/, '')));
+    const existing = [];
+    for (const f of names) { try { existing.push(parseArticle(await readFile(join(DIR, f), 'utf8'), f)); } catch { /* unreadable: skip */ } }
+    const author = nextByline(existing, config.articles?.bylines);
     for (let n = 2; taken.has(slug); n++) slug = `${slugify(title).slice(0, 66)}-${n}`;
     const preview = randomBytes(8).toString('hex');
     const file = join(DIR, `${date}-${slug}.md`);
-    await writeFile(file, `---\ntitle: ${title.replace(/\n/g, ' ')}\ndate: ${date}\nsummary: \nstatus: draft\npreview: ${preview}\nsources:\n  - Source name | https://\n---\n\nWrite the article here.\n`);
-    console.log(JSON.stringify({ file, slug, preview: `${site}/articles/preview/${preview}/`, live: `${site}/articles/${slug}/` }, null, 2));
+    await writeFile(file, `---\ntitle: ${title.replace(/\n/g, ' ')}\ndate: ${date}\nsummary: \n${author ? `author: ${author}\n` : ''}status: draft\npreview: ${preview}\nsources:\n  - Source name | https://\n---\n\nWrite the article here.\n`);
+    console.log(JSON.stringify({ file, slug, author, preview: `${site}/articles/preview/${preview}/`, live: `${site}/articles/${slug}/` }, null, 2));
   } else if (cmd === 'check' || cmd === 'list') {
     const { published, drafts, problems } = await loadArticles(DIR);
     for (const a of drafts) console.log(`DRAFT      ${a.date}  ${a.title}\n           preview: ${site}${previewPath(a)}`);

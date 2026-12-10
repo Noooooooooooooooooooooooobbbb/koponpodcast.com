@@ -2,6 +2,7 @@
 title: Bezos-backed group cleared to buy 38% of Liverpool as FSG keep control
 date: 2026-12-07
 summary: Amit Bhatia's 1892 Holdings, backed by Jeff Bezos, has been approved to buy 38% of Liverpool, with an option to take control within 12 months.
+author: Engo Claudius, Staff Writer
 status: published
 preview: 99a533dd946a025c
 sources:

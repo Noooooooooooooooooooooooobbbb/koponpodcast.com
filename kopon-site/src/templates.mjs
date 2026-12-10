@@ -212,7 +212,7 @@ ${page.published ? `<meta property="article:published_time" content="${esc(page.
 <meta name="twitter:title" content="${esc(page.title || config.title)}">
 <meta name="twitter:description" content="${esc(desc)}">
 <meta name="twitter:image" content="${esc(img)}">
-<meta name="author" content="${esc(config.author)}">
+<meta name="author" content="${esc(page.author || config.author)}">
 ${page.noindex ? '<meta name="robots" content="noindex">' : '<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">'}
 ${ver.google ? `<meta name="google-site-verification" content="${esc(ver.google)}">\n` : ''}${ver.bing ? `<meta name="msvalidate.01" content="${esc(ver.bing)}">\n` : ''}<link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

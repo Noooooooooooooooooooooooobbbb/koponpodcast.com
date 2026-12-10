@@ -2,6 +2,7 @@
 title: Liverpool 1-2 Porto: late collapse spoils Wirtz strike on a night Anfield remembered Diogo Jota
 date: 2026-12-09
 summary: Florian Wirtz put Liverpool ahead, but Pepê and Borja Sainz struck in the last ten minutes to give Porto their first ever win at Anfield.
+author: Jean-Claude Van Daaaaaaaamn, Staff Writer
 status: published
 preview: 96046e63f9bc21d6
 sources:

@@ -22,7 +22,7 @@ ${draft ? `<div class="draft-banner" role="note"><div class="wrap"><strong>Draft
 <p class="crumbs"><a href="/">Home</a> / <a href="/articles/">Articles</a></p>
 <h1 class="page-title" id="art-h">${esc(a.title)}</h1>
 <p class="lede">${esc(a.summary)}</p>
-<p class="art-meta"><span>By Kop On!</span> · <time datetime="${esc(a.date)}">${esc(fmtDate(a.date))}</time> · ${readingMinutes(a)} min read</p>
+<p class="art-meta"><span>By ${esc(a.author || 'Kop On!')}</span> · <time datetime="${esc(a.date)}">${esc(fmtDate(a.date))}</time> · ${readingMinutes(a)} min read</p>
 </header>
 <div class="notes art-body">
 ${markdown(a.body)}
@@ -41,7 +41,7 @@ ${others.length ? `<section class="block" aria-labelledby="more-h"><div class="s
     author: { '@type': 'Organization', '@id': `${ctx.config.siteUrl}/#org`, name: 'Kop On!' }, publisher: { '@id': `${ctx.config.siteUrl}/#org` },
     ...(a.image ? { image: a.image } : {}), about: { '@type': 'SportsTeam', name: 'Liverpool FC' },
   }];
-  return layout(ctx, { path, active: '/news/', title: a.title, crumbTitle: a.title, description: a.summary, image: a.image || undefined, published: a.date, ogType: 'article', jsonLd, noindex: draft, publish: draft }, content);
+  return layout(ctx, { path, active: '/news/', title: a.title, crumbTitle: a.title, description: a.summary, image: a.image || undefined, published: a.date, ogType: 'article', jsonLd, noindex: draft, publish: draft, author: (a.author || 'Kop On!').replace(/,.*$/, '') }, content);
 }
 
 export function articleCards(list) {

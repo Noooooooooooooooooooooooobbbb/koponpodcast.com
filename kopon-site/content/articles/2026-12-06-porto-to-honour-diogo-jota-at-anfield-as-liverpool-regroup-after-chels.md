@@ -2,6 +2,7 @@
 title: Porto to honour Diogo Jota at Anfield as Liverpool regroup after Chelsea
 date: 2026-12-06
 summary: Porto will remember Diogo Jota and his brother André at Anfield before Wednesday's Champions League game, with his widow Rute Cardoso reported to attend.
+author: Claude Spedowski, Staff Writer
 status: draft
 preview: d829675a1d88dcd8
 sources:
