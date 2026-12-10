@@ -3,7 +3,7 @@ title: Van Dijk a doubt for Leeds as Iraola faces a selection headache with up t
 date: 2026-12-10
 summary: Virgil van Dijk's swollen knee will be assessed before Saturday, with Barcola and Mac Allister suspended as in-form Leeds come to Anfield.
 author: Claude Spafflestein, Staff Writer
-status: draft
+status: published
 preview: 465cc0cb1598d200
 sources:
   - Sports Mole (Van Dijk knee update) | https://www.sportsmole.co.uk/football/liverpool/injury-news/news/virgil-van-dijk-absence-vs-porto-explained-as-liverpool-face-fresh-injury-concern_610868.html
