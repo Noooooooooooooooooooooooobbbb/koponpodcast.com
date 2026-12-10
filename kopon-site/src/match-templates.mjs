@@ -8,6 +8,7 @@ import { face } from './assets/fans-ui.js';
 import { formationSlots, pitchPos, PITCH_LINES } from './assets/fans-core.js';
 import { feedHtml, withHalfTimeScore } from './assets/live-core.js';
 import { matchGraphics } from './assets/match-graphics.js';
+import { ratingsBlock } from './fans-templates.mjs';
 
 const UK = (opts) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', ...opts });
 const safe = (opts) => (d) => { const t = new Date(d); return d && Number.isFinite(t.getTime()) ? UK(opts).format(t) : ''; };
@@ -114,6 +115,40 @@ function subsList(lu) {
   return on.length ? `<p class="fine">Substitutes used: ${on.map((p) => `${esc(p.name)} (${esc(p.on)}${p.goals?.length ? `, ${p.goals.length} goal${p.goals.length > 1 ? 's' : ''}` : ''})`).join(', ')}.</p>` : '';
 }
 
+// Each player's numbers in the match: one table per team (columns only where there's something to show)
+const PCOLS = [
+  ['m', 'Min', 'Minutes played (estimated from substitution times)'], ['g', 'G', 'Goals'], ['a', 'A', 'Assists'],
+  ['xg', 'xG', 'Expected goals: the chance quality of his shots'], ['xa', 'xA', 'Expected assists: the chance quality of the shots he set up'],
+  ['sh', 'Sh', 'Shots'], ['so', 'SoT', 'Shots on target'], ['kp', 'KP', 'Key passes (passes that led to a shot)'], ['sv', 'Sv', 'Saves'],
+  ['fd', 'FW', 'Fouls won'], ['fc', 'FC', 'Fouls committed'], ['of', 'Off', 'Offside'], ['rt', 'Rating', "Kop On's automatic rating out of 10, from the match stats"],
+];
+const POSN = { Goalkeeper: 'GK', Defender: 'DEF', Midfielder: 'MID', Attacker: 'FWD', Forward: 'FWD' };
+const LETTER = { G: 'GK', D: 'DEF', M: 'MID', F: 'FWD' };
+function playerTable(lines, label, sideClass, posOf = () => '') {
+  const cols = PCOLS.filter(([k]) => k === 'm' || k === 'rt' || lines.some((p) => p[k] != null && +p[k] !== 0));
+  const val = (p, k) => {
+    const v = p[k];
+    if (v == null) return '–';
+    if (k === 'xg' || k === 'xa') return (+v).toFixed(2);
+    if (k === 'rt') return (+v).toFixed(1);
+    return String(v);
+  };
+  const cards = (p) => `${p.r ? '<span class="lv-card lv-card-r" role="img" aria-label="sent off"></span>' : p.y ? '<span class="lv-card lv-card-y" role="img" aria-label="booked"></span>' : ''}`;
+  const sub = (p) => (!p.st ? `<span class="muted"> (on ${esc(p.on != null ? `${p.on}'` : 'as sub')})</span>` : p.off != null ? `<span class="muted"> (off ${esc(`${p.off}'`)})</span>` : '');
+  return `<div class="table-wrap" data-allow-scroll><table class="players mp-table ${sideClass}"><caption class="visually-hidden">${esc(label)}</caption><thead><tr><th scope="col" class="c-player">Player</th><th scope="col">Pos</th>${cols.map(([k, h, t]) => `<th scope="col"><abbr title="${esc(t)}">${esc(h)}</abbr></th>`).join('')}</tr></thead><tbody>${lines.map((p) => `<tr${p.st ? '' : ' class="mp-sub"'}><th scope="row" class="c-player">${esc(p.n)}${cards(p)}${sub(p)}</th><td>${esc(POSN[p.pos] || posOf(p.n) || (p.st ? '–' : 'Sub'))}</td>${cols.map(([k]) => `<td${k === 'rt' ? ` class="mp-rt" style="--rt:${Math.max(0, Math.min(1, ((+p.rt || 6) - 4) / 5)).toFixed(2)}"` : ''}>${val(p, k)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+}
+export function playerStatsSection(r, { squad = [] } = {}) {
+  const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]+/g, '').trim();
+  const letters = new Map(squad.map((p) => [fold(p.name), LETTER[p.letter] || '']));
+  const ourPos = (name) => letters.get(fold(name)) || '';
+  const P = r.players || {};
+  if (!P.home?.length && !P.away?.length) return '';
+  const order = r.ours === 'away' ? ['away', 'home'] : ['home', 'away'];
+  return `<section class="block" aria-labelledby="ps-h"><h2 class="h2" id="ps-h">Player stats</h2>
+${order.map((s) => (P[s]?.length ? `<h3 class="h3">${esc(r[s].short || r[s].name)}</h3>${playerTable(P[s], `${r[s].short || r[s].name} player stats`, s === r.ours ? 'mp-us' : 'mp-them', s === r.ours ? ourPos : undefined)}` : '')).join('')}
+<p class="fine">Goals, assists, shots, saves, fouls, offsides and cards from ESPN. Minutes are estimated from substitution times. xG, xA, key passes and the rating are Kop On's own, worked out from the match commentary and stats. Hover over (or tap) a column heading to see what it means.</p></section>`;
+}
+
 export function matchPage(ctx, r) {
   const { config } = ctx;
   const path = reportPath(r);
@@ -128,6 +163,7 @@ export function matchPage(ctx, r) {
   const moments = feedHtml({ ...m, events: [...m.events].reverse() }, { ours: r.ours });
   const photo = photoFinder(ctx);
   const rate = (ctx.stats?.fans?.rate || []).find((x) => String(x.matchId) === String(r.id));
+  const rateOpen = !!rate && Date.parse(rate.closes) > new Date(ctx.builtAt || Date.now()).getTime();
   const content = `
 <div class="wrap page-head">
 <p class="crumbs"><a href="/home/">Home</a> / <a href="/stats/">Stats</a> / Match</p>
@@ -137,11 +173,13 @@ export function matchPage(ctx, r) {
 <p class="match-meta">${[r.pens ? `${r.pens[0]}–${r.pens[1]} on penalties` : '', /aet|extra/i.test(r.detail || '') ? 'After extra time' : '', r.venue, r.referee ? `Referee: ${r.referee}` : '', r.attendance ? `Attendance: ${(+r.attendance).toLocaleString('en-GB')}` : ''].filter(Boolean).map(esc).join(' · ')}</p>
 </div>
 <div class="wrap preview">
-${rate ? `<p class="fz-band fz-inline"><span class="kicker">Fan zone</span><a href="/fans/ratings/${esc(rate.slug)}/">Rate the players from this ${esc(verdict)} →</a></p>` : ''}
+${rate ? `<p class="fz-band fz-inline"><span class="kicker">Fan zone</span><a href="#ratings">${rateOpen ? `Rate the players from this ${esc(verdict)}` : 'Player ratings'} ↓</a></p>` : ''}
 <section class="block first" aria-labelledby="nums-h"><h2 class="h2" id="nums-h">Key numbers</h2>${keyNumbers(r)}</section>
 ${(r.shots?.length || r.momentum) ? `<section class="block" aria-labelledby="g-h"><h2 class="h2" id="g-h">Match graphics</h2>${matchGraphics({ home: r.home, away: r.away }, { ours: r.ours, shots: r.shots || [], momentum: r.momentum })}</section>` : ''}
 <section class="block" aria-labelledby="mo-h"><h2 class="h2" id="mo-h">Key moments</h2>${moments}</section>
 ${r.lineups?.home || r.lineups?.away ? `<section class="block" aria-labelledby="lu-h"><h2 class="h2" id="lu-h">Line-ups</h2><div class="two">${['home', 'away'].map((s) => { const lu = r.lineups[s], t = r[s]; return `<div><h3 class="h3">${esc(t.short)} <span class="muted">${esc(lu?.formation || '')}</span></h3>${lu ? `${xiPitch(lu, { team: s === r.ours ? 'us' : 'opp', label: `${t.short} starting line-up`, photo })}${subsList(lu)}` : '<p class="fine">Not available.</p>'}</div>`; }).join('')}</div></section>` : ''}
+${playerStatsSection(r, { squad: ctx.stats?.fans?.squad || [] })}
+${rate ? `<section class="block" id="ratings" aria-labelledby="rate-h"><h2 class="h2" id="rate-h">${rateOpen ? 'Rate the players' : 'Player ratings'}</h2><p class="fine">${rateOpen ? `Give every Liverpool player a mark out of 10 and pick your player of the match, then see what the other fans think. Ratings close ${esc(fmtLong(rate.closes))}.` : "Ratings for this match have closed. Here's what the fans thought."} Your ratings also count on the <a href="/fans/ratings/${esc(rate.slug)}/">fan zone ratings page</a>.</p>${ratingsBlock(ctx, rate, { embed: true })}</section>` : ''}
 <p class="sources-note">Match data from ESPN. Chance quality, momentum and the descriptions are Kop On's own. <a href="/stats/">← All stats and fixtures</a></p>
 </div>`;
   const ld = {
@@ -150,5 +188,5 @@ ${r.lineups?.home || r.lineups?.away ? `<section class="block" aria-labelledby="
     competitor: [{ '@type': 'SportsTeam', name: r.home.name }, { '@type': 'SportsTeam', name: r.away.name }],
     ...(r.venue ? { location: { '@type': 'Place', name: r.venue, address: r.venue } } : {}),
   };
-  return layout(ctx, { path, active: '/stats/', title: `${title}: shot map and stats`, crumbTitle: title, description: desc, stats: true, jsonLd: [ld] }, content);
+  return layout(ctx, { path, active: '/stats/', title: `${title}: shot map and stats`, crumbTitle: title, description: desc, stats: true, fans: rate ? 'ratings' : undefined, jsonLd: [ld] }, content);
 }

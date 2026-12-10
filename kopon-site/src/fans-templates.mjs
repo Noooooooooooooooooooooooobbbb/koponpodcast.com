@@ -93,7 +93,8 @@ ${oppDrawer(L)}
 }
 
 // ---- /fans/ratings/<match>/ ------------------------------------------------------------------
-export function ratingsPage(ctx, m) {
+/** The rating form and results for one match (shared by the fan zone page and the match page) */
+export function ratingsBlock(ctx, m, { embed = false } = {}) {
   const team = ctx.stats.team?.name || 'Liverpool';
   const title = scoreLine(m, team);
   const data = {
@@ -102,14 +103,7 @@ export function ratingsPage(ctx, m) {
     players: m.players.map((p) => ({ id: p.id, name: p.name, short: p.short, num: p.num, letter: p.letter, starter: p.starter, mins: p.mins, g: p.g, a: p.a, y: p.y, r: p.r, stat: p.stat, photo: p.photo })),
   };
   const rows = m.players.map((p) => `<li class="rr" data-id="${esc(p.id)}">${face(p, { size: 'md' })}<span class="rr-num">${esc(p.num)}</span><span class="rr-name"><b>${esc(p.name)}</b><small>${esc(matchLine(p))}</small></span>${chip(p.stat, { label: `Stats rating ${p.stat ?? 'none'}` })}</li>`).join('');
-  const content = `
-<div class="wrap page-head">
-<p class="crumbs"><a href="/home/">Home</a> / <a href="/fans/">Fan zone</a> / Ratings</p>
-<p class="kicker">${esc(compName(m.comp))} · ${esc(fmtLong(m.date))}</p>
-<h1 class="page-title match-title"><span class="res res-${m.r.toLowerCase()}" aria-hidden="true">${m.r}</span> ${esc(title)}</h1>
-<p class="lede">Give every player a mark out of 10 and pick your player of the match. Then see what the other fans think, and how Kop On rated them.</p>
-</div>
-<div class="wrap rate-wrap" data-ratings>
+  return `<div class="${embed ? 'rate-embed' : 'wrap rate-wrap'}" data-ratings>
 <noscript><p class="stats-empty">Rating players needs JavaScript switched on. Here are the automatic ratings worked out from the match stats.</p><ol class="rr-list">${rows}</ol></noscript>
 <div id="rate-app"></div>
 <section class="block xi-vs" id="xi-vs" hidden></section>
@@ -117,9 +111,24 @@ export function ratingsPage(ctx, m) {
 <details><summary><span id="mgr-h">Kop On's official ratings</span> <span class="muted">(site manager)</span></summary><div id="mgr-body"></div></details>
 </section>
 <p class="fine">Player photos come from FotMob, TheSportsDB and <a href="https://commons.wikimedia.org/">Wikimedia Commons</a> (shared under free licences by their authors).</p>
-<p class="sources-note"><a href="/fans/">← Fan zone</a></p>
+${embed ? '' : '<p class="sources-note"><a href="/fans/">← Fan zone</a></p>'}
 </div>
 <script type="application/json" id="ratings-data">${jsonForScript(data)}</script>`;
+}
+
+export function ratingsPage(ctx, m) {
+  const team = ctx.stats.team?.name || 'Liverpool';
+  const title = scoreLine(m, team);
+  const report = (ctx.stats?.reports || []).find((r) => String(r.id) === String(m.matchId));
+  const content = `
+<div class="wrap page-head">
+<p class="crumbs"><a href="/home/">Home</a> / <a href="/fans/">Fan zone</a> / Ratings</p>
+<p class="kicker">${esc(compName(m.comp))} · ${esc(fmtLong(m.date))}</p>
+<h1 class="page-title match-title"><span class="res res-${m.r.toLowerCase()}" aria-hidden="true">${m.r}</span> ${esc(title)}</h1>
+<p class="lede">Give every player a mark out of 10 and pick your player of the match. Then see what the other fans think, and how Kop On rated them.</p>
+${report ? `<p class="fz-band fz-inline"><span class="kicker">Stats</span><a href="/stats/matches/${esc(report.slug)}/">Shot map and player stats for this match →</a></p>` : ''}
+</div>
+${ratingsBlock(ctx, m)}`;
   return layout(ctx, { path: ratePath(m), active: '/fans/', title: `Player ratings: ${title}`, description: `Rate the Liverpool players: ${title} (${compName(m.comp)}). Fans' average ratings, player of the match and Kop On's ratings.`, fans: 'ratings' }, content);
 }
 

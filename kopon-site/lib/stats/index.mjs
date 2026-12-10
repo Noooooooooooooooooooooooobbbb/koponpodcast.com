@@ -13,9 +13,10 @@ import { buildScout } from './scout.mjs';
 import { competition } from './teams.mjs';
 import { liveSummary } from '../live.mjs';
 import { matchTotals, shotList, momentum } from '../match.mjs';
+import { playerLines, flappyRating } from './espn.mjs';
 import { lineupFor, orderForFormation, surname } from '../fans/build.mjs';
 
-const REPORT_V = 1; // bump when the match report's shape changes, so old ones are rebuilt
+const REPORT_V = 2; // bump when the match report's shape changes, so old ones are rebuilt
 
 // A finished match, as its match page needs it (kept between builds: finished matches don't change)
 export function matchReport(sum, ev, teamId) {
@@ -34,8 +35,17 @@ export function matchReport(sum, ev, teamId) {
     v: REPORT_V, id: s.id || String(ev.id), date: ev.date, comp: s.comp, venue: s.venue, detail: s.detail, pens: s.pens,
     home: s.home, away: s.away, ours, r: gf > ga ? 'W' : gf < ga ? 'L' : s.pens ? (s.pens[ours === 'home' ? 0 : 1] > s.pens[ours === 'home' ? 1 : 0] ? 'W' : 'L') : 'D',
     events: s.events, stats: s.stats, lineups: s.lineups, shots: s.shots, momentum: s.momentum, totals: matchTotals(s.shots || []),
+    players: { home: teamPlayers(sum, s.home.id, s.home.score, s.away.score), away: teamPlayers(sum, s.away.id, s.away.score, s.home.score) },
     attendance: sum?.gameInfo?.attendance || null, referee: (sum?.gameInfo?.officials || []).find((o) => /referee/i.test(o.position?.displayName || o.position?.name || '') || o.order === 1)?.displayName || '',
   };
+}
+
+// Each player's numbers in one match, with Kop On's automatic rating (starters first)
+function teamPlayers(sum, teamId, gf, ga) {
+  const lines = playerLines(sum, teamId);
+  if (!lines?.length) return null;
+  return lines.map((x) => ({ ...x, rt: Math.round(flappyRating(x, +gf || 0, +ga || 0) * 10) / 10 }))
+    .sort((a, b) => b.st - a.st || (a.st ? 0 : (a.on ?? 99) - (b.on ?? 99)));
 }
 
 // A team's line-up in their last finished match before `before` (kept between builds)

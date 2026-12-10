@@ -1228,3 +1228,14 @@ body.opp-open .opp-tab { visibility: hidden; }
 @media (max-width: 600px) { .sc-club .crest { width: 60px; height: 60px; } .sc-club b { font-size: 24px; } .lv { font-size: 12px; padding: 3px 7px; } }
 .sc-club .crest { background: #f4f4f7; border-radius: 14px; padding: 7px; box-sizing: border-box; }
 @media (min-width: 760px) { .sc-styles { grid-template-columns: 1fr 1fr; gap: 6px 28px; } }
+/* ---- Match page: player stats and the embedded ratings ------------------------------- */
+.mp-table th[scope="row"] { white-space: nowrap; text-align: left; }
+.mp-table thead th:first-child { text-align: left; }
+#ps-h ~ .table-wrap + .h3 { margin-top: 28px; }
+.mp-table .mp-sub th[scope="row"] { font-weight: 500; }
+.mp-table .lv-card { margin-left: 6px; vertical-align: -1px; }
+.mp-table td.mp-rt { font-weight: 700; color: #fff; background: color-mix(in srgb, var(--red-hi) calc(var(--rt) * 55%), transparent); }
+.mp-them td.mp-rt { background: color-mix(in srgb, #3d95f5 calc(var(--rt) * 45%), transparent); }
+.rate-embed { padding-top: 4px; }
+#ratings { scroll-margin-top: 80px; }
+@media (max-width: 760px) { .mp-table th[scope="row"] .muted { display: block; font-size: 12px; line-height: 1.2; } }

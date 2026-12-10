@@ -979,6 +979,24 @@ def main():
             check(re.search(r'9\s*/11', t) and 'Dominik Szoboszlai' in t, f"“Did the fans call it?”: 9 of the fans' XI started")
             check(not errs, 'no JavaScript errors on the ratings page', str(errs[:3]))
             ctx.close()
+            # the same ratings at the bottom of the match page, with each player's stats above them
+            c3 = fan_context(browser, ip='10.4.4.4'); p3 = c3.new_page(); e3 = []
+            p3.on('pageerror', lambda e: e3.append(str(e)))
+            p3.goto(BASE + '/stats/matches/2026-10-21-villarreal/', wait_until='networkidle'); p3.wait_for_selector('#ratings .rf-row')
+            check(p3.locator('#ps-h').count() == 1 and p3.locator('.mp-table.mp-us tbody tr').count() == 13 and p3.locator('.mp-table [title^="Expected goals"]').count() == 1, "match page: each Liverpool player's numbers (13 who played)")
+            check(p3.evaluate("document.querySelector('#ps-h').compareDocumentPosition(document.querySelector('#ratings')) & 4") > 0 and p3.locator('#ratings .rf-row').count() == 13, 'match page: the rating form at the bottom, after the player stats')
+            p3.click('.fz-band a[href="#ratings"]'); p3.wait_for_timeout(400)
+            check(p3.evaluate("Math.abs(document.getElementById('ratings').getBoundingClientRect().top) < 200"), 'the link at the top jumps to the ratings')
+            p3.focus('#ratings .rf-row[data-id="virgil-van-dijk"] input'); [p3.keyboard.press('ArrowRight') for _ in range(6)]
+            p3.click('#ratings .rf-row[data-id="virgil-van-dijk"] .rf-motm'); p3.click('#rf-save'); p3.wait_for_selector('#ratings .r-tabs')
+            check('Fans (5)' in p3.inner_text('#rate-app'), "rated from the match page: counted with everyone else's (5 fans)")
+            p3.goto(BASE + '/fans/ratings/2026-10-21-villarreal/', wait_until='networkidle'); p3.wait_for_selector('.r-tabs')
+            check('Fans (5)' in p3.inner_text('#rate-app') and 'Yours' in p3.inner_text('#rate-app'), 'and the fan zone page knows you already rated (same vote, same totals)')
+            check(p3.locator('a[href="/stats/matches/2026-10-21-villarreal/"]').count() >= 1, 'the fan zone ratings page links to the match page')
+            p3.set_viewport_size({'width': 375, 'height': 800}); p3.goto(BASE + '/stats/matches/2026-10-21-villarreal/', wait_until='networkidle'); p3.wait_for_selector('#ratings .r-tabs')
+            lay = p3.evaluate(LAYOUT_JS)
+            check(lay['sw'] <= lay['cw'] and not e3, '@375 match page with player stats and ratings: no sideways scrolling or errors', str(lay['wide']) + str(e3[:2]))
+            c3.close()
             # a closed match
             ctx = fan_context(browser); page = ctx.new_page()
             page.goto(BASE + '/fans/ratings/2026-10-04-chelsea/', wait_until='networkidle'); page.wait_for_selector('.r-tabs')

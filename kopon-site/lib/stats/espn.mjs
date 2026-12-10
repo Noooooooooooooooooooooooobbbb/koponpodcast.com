@@ -468,14 +468,14 @@ export function playerLines(sum, teamId) {
     const mins = p.starter ? (p.subbedOut ? (m ?? 70) : 90) : (m != null ? Math.max(1, 90 - m) : 20);
     out.push({ n: p.athlete?.displayName || p.athlete?.shortName || '', pos: posGroup(p.position?.abbreviation) || posGroup(p.athlete?.position?.abbreviation) || posGroup(p.position?.name), st: p.starter ? 1 : 0, m: mins,
       g: pstat(p, 'totalGoals', 'goals', 'G'), a: pstat(p, 'goalAssists', 'assists', 'A'), sh: pstat(p, 'totalShots', 'shots', 'SH'), so: pstat(p, 'shotsOnTarget', 'ST', 'SOT'),
-      sv: pstat(p, 'saves', 'SV'), fd: pstat(p, 'foulsSuffered', 'FA'), fc: pstat(p, 'foulsCommitted', 'FC'), y: pstat(p, 'yellowCards', 'YC'), r: pstat(p, 'redCards', 'RC'), og: pstat(p, 'ownGoals', 'OG') });
+      sv: pstat(p, 'saves', 'SV'), fd: pstat(p, 'foulsSuffered', 'FA'), fc: pstat(p, 'foulsCommitted', 'FC'), y: pstat(p, 'yellowCards', 'YC'), r: pstat(p, 'redCards', 'RC'), og: pstat(p, 'ownGoals', 'OG'), of: pstat(p, 'offsides', 'OF'), on: p.starter ? null : (m ?? null), off: p.starter && p.subbedOut ? (m ?? null) : null });
     const me = out[out.length - 1], name = me.n, mine = by(name, 'player'), made = by(name, 'assist');
     if (shots.length) Object.assign(me, { xg: r2(mine.reduce((a, s) => a + s.xg, 0)), xa: r2(made.reduce((a, s) => a + s.xg, 0)), kp: made.length, bc: mine.filter((s) => s.xg >= 0.3).length });
   }
   return out.filter((x) => x.n);
 }
 // Flappy Jim's match rating: 6.0 to start, then goals, assists, shots, saves, clean sheets, result, cards
-function flappyRating(x, gf, ga) {
+export function flappyRating(x, gf, ga) {
   const def = x.pos === 'Goalkeeper' || x.pos === 'Defender';
   let v = 6 + x.g * (def ? 1.4 : 1) + x.a * 0.75 + x.so * 0.25 + Math.max(0, x.sh - x.so) * 0.06 + (x.pos === 'Goalkeeper' ? x.sv * 0.35 : 0) + x.fd * 0.06 - x.fc * 0.07 - x.y * 0.35 - x.r * 1.6 - x.og;
   v += gf > ga ? 0.35 : gf < ga ? -0.35 : 0;

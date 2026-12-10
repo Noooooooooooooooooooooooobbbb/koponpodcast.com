@@ -257,7 +257,7 @@ To try it locally, run `node scripts/dev-server.mjs --fixtures`. The test fixtur
 
 ## Match pages (/stats/matches/)
 
-Every recent result on the Stats page links to its own page: the score and scorers, key numbers (possession, chance quality, shots, big chances and more), the same shot map, chance-quality and momentum charts as the live match centre, the key moments in order, and both line-ups. Pages are made for the last eight results, and each finished match is remembered in `stats-cache.json`, so it's only fetched once.
+Every recent result on the Stats page links to its own page: the score and scorers, key numbers (possession, chance quality, shots, big chances and more), the same shot map, chance-quality and momentum charts as the live match centre, the key moments in order, and both line-ups. At the bottom are **player stats** for both teams (minutes, goals, assists, xG, xA, shots, key passes, saves, fouls, offsides, cards and Kop On's automatic rating) and, for matches in the fan zone, the **player ratings**: fans can rate every Liverpool player there, and it counts as the same vote as on the fan zone ratings page. Pages are made for the last eight results, and each finished match is remembered in `stats-cache.json`, so it's only fetched once.
 
 Match previews also show **both teams' line-ups from their last match**, and the next match's preview has **Pick your team**, with a link to the picker and the fans' XI so far.
 

@@ -275,3 +275,44 @@ test('build: match pages are written, in the sitemap, and the menu says Live mat
   const pv = await readFile(join(out, 'assets/preview.js'), 'utf8');
   assert.match(pv, /from '\/assets\/fans-core\.js\?v=/);
 });
+
+// ---- each player's numbers, and the ratings on the match page -----------------------------------
+test('match pages: every player’s numbers for both teams, starters first, with a rating', async () => {
+  const { data } = await runStats();
+  const r = data.reports[0];
+  const us = r.players[r.ours];
+  assert.ok(us.length >= 11);
+  assert.ok(us.slice(0, 11).every((p) => p.st === 1) && us.slice(11).every((p) => p.st === 0), 'starters, then subs');
+  assert.ok(us.every((p) => p.rt >= 3 && p.rt <= 10 && typeof p.m === 'number'));
+  // every Liverpool goal is credited to a Liverpool player (own goals aside)
+  const ourGoals = r[r.ours].score;
+  const og = (r.events || []).filter((e) => e.kind === 'own-goal' && (e.for || e.team) === r.ours).length;
+  assert.equal(us.reduce((a, p) => a + p.g, 0), ourGoals - og);
+});
+
+test('match pages: the player stats tables and the ratings block (only when the match can be rated)', async () => {
+  const { data } = await runStats();
+  const assets = new Proxy({}, { get: (_, k) => `/assets/${String(k)}` });
+  const ctx = { config: { ...siteConfig, siteUrl: 'https://koponpodcast.com' }, assets, comments: { provider: 'none' }, stats: data, builtAt: TEST_NOW };
+  const rated = data.reports.find((r) => (data.fans?.rate || []).some((m) => String(m.matchId) === String(r.id)));
+  assert.ok(rated, 'at least one recent match has ratings');
+  const html = matchPage(ctx, rated);
+  assert.match(html, /<h2 class="h2" id="ps-h">Player stats<\/h2>/);
+  assert.match(html, /<table class="players mp-table mp-us">/);
+  assert.match(html, /id="ratings"[\s\S]*id="rate-app"[\s\S]*<script type="application\/json" id="ratings-data">/);
+  assert.match(html, /\/assets\/ratings\.js/);
+  assert.match(html, /href="#ratings"/);
+  assert.ok(html.indexOf('id="ps-h"') < html.indexOf('id="ratings"'), 'player stats, then ratings, at the bottom');
+  assert.equal((html.match(/id="rate-app"/g) || []).length, 1);
+  assert.doesNotMatch(html, /undefined|NaN|\[object Object\]/);
+  const plain = data.reports.find((r) => !(data.fans?.rate || []).some((m) => String(m.matchId) === String(r.id)));
+  if (plain) {
+    const h = matchPage(ctx, plain);
+    assert.doesNotMatch(h, /id="rate-app"|ratings\.js/);
+    assert.match(h, /id="ps-h"/);
+  }
+  // and the fan zone ratings page links back to the match page
+  const { ratingsPage } = await import('../src/fans-templates.mjs');
+  const m = data.fans.rate.find((x) => String(x.matchId) === String(rated.id));
+  assert.match(ratingsPage(ctx, m), new RegExp(`href="/stats/matches/${rated.slug}/"`));
+});
