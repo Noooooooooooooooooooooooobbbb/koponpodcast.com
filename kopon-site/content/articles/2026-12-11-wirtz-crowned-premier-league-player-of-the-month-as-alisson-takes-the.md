@@ -3,7 +3,7 @@ title: Wirtz crowned Premier League Player of the Month as Alisson takes the sav
 date: 2026-12-11
 summary: Florian Wirtz is November's Premier League Player of the Month, and Alisson won Save of the Month, ahead of Leeds' visit to Anfield.
 author: Claude Hankerman, Staff Writer
-status: draft
+status: published
 preview: ed88d5b60f0ec580
 sources:
   - Premier League (November award winners) | https://www.premierleague.com/en/news/4790456/revealed-novembers-premier-league-monthly-awards-winners
