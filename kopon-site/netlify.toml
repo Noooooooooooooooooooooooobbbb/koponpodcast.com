@@ -13,6 +13,14 @@
   status = 301
   force = true
 
+# The site opens on the News page; the old home page lives at /home/
+# (302 = temporary, so this is easy to undo: delete these lines)
+[[redirects]]
+  from = "/"
+  to = "/news/"
+  status = 302
+  force = true
+
 # Episode artwork is resized by Netlify's Image CDN (/.netlify/images); only the podcast's own image host is allowed
 [images]
   remote_images = ['https://d3t3ozftmdmh3i\.cloudfront\.net/.*']

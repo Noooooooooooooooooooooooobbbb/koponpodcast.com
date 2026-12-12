@@ -130,7 +130,7 @@ export function matchPage(ctx, r) {
   const rate = (ctx.stats?.fans?.rate || []).find((x) => String(x.matchId) === String(r.id));
   const content = `
 <div class="wrap page-head">
-<p class="crumbs"><a href="/">Home</a> / <a href="/stats/">Stats</a> / Match</p>
+<p class="crumbs"><a href="/home/">Home</a> / <a href="/stats/">Stats</a> / Match</p>
 <p class="kicker">${esc(compName(r.comp))} · ${esc(fmtLong(r.date))}</p>
 <h1 class="page-title match-title"><span class="mt-team">${crest(r.home.logo, 56)}<span>${esc(hn)}</span></span><span class="mt-v mt-score">${esc(score)}</span><span class="mt-team">${crest(r.away.logo, 56)}<span>${esc(an)}</span></span></h1>
 <div class="two mt-scorers"><div>${scorerLine(r, 'home')}</div><div class="mt-right">${scorerLine(r, 'away')}</div></div>

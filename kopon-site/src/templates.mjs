@@ -131,7 +131,7 @@ const SECTIONS = { episodes: 'Episodes', news: 'News', live: 'Live match centre'
 export function breadcrumbLd(config, path, title) {
   const parts = path.split('/').filter(Boolean);
   if (!parts.length) return null;
-  const items = [{ name: 'Home', url: `${config.siteUrl}/` }];
+  const items = [{ name: 'Home', url: `${config.siteUrl}/home/` }];
   let acc = '';
   parts.forEach((p, i) => {
     acc += `/${p}`;
@@ -159,9 +159,9 @@ function layoutInner(ctx, page, content) {
   const desc = metaDescription(page.description || config.description);
   const img = page.image || `${config.siteUrl}${assets['og-card.jpg']}`;
   const imgAlt = page.imageAlt || (page.image ? page.title || config.title : `${config.title}`);
-  const crumbs = page.noindex || page.path === '/' ? null : breadcrumbLd(config, page.path, page.crumbTitle || page.title);
+  const crumbs = page.noindex || page.path === '/' || page.path === '/home/' ? null : breadcrumbLd(config, page.path, page.crumbTitle || page.title);
   const ver = config.verification || {};
-  const nav = [['Episodes', '/episodes/'], ['News', '/news/'], ['Live match centre', '/live/'], ['Stats', '/stats/'], ['Fan zone', '/fans/'], ['Community', '/community/']];
+  const nav = [['Home', '/home/'], ['News', '/news/'], ['Episodes', '/episodes/'], ['Live match centre', '/live/'], ['Stats', '/stats/'], ['Fan zone', '/fans/'], ['Community', '/community/']];
   // kick-off times for the LIVE strip ("d:" = date only, time not fixed yet)
   // (also a match on, or just played, when the page was built: the site rebuilds during and after matches)
   const built = ctx.builtAt ? new Date(ctx.builtAt).getTime() : Date.now();
@@ -224,7 +224,7 @@ ${scripts}
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header wrap">
-<a class="brand" href="/"><img src="${assets['logo-96.jpg']}" alt="" width="44" height="44">${esc(config.welcome)}</a>
+<a class="brand" href="/news/"><img src="${assets['logo-96.jpg']}" alt="" width="44" height="44">${esc(config.welcome)}</a>
 <nav class="site-nav" aria-label="Main">${nav.map(([label, href]) => `<a href="${href}"${page.active === href ? ' aria-current="page"' : ''}>${label}</a>`).join('')}<a class="nav-patreon" href="${esc(config.patreon)}" rel="me noopener">Patreon</a></nav>
 </header>
 <main id="main">
@@ -239,7 +239,7 @@ ${content}
 <input class="mini-seek" type="range" min="0" max="1000" step="1" value="0" aria-label="Seek">
 <div class="wrap mini-inner">
 <img src="${assets['logo-96.jpg']}" alt="" width="48" height="48">
-<div class="mini-info"><a class="mini-title" href="/">Now playing</a><span class="mini-time">0:00</span></div>
+<div class="mini-info"><a class="mini-title" href="/home/">Now playing</a><span class="mini-time">0:00</span></div>
 <div class="mini-ctrls">
 <button type="button" class="ctrl skip-back hide-sm" aria-label="Back 15 seconds">${I.back}</button>
 <button type="button" class="mini-toggle" aria-label="Play">${playPause}</button>
@@ -325,7 +325,7 @@ ${fansBand(ctx)}
 </section>`;
 
   return layout(ctx, {
-    path: '/', active: '/', news: true,
+    path: '/home/', active: '/home/', news: true,
     jsonLd: [seriesLd(config, show), publisherLd(config, ctx.assets), { '@context': 'https://schema.org', '@type': 'WebSite', '@id': `${config.siteUrl}/#website`, name: 'Kop On!', alternateName: config.title, url: `${config.siteUrl}/`, inLanguage: 'en-GB', publisher: { '@id': `${config.siteUrl}/#org` } }],
   }, content);
 }
@@ -384,7 +384,7 @@ ${wave(ep, 64, `Seek within ${ep.title}`)}
 <section class="ep-hero" aria-labelledby="ep-title">
 <div class="hero-glow" aria-hidden="true"></div>
 <div class="wrap ep-hero-inner">
-<p class="crumbs"><a href="/">Home</a> / <a href="/episodes/">Episodes</a></p>
+<p class="crumbs"><a href="/home/">Home</a> / <a href="/episodes/">Episodes</a></p>
 <div class="ep-hero-grid">
 <div class="ep-hero-copy">
 <p class="kicker">${metaBits}</p>
@@ -436,7 +436,7 @@ export function newsPage(ctx) {
   const content = `
 <div data-news="page">
 <div class="wrap page-head">
-<p class="crumbs"><a href="/">Home</a> / News</p>
+<p class="crumbs"><a href="/home/">Home</a> / News</p>
 <h1 class="page-title">Latest LFC news</h1>
 <p class="lede">The newest Liverpool FC headlines from around the web, all in one place and refreshed automatically.</p>
 <p class="updated">Updated <span data-news-updated>${esc(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }).format(new Date(news.updated)))}</span></p>
@@ -458,7 +458,7 @@ export function communityPage(ctx) {
   const { config, episodes } = ctx;
   const content = `
 <div class="wrap page-head">
-<p class="crumbs"><a href="/">Home</a> / Community</p>
+<p class="crumbs"><a href="/home/">Home</a> / Community</p>
 <h1 class="page-title">The Kop On forum</h1>
 <p class="lede">Pull up a seat. Pick a room, or join the conversation on any episode: every episode gets its own discussion thread automatically.</p>
 </div>
@@ -477,7 +477,7 @@ export function roomPage(ctx, room) {
   const path = `/community/${room.slug}/`;
   const content = `
 <div class="wrap page-head">
-<p class="crumbs"><a href="/">Home</a> / <a href="/community/">Community</a></p>
+<p class="crumbs"><a href="/home/">Home</a> / <a href="/community/">Community</a></p>
 <h1 class="page-title">${esc(room.name)}</h1>
 <p class="lede">${esc(room.description)}</p>
 </div>
@@ -491,7 +491,7 @@ ${commentsBlock(ctx.comments, { pageId: `room-${room.slug}`, url: config.siteUrl
 export function editorPage(ctx) {
   const content = `
 <div class="wrap page-head">
-<p class="crumbs"><a href="/">Home</a> / Editor</p>
+<p class="crumbs"><a href="/home/">Home</a> / Editor</p>
 <h1 class="page-title">Top stories editor</h1>
 <p class="lede">Rewrite or hide the automatic top stories, or add your own. Changes appear on the site about 2 minutes after you save.</p>
 </div>
@@ -536,7 +536,7 @@ export function notFoundPage(ctx) {
 <p class="kicker">Error 404</p>
 <h1 class="page-title">Offside!</h1>
 <p class="lede">That page doesn't exist, or it has moved. Try the latest episode instead.</p>
-<div class="actions"><a class="btn btn-primary" href="${epUrl(latest)}">${esc(latest.title)}</a><a class="btn" href="/episodes/">All episodes</a><a class="btn" href="/">Home</a></div>
+<div class="actions"><a class="btn btn-primary" href="${epUrl(latest)}">${esc(latest.title)}</a><a class="btn" href="/episodes/">All episodes</a><a class="btn" href="/home/">Home</a></div>
 </div>`;
   return layout(ctx, { path: '/404.html', title: 'Page not found', noindex: true }, content);
 }

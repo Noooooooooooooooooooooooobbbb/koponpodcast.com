@@ -19,7 +19,7 @@ ${draft ? `<div class="draft-banner" role="note"><div class="wrap"><strong>Draft
 </form></div></div>` : ''}
 <article class="wrap article" aria-labelledby="art-h">
 <header class="page-head art-head">
-<p class="crumbs"><a href="/">Home</a> / <a href="/articles/">Articles</a></p>
+<p class="crumbs"><a href="/home/">Home</a> / <a href="/articles/">Articles</a></p>
 <h1 class="page-title" id="art-h">${esc(a.title)}</h1>
 <p class="lede">${esc(a.summary)}</p>
 <p class="art-meta"><span>By ${esc(a.author || 'Kop On!')}</span> · <time datetime="${esc(a.date)}">${esc(fmtDate(a.date))}</time> · ${readingMinutes(a)} min read</p>
@@ -51,7 +51,7 @@ export function articleCards(list) {
 export function articlesIndex(ctx, list) {
   const content = `
 <div class="wrap page-head">
-<p class="crumbs"><a href="/">Home</a> / Articles</p>
+<p class="crumbs"><a href="/home/">Home</a> / Articles</p>
 <h1 class="page-title">Kop On! articles</h1>
 <p class="lede">Our take on the biggest Liverpool stories, written each evening from the day's news and what fans are talking about.</p>
 </div>

@@ -200,7 +200,7 @@ function sourcesNote(ctx) {
 export function statsPage(ctx) {
   const st = ctx.stats;
   const head = `<div class="wrap page-head">
-<p class="crumbs"><a href="/">Home</a> / Stats</p>
+<p class="crumbs"><a href="/home/">Home</a> / Stats</p>
 <h1 class="page-title">Stats</h1>
 <p class="lede">Fixtures, results, tables and the numbers behind ${esc(st?.team?.name || 'Liverpool')}'s season. Pick a match for a full preview.</p>
 </div>`;
@@ -298,7 +298,7 @@ export function previewPage(ctx, p) {
   const pick = pickTeamSection(ctx, p);
   const content = `
 <div class="wrap page-head">
-<p class="crumbs"><a href="/">Home</a> / <a href="/stats/">Stats</a> / Preview</p>
+<p class="crumbs"><a href="/home/">Home</a> / <a href="/stats/">Stats</a> / Preview</p>
 <p class="kicker">${esc(compName(p.comp))} preview</p>
 <h1 class="page-title match-title"><span class="mt-team">${crest(p.home.logo, 56)}<span>${esc(hn)}</span></span><span class="mt-v">v</span><span class="mt-team">${crest(p.away.logo, 56)}<span>${esc(an)}</span></span></h1>
 <p class="match-meta"><time datetime="${esc(p.tbc ? String(p.date).slice(0, 10) : p.date)}">${esc(p.tbc ? `${fmtDay(p.date)}, kick-off time to be confirmed` : `${fmtDay(p.date)}, ${fmtTime(p.date)} UK time`)}</time>${p.venue ? ` · ${esc(p.venue)}` : ''}</p>

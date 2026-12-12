@@ -16,7 +16,7 @@ export function livePage(ctx) {
   const nextLine = next ? `<p class="lede">Next: <strong>${esc(next.home.shortName || next.home.name)} v ${esc(next.away.shortName || next.away.name)}</strong>, ${esc(next.comp || '')}, ${esc(ukWhen(next.date, next.tbc))}.</p>` : '';
   const content = `
 <div class="wrap page-head">
-<p class="crumbs"><a href="/">Home</a> / Live match centre</p>
+<p class="crumbs"><a href="/home/">Home</a> / Live match centre</p>
 <h1 class="page-title">Live match centre</h1>
 <p class="lede">Every Liverpool match as it happens: the score, goals, cards and substitutions, live stats and the line-ups. It updates by itself, so there's no need to refresh.</p>
 </div>

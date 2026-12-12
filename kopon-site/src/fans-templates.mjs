@@ -44,7 +44,7 @@ export function lineupPage(ctx) {
   const F = fansOf(ctx), L = F?.lineup;
   if (!L) {
     return layout(ctx, { path: '/fans/lineup/', active: '/fans/', title: 'Pick your XI', description: 'Pick your Liverpool starting XI for the next match.' },
-      `<div class="wrap page-head"><p class="crumbs"><a href="/">Home</a> / <a href="/fans/">Fan zone</a></p><h1 class="page-title">Pick your XI</h1><p class="lede">The next match isn't listed yet. Check back soon.</p></div>`);
+      `<div class="wrap page-head"><p class="crumbs"><a href="/home/">Home</a> / <a href="/fans/">Fan zone</a></p><h1 class="page-title">Pick your XI</h1><p class="lede">The next match isn't listed yet. Check back soon.</p></div>`);
   }
   const team = L.team.name;
   const data = {
@@ -54,7 +54,7 @@ export function lineupPage(ctx) {
   };
   const content = `
 <div class="wrap page-head">
-<p class="crumbs"><a href="/">Home</a> / <a href="/fans/">Fan zone</a></p>
+<p class="crumbs"><a href="/home/">Home</a> / <a href="/fans/">Fan zone</a></p>
 <p class="kicker">${esc(compName(L.comp))} · ${esc(L.tbc ? `${fmtDay(L.kickoff)}, time TBC` : `${fmtLong(L.kickoff)}, ${fmtTime(L.kickoff)}`)}</p>
 <h1 class="page-title">Pick your XI ${esc(vs(L))}</h1>
 <p class="lede">Tap a position to choose a player. Save your team, then see how it compares with every other fan's. ${L.tbc ? `The kick-off time isn't fixed yet, so picks close at ${esc(fmtTime(L.closes))} on matchday.` : 'Picks close at kick-off.'}</p>
@@ -103,7 +103,7 @@ export function ratingsPage(ctx, m) {
   const rows = m.players.map((p) => `<li class="rr" data-id="${esc(p.id)}">${face(p, { size: 'md' })}<span class="rr-num">${esc(p.num)}</span><span class="rr-name"><b>${esc(p.name)}</b><small>${esc(matchLine(p))}</small></span>${chip(p.stat, { label: `Stats rating ${p.stat ?? 'none'}` })}</li>`).join('');
   const content = `
 <div class="wrap page-head">
-<p class="crumbs"><a href="/">Home</a> / <a href="/fans/">Fan zone</a> / Ratings</p>
+<p class="crumbs"><a href="/home/">Home</a> / <a href="/fans/">Fan zone</a> / Ratings</p>
 <p class="kicker">${esc(compName(m.comp))} · ${esc(fmtLong(m.date))}</p>
 <h1 class="page-title match-title"><span class="res res-${m.r.toLowerCase()}" aria-hidden="true">${m.r}</span> ${esc(title)}</h1>
 <p class="lede">Give every player a mark out of 10 and pick your player of the match. Then see what the other fans think, and how Kop On rated them.</p>
@@ -130,7 +130,7 @@ export function fansHub(ctx) {
   const rate = (F?.rate || []).map((m) => `<li><a href="${ratePath(m)}"><span class="res res-${m.r.toLowerCase()}" aria-hidden="true">${m.r}</span><span class="fz-m"><b>${esc(scoreLine(m, team))}</b><small>${esc(compName(m.comp))} · ${esc(fmtDay(m.date))}</small></span><span class="fz-open">${Date.parse(m.closes) > ctx.builtAt.getTime() ? 'Rate players →' : 'See ratings →'}</span></a></li>`).join('');
   const content = `
 <div class="wrap page-head">
-<p class="crumbs"><a href="/">Home</a> / Fan zone</p>
+<p class="crumbs"><a href="/home/">Home</a> / Fan zone</p>
 <h1 class="page-title">Fan zone</h1>
 <p class="lede">Pick your XI before every match and rate the players after it. Every fan's picks are added up so you can see what the Kop thinks.</p>
 </div>

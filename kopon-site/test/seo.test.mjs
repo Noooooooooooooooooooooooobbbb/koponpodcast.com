@@ -46,7 +46,7 @@ test('meta descriptions end on a whole word under 155 characters', () => {
 
 test('breadcrumbs follow the page address', () => {
   const b = breadcrumbLd(config, '/episodes/ron-the-rattler/', 'Ron the Rattler!');
-  assert.deepEqual(b.itemListElement.map((i) => [i.position, i.name, i.item]), [[1, 'Home', 'https://koponpodcast.com/'], [2, 'Episodes', 'https://koponpodcast.com/episodes/'], [3, 'Ron the Rattler!', 'https://koponpodcast.com/episodes/ron-the-rattler/']]);
+  assert.deepEqual(b.itemListElement.map((i) => [i.position, i.name, i.item]), [[1, 'Home', 'https://koponpodcast.com/home/'], [2, 'Episodes', 'https://koponpodcast.com/episodes/'], [3, 'Ron the Rattler!', 'https://koponpodcast.com/episodes/ron-the-rattler/']]);
   const r = breadcrumbLd(config, '/fans/ratings/2026-10-21-villarreal/', 'Liverpool 4–3 Villarreal');
   assert.deepEqual(r.itemListElement.map((i) => i.name), ['Home', 'Fan zone', 'Liverpool 4–3 Villarreal'], 'sections without a page of their own are skipped');
   assert.equal(breadcrumbLd(config, '/', 'x'), null);

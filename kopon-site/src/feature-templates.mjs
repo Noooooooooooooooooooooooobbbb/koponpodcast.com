@@ -51,7 +51,7 @@ export function featurePage(ctx, f) {
   const path = featurePath(f);
   const content = `
 <div class="wrap page-head">
-<p class="crumbs"><a href="/">Home</a> / <a href="/stats/">Stats</a></p>
+<p class="crumbs"><a href="/home/">Home</a> / <a href="/stats/">Stats</a></p>
 <h1 class="page-title">${esc(f.title)}</h1>
 <p class="lede">${esc(f.lede)}</p>
 <p class="fine" style="margin-top:14px"><time datetime="${esc(f.date)}">${esc(fmtDate(f.date))}</time></p>

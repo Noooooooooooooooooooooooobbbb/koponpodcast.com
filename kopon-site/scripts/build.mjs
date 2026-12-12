@@ -85,7 +85,7 @@ async function buildAssets(outDir, config) {
     assets[name] = `/assets/${name}?v=${hash(text)}`;
   }
   const manifest = JSON.stringify({
-    name: config.title, short_name: config.shortTitle, start_url: '/', display: 'standalone',
+    name: config.title, short_name: config.shortTitle, start_url: '/news/', display: 'standalone',
     background_color: '#0b0b0f', theme_color: '#0b0b0f',
     icons: [
       { src: assets['icon-192.png'], sizes: '192x192', type: 'image/png' },
@@ -289,6 +289,8 @@ export async function build(options = {}) {
   const ctx = { config, show, episodes, news, assets, comments, builtAt, stats: stats.data, features, articles: articles.published };
 
   await writeOut(outDir, 'index.html', T.homePage(ctx));
+  // The home page also lives at /home/ (the site's front door, '/', opens the News page: see netlify.toml)
+  await writeOut(outDir, 'home/index.html', T.homePage(ctx));
   await writeOut(outDir, 'episodes/index.html', T.episodesPage(ctx));
   for (const ep of episodes) await writeOut(outDir, `episodes/${ep.slug}/index.html`, T.episodePage(ctx, ep));
   await writeOut(outDir, 'news/index.html', T.newsPage(ctx));
@@ -344,7 +346,7 @@ export async function build(options = {}) {
 
   const today = builtAt.toISOString().slice(0, 10);
   const urls = [
-    ['/', episodes[0].dateIso], ['/episodes/', episodes[0].dateIso], ['/news/', today], ['/live/', today], ['/stats/', today], ['/community/', today],
+    ['/home/', episodes[0].dateIso], ['/episodes/', episodes[0].dateIso], ['/news/', today], ['/live/', today], ['/stats/', today], ['/community/', today],
     ...previews.map((p) => [`/stats/${p.slug}/`, today]),
     ...reports.map((r) => [reportPath(r), String(r.date).slice(0, 10)]),
     ...featurePages.map((f) => [featurePath(f), f.date]),
@@ -359,7 +361,7 @@ export async function build(options = {}) {
   await writeOut(outDir, 'robots.txt', `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /editor/\nDisallow: /articles/preview/\nDisallow: /stats-cache.json\n\nSitemap: ${config.siteUrl}/sitemap.xml\n`);
   // Read by the scheduled checker to decide whether a rebuild is needed
   // Pages for search engines to look at again (sent by the scheduled check once this build is live)
-  const indexNow = changedUrls({ siteUrl: config.siteUrl, live, episodes, everyBuild: ['/', '/episodes/', '/news/', '/articles/', ...articles.published.filter((a) => (builtAt - Date.parse(`${a.date}T00:00:00Z`)) < 3 * 86400000).map(articlePath), '/live/', '/stats/', ...previews.map((p) => `/stats/${p.slug}/`), ...reports.filter((r) => builtAt - Date.parse(r.date) < 3 * 86400000).map(reportPath), '/fans/', '/fans/lineup/', ...ratePages] });
+  const indexNow = changedUrls({ siteUrl: config.siteUrl, live, episodes, everyBuild: ['/home/', '/episodes/', '/news/', '/articles/', ...articles.published.filter((a) => (builtAt - Date.parse(`${a.date}T00:00:00Z`)) < 3 * 86400000).map(articlePath), '/live/', '/stats/', ...previews.map((p) => `/stats/${p.slug}/`), ...reports.filter((r) => builtAt - Date.parse(r.date) < 3 * 86400000).map(reportPath), '/fans/', '/fans/lineup/', ...ratePages] });
   await writeOut(outDir, 'site-status.json', JSON.stringify({ builtAt: builtAt.toISOString(), indexNow, signature, count: episodes.length, latestGuid: episodes[0].guid, latestTitle: episodes[0].title, slugs: Object.fromEntries(episodes.map((e) => [e.guid, e.slug])), shortsFeedIds: shorts.feedIds, shorts: shorts.all, nextKickoff: stats.data && !stats.data.stale ? stats.data.nextKickoff || null : null, inPlay: stats.data && !stats.data.stale ? stats.data.inPlay || null : null }, null, 2));
 
   log(`  wrote ${episodes.length + 9 + config.rooms.length + previews.length + reports.length + ratePages.length} pages to ${outDir}`);
