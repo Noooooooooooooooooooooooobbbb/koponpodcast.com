@@ -3,7 +3,7 @@ title: Liverpool 0-0 Leeds: Trafford stands firm as wasteful Reds draw another b
 date: 2026-12-12
 summary: Liverpool created enough to win but couldn't beat an inspired James Trafford, and Iraola still can't say when Van Dijk will be back.
 author: Claude Spedowski, Staff Writer
-status: draft
+status: published
 preview: ce1d17c7c2f9aa4f
 sources:
   - BBC Sport (analysis, stats and quotes) | https://www.bbc.co.uk/sport/football/articles/cx5y102nv08ro
