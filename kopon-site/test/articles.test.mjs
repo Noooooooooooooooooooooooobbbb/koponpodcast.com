@@ -153,6 +153,15 @@ test('articles: the built site has the article, the hidden draft, and keeps the 
   assert.match(home, /Latest from Kop On!/);
   assert.doesNotMatch(home, /fedcba9876543210/);
   assert.match(await readFile(join(out, 'news/index.html'), 'utf8'), /Kop On! articles/);
+  // share buttons: on the published article (with its public address), never on a private draft
+  assert.match(page, /<div class="share" data-share data-url="https:\/\/koponpodcast\.com\/articles\/liverpools-midfield-is-finally-clicking\/"/);
+  assert.match(page, /<script src="\/assets\/share\.js\?v=[a-f0-9]+" defer><\/script>/);
+  for (const name of ['WhatsApp', 'X', 'Facebook', 'Bluesky', 'Reddit', 'Email']) assert.match(page, new RegExp(`class="share-link"[^>]*>${name}</a>`), `${name} share link`);
+  assert.match(page, /href="https:\/\/wa\.me\/\?text=[^"]*https%3A%2F%2Fkoponpodcast\.com%2Farticles%2Fliverpools-midfield-is-finally-clicking%2F"/);
+  assert.doesNotMatch(draft, /data-share|share\.js|share-jump/, 'a draft has no share buttons');
+  // the promise, at the top and bottom of every page
+  for (const html of [page, home, draft]) { assert.match(html, /<p class="promise-tag">No ads, no bulls\*\*t<\/p>/); assert.match(html, /<p class="promise">No ads, no bulls\*\*t\.<\/p>/); }
+  assert.doesNotMatch(home, /share\.js/, 'share.js only loads where there are share buttons');
   for (const f of ['index.html', 'articles/index.html', 'sitemap.xml']) assert.doesNotMatch(await readFile(join(out, f), 'utf8'), /fedcba9876543210/, `${f} must not reveal the draft`);
   // the Publish button: only on the draft's private page
   assert.match(draft, /<form id="art-publish" class="art-publish" data-file="2026-10-23-team-news-and-what-it-means\.md" data-preview="fedcba9876543210" hidden>/);

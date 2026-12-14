@@ -6,6 +6,8 @@ export default {
   title: 'Kop On! A Liverpool FC (LFC) podcast',
   shortTitle: 'Kop On!',
   welcome: 'Welcome to Kop On!',
+  // Shown big at the bottom of every page and under the logo at the top. '' to hide it.
+  promise: 'No ads, no bulls**t',
   author: 'Owen Thomas',
   description:
     'Kop On! is a Liverpool FC podcast from Owen Thomas: breaking news, tactical insights, player ratings and in-depth analysis for the global LFC family.',

@@ -180,6 +180,7 @@ function layoutInner(ctx, page, content) {
     page.fans === 'ratings' ? `<script type="module" src="${assets['ratings.js']}"></script>` : '',
     page.live ? `<script type="module" src="${assets['live.js']}"></script>` : '',
     page.preview && assets['preview.js'] ? `<script type="module" src="${assets['preview.js']}"></script>` : '',
+    content.includes('data-share') && assets['share.js'] ? `<script src="${assets['share.js']}" defer></script>` : '',
     !page.live && kickoffs && assets['live-strip.js'] ? `<script type="module" src="${assets['live-strip.js']}"></script>` : '',
   ].join('');
 
@@ -224,13 +225,14 @@ ${scripts}
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header wrap">
-<a class="brand" href="/news/"><img src="${assets['logo-96.jpg']}" alt="" width="44" height="44">${esc(config.welcome)}</a>
+<div class="brand-wrap"><a class="brand" href="/news/"><img src="${assets['logo-96.jpg']}" alt="" width="44" height="44">${esc(config.welcome)}</a>${config.promise ? `<p class="promise-tag">${esc(config.promise)}</p>` : ''}</div>
 <nav class="site-nav" aria-label="Main">${nav.map(([label, href]) => `<a href="${href}"${page.active === href ? ' aria-current="page"' : ''}>${label}</a>`).join('')}<a class="nav-patreon" href="${esc(config.patreon)}" rel="me noopener">Patreon</a></nav>
 </header>
 <main id="main">
 ${content}
 </main>
 <footer class="site-footer wrap" id="listen">
+${config.promise ? `<p class="promise">${esc(config.promise)}.</p>` : ''}
 <p class="kicker">Listen everywhere</p>
 <div class="listen-links">${listenLinks(config, false, '')}<a href="${esc(config.feedUrl)}">RSS</a></div>
 <p class="legal">© ${new Date().getUTCFullYear()} ${esc(config.author)} · Kop On! is an independent fan podcast, not affiliated with Liverpool FC.</p>
