@@ -48,7 +48,7 @@ export function lineupPage(ctx) {
   }
   const team = L.team.name;
   const data = {
-    matchId: L.matchId, kickoff: L.kickoff, closes: L.closes || L.kickoff, tbc: !!L.tbc, opp: L.opp.shortName, isHome: L.isHome,
+    matchId: L.matchId, team, kickoff: L.kickoff, closes: L.closes || L.kickoff, tbc: !!L.tbc, opp: L.opp.shortName, isHome: L.isHome,
     formations: FORMATION_NAMES, lastXI: L.lastXI,
     squad: F.squad.map((p) => ({ id: p.id, name: p.name, short: p.short, num: p.num, line: p.line, letter: p.letter, flag: p.flag, nation: p.nation, photo: p.photo, out: p.out || null })),
   };
@@ -57,7 +57,7 @@ export function lineupPage(ctx) {
 <p class="crumbs"><a href="/home/">Home</a> / <a href="/fans/">Fan zone</a></p>
 <p class="kicker">${esc(compName(L.comp))} · ${esc(L.tbc ? `${fmtDay(L.kickoff)}, time TBC` : `${fmtLong(L.kickoff)}, ${fmtTime(L.kickoff)}`)}</p>
 <h1 class="page-title">Pick your XI ${esc(vs(L))}</h1>
-<p class="lede">Tap a position to choose a player. Save your team, then see how it compares with every other fan's. ${L.tbc ? `The kick-off time isn't fixed yet, so picks close at ${esc(fmtTime(L.closes))} on matchday.` : 'Picks close at kick-off.'}</p>
+<p class="lede">Tap a position to choose a player. Save your team, then see how it compares with every other fan's and share it with your mates. ${L.tbc ? `The kick-off time isn't fixed yet, so picks close at ${esc(fmtTime(L.closes))} on matchday.` : 'Picks close at kick-off.'}</p>
 </div>
 <div class="wrap xi-wrap" data-lineup>
 <noscript><p class="stats-empty">The line-up picker needs JavaScript switched on.</p></noscript>

@@ -55,8 +55,11 @@ if (D) {
     const n = filled();
     $('xi-count').textContent = closed() ? 'Picks have closed for this match.' : n === 11 ? `All 11 picked${state.captain ? '' : ' (tap a player to make them captain, if you like)'}.` : `${n} of 11 picked.`;
     const save = $('xi-save');
-    save.disabled = closed() || n !== 11;
-    save.textContent = saved ? 'Update my XI' : 'Save my XI';
+    // once your XI is saved (and you haven't changed it since), the button shares it instead
+    const sharing = !!saved && (closed() || sameAsSaved());
+    save.dataset.mode = sharing ? 'share' : 'save';
+    save.disabled = sharing ? false : closed() || n !== 11;
+    save.textContent = sharing ? 'Share my XI' : saved ? 'Update my XI' : 'Save my XI';
     document.querySelectorAll('#xi-formations .chip').forEach((b) => b.setAttribute('aria-pressed', b.dataset.f === state.formation ? 'true' : 'false'));
   }
 
@@ -163,8 +166,43 @@ if (D) {
     status(out.length ? `Loaded. ${out.map((p) => p.short).join(', ')} ${out.length > 1 ? 'are' : 'is'} listed as out, so you might want to change ${out.length > 1 ? 'them' : 'that'}.` : 'Loaded the last starting XI. Make your changes, then save.', out.length ? 'warn' : '');
   });
 
+  // ---- sharing your saved XI ------------------------------------------------------------------------
+  function sameAsSaved() {
+    const v = saved?.vote;
+    return !!v && v.formation === state.formation && (v.captain || null) === (state.captain || null) && v.xi.length === state.xi.length && v.xi.every((id, i) => id === state.xi[i]);
+  }
+  function shareText(v) {
+    const S = formationSlots(v.formation);
+    const lines = [0, 1, 2, 3].map((l) => v.xi.map((id, i) => (S[i]?.line === l && byId.has(id) ? byId.get(id).short + (v.captain === id ? ' (c)' : '') : null)).filter(Boolean).join(', ')).filter(Boolean);
+    const team = D.team || 'Liverpool';
+    const fixture = D.isHome ? `${team} v ${D.opp}` : `${D.opp} v ${team}`;
+    return `My ${team} XI for ${fixture} (${v.formation}):\n${lines.join('\n')}\n\nPick yours on Kop On!`;
+  }
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise((resolve, reject) => {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch { ok = false; }
+      ta.remove();
+      if (ok) resolve(); else reject(new Error('copy failed'));
+    });
+  }
+  async function shareXI() {
+    const v = saved?.vote; if (!v) return;
+    const url = location.origin + location.pathname, text = shareText(v);
+    if (typeof navigator.share === 'function') {
+      try { await navigator.share({ title: document.title, text, url }); return; }
+      catch (err) { if (err && err.name === 'AbortError') return; } // closing the share sheet isn't an error
+    }
+    try { await copyText(`${text} ${url}`); status('Your XI is copied. Paste it anywhere to share it.', 'ok'); }
+    catch { status(`Couldn’t copy automatically. Share this link: ${url}`, 'error'); }
+  }
+
   // ---- saving and comparing -----------------------------------------------------------------------
   $('xi-save').addEventListener('click', async () => {
+    if ($('xi-save').dataset.mode === 'share') { shareXI(); return; }
     if (closed() || filled() !== 11) return;
     const btn = $('xi-save');
     btn.disabled = true; status('Saving…');
@@ -174,7 +212,7 @@ if (D) {
       if (!res.ok) throw new Error(j.error || 'Sorry, that didn’t save. Please try again.');
       saved = { vote: j.saved, at: Date.now() };
       store.set(KEY_SAVED, saved);
-      status('Saved! Here’s how your XI compares with everyone else’s.', 'ok');
+      status('Saved! Here’s how your XI compares with everyone else’s. Tap Share my XI to show your mates.', 'ok');
       if (j.agg) { agg = j.agg; renderFans(); $('fans-xi').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); } else await loadFans(true);
     } catch (err) {
       status(err.message, 'error');

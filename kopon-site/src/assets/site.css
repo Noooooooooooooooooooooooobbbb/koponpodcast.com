@@ -55,7 +55,6 @@ button { font: inherit; color: inherit; }
 .brand { display: inline-flex; align-items: center; gap: 12px; color: #fff; text-decoration: none; font-family: var(--display); font-size: 26px; line-height: 1.1; letter-spacing: 0.02em; text-transform: uppercase; }
 .brand:hover { color: #fff; }
 .brand-wrap { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.promise-tag { margin: 0 0 0 56px; font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); line-height: 1.3; }
 .brand img { width: 44px; height: 44px; border-radius: 10px; flex: none; }
 .site-nav { display: flex; flex-wrap: wrap; gap: 4px 6px; }
 .site-nav a { color: var(--fg); text-decoration: none; font-weight: 500; font-size: 15px; padding: 10px 10px; border-radius: 8px; }
@@ -738,14 +737,17 @@ a.fz-card:hover { border-color: var(--red); }
 .fx-others b { width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
 
 /* ---- the player picker ---- */
-.picker { width: min(560px, calc(100vw - 24px)); max-height: min(86vh, 760px); padding: 0; border: 1px solid var(--line-2); border-radius: 20px; background: var(--bg-2); color: var(--fg); box-shadow: 0 30px 80px rgba(0,0,0,.6); }
+.picker { width: min(560px, calc(100vw - 24px)); max-height: min(86vh, 760px); max-height: min(86dvh, 760px); padding: 0; border: 1px solid var(--line-2); border-radius: 20px; background: var(--bg-2); color: var(--fg); box-shadow: 0 30px 80px rgba(0,0,0,.6); }
 .picker::backdrop { background: rgba(5, 5, 8, .72); }
-.pk-inner { display: flex; flex-direction: column; max-height: min(86vh, 760px); }
+.pk-inner { display: flex; flex-direction: column; max-height: min(86vh, 760px); max-height: min(86dvh, 760px); }
+/* everything but the list keeps its full size; only the list shrinks and scrolls (otherwise phones squash the filter buttons) */
+.pk-inner > * { flex-shrink: 0; }
+.pk-inner > .pk-list { flex: 1 1 auto; min-height: 120px; }
 .pk-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px 8px; }
 .pk-head h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 28px; text-transform: uppercase; }
 .pk-search { margin: 4px 20px 0; min-height: 48px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--bg); color: var(--fg); font: inherit; }
 .pk-search:focus { outline: none; border-color: var(--red-text); box-shadow: 0 0 0 3px rgba(255, 90, 110, .25); }
-.pk-lines { margin: 12px 20px 6px; flex-wrap: nowrap; overflow-x: auto; }
+.pk-lines { margin: 12px 20px 6px; flex-wrap: wrap; }
 .pk-lines .chip { flex: none; padding: 0 14px; }
 .pk-list { list-style: none; margin: 0; padding: 4px 12px 12px; overflow-y: auto; flex: 1; }
 .pk-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 8px 10px; border: 0; border-radius: 14px; background: none; color: var(--fg); text-align: left; cursor: pointer; font: inherit; }
@@ -763,6 +765,14 @@ a.fz-card:hover { border-color: var(--red); }
 .pk-empty { padding: 20px; color: var(--muted); }
 .pk-foot { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 20px 18px; border-top: 1px solid var(--line); }
 .pk-foot:empty { display: none; }
+/* short phone screens: use nearly all the height so the buttons at the bottom stay on screen */
+@media (max-height: 700px) {
+  .picker, .pk-inner { max-height: 96vh; max-height: 96dvh; }
+  .pk-head { padding-top: 12px; padding-bottom: 4px; }
+  .pk-head h2 { font-size: 22px; }
+  .pk-lines { margin-top: 8px; gap: 6px; }
+  .pk-foot { padding-top: 10px; padding-bottom: 12px; }
+}
 
 /* ---- the opposition's flip-out tab ---- */
 .opp-tab { position: fixed; right: 0; top: 50%; z-index: 40; transform: translateY(-50%); display: flex; align-items: center; gap: 10px; writing-mode: vertical-rl; min-width: 48px; padding: 16px 12px; border: 1px solid var(--line-2); border-right: 0; border-radius: 14px 0 0 14px; background: #1b1b24; color: #fff; font: 700 14px var(--sans); letter-spacing: .04em; text-transform: uppercase; cursor: pointer; box-shadow: -10px 0 30px rgba(0,0,0,.4); }
@@ -981,7 +991,7 @@ body.opp-open .opp-tab { visibility: hidden; }
 .share-status:empty { display: none; }
 .share-status.is-ok { color: #b9f0c9; font-weight: 600; }
 .share-status.is-error { color: #ffb3bd; }
-@media (max-width: 600px) { .art-share { padding: 18px 16px 14px; } .promise-tag { margin-left: 0; } }
+@media (max-width: 600px) { .art-share { padding: 18px 16px 14px; } }
 
 /* ---- Match graphics (live centre and match pages) -------------------------------------- */
 :root { --mg-us: #ff4d61; --mg-them: #3d95f5; }

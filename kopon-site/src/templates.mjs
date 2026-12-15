@@ -225,7 +225,7 @@ ${scripts}
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header wrap">
-<div class="brand-wrap"><a class="brand" href="/news/"><img src="${assets['logo-96.jpg']}" alt="" width="44" height="44">${esc(config.welcome)}</a>${config.promise ? `<p class="promise-tag">${esc(config.promise)}</p>` : ''}</div>
+<div class="brand-wrap"><a class="brand" href="/news/"><img src="${assets['logo-96.jpg']}" alt="" width="44" height="44">${esc(config.welcome)}</a></div>
 <nav class="site-nav" aria-label="Main">${nav.map(([label, href]) => `<a href="${href}"${page.active === href ? ' aria-current="page"' : ''}>${label}</a>`).join('')}<a class="nav-patreon" href="${esc(config.patreon)}" rel="me noopener">Patreon</a></nav>
 </header>
 <main id="main">

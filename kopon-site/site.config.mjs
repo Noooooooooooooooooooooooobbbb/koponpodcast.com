@@ -52,6 +52,8 @@ export default {
       'Engo Claudius, Staff Writer',
       'Thierry Spenkclaude, Staff Writer',
       'Jean-Claude Van Daaaaaaaamn, Staff Writer',
+      'Claudia Winklepicker, Staff Writer',
+      'Claudine McGuff, Staff Writer',
     ],
   },
 
