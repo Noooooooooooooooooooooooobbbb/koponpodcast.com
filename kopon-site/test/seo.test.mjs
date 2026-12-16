@@ -26,12 +26,16 @@ test('artwork: resized through Netlify Image CDN, only for the podcast image hos
   assert.equal(episodeArt({ image: EP_IMG }, { image: 'show.jpg' }), EP_IMG);
 });
 
-test('netlify.toml allows exactly that image host, and sends the netlify.app address to koponpodcast.com', async () => {
+test('netlify.toml allows exactly the image hosts it needs, and sends the netlify.app address to koponpodcast.com', async () => {
   const toml = await readFile(new URL('../netlify.toml', import.meta.url), 'utf8');
-  const m = toml.match(/remote_images = \['([^']+)'\]/);
+  const m = toml.match(/remote_images = \[([^\]]+)\]/);
   assert.ok(m, 'remote_images set');
-  const re = new RegExp(`^${m[1]}$`);
-  assert.ok(re.test(EP_IMG) && !re.test('https://d3t3ozftmdmh3iXcloudfront.net/a.jpg') && !re.test('https://evil.com/?https://d3t3ozftmdmh3i.cloudfront.net/x'));
+  const res = [...m[1].matchAll(/'([^']+)'/g)].map((x) => new RegExp(`^${x[1]}$`));
+  const ok = (u) => res.some((re) => re.test(u));
+  // episode artwork, and the player photos and flags used for the Pick your XI picture
+  for (const u of [EP_IMG, 'https://images.fotmob.com/image_resources/playerimages/319784.png', 'https://r2.thesportsdb.com/images/media/player/cutout/x.png', 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a5/x.jpg/320px-x.jpg', 'https://a.espncdn.com/i/teamlogos/countries/500/bra.png']) assert.ok(ok(u), u);
+  // and nothing else
+  for (const u of ['https://d3t3ozftmdmh3iXcloudfront.net/a.jpg', 'https://evil.com/?https://d3t3ozftmdmh3i.cloudfront.net/x', 'https://evil.com/https://images.fotmob.com/image_resources/playerimages/1.png', 'https://images.fotmob.com.evil.com/image_resources/playerimages/1.png', 'https://a.espncdn.com/other/thing.png', 'https://imagesXfotmob.com/image_resources/playerimages/1.png']) assert.ok(!ok(u), u);
   assert.match(toml, /from = "https:\/\/koponpodcast-220d25\.netlify\.app\/\*"\s+to = "https:\/\/koponpodcast\.com\/:splat"\s+status = 301\s+force = true/);
 });
 

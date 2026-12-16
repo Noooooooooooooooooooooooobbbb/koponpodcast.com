@@ -3,6 +3,7 @@
 // predicted line-up from the tab on the side.
 import { formationSlots, fansXI, emptyLineupAgg, remapXI, nearestFormation, pitchPos, PITCH_LINES } from './fans-core.js';
 import { face, esc, LINE_NAMES, LINE_SHORT } from './fans-ui.js';
+import { xiCard } from './xi-card.js';
 
 const D = JSON.parse(document.getElementById('lineup-data')?.textContent || 'null');
 const store = {
@@ -171,13 +172,32 @@ if (D) {
     const v = saved?.vote;
     return !!v && v.formation === state.formation && (v.captain || null) === (state.captain || null) && v.xi.length === state.xi.length && v.xi.every((id, i) => id === state.xi[i]);
   }
+  const fixtureName = () => { const team = D.team || 'Liverpool'; return D.isHome === false ? `${D.opp} v ${team}` : `${team} v ${D.opp}`; };
+  // the team as text, one line per row of the formation (so a 4-2-3-1 reads 1, 4, 2, 3, 1)
   function shareText(v) {
-    const S = formationSlots(v.formation);
-    const lines = [0, 1, 2, 3].map((l) => v.xi.map((id, i) => (S[i]?.line === l && byId.has(id) ? byId.get(id).short + (v.captain === id ? ' (c)' : '') : null)).filter(Boolean).join(', ')).filter(Boolean);
-    const team = D.team || 'Liverpool';
-    const fixture = D.isHome ? `${team} v ${D.opp}` : `${D.opp} v ${team}`;
-    return `My ${team} XI for ${fixture} (${v.formation}):\n${lines.join('\n')}\n\nPick yours on Kop On!`;
+    const S = formationSlots(v.formation), rows = [];
+    v.xi.forEach((id, i) => {
+      if (!S[i] || !byId.has(id)) return;
+      const name = byId.get(id).short + (v.captain === id ? ' (c)' : '');
+      const last = rows[rows.length - 1];
+      if (last && last.y === S[i].y) last.names.push(name); else rows.push({ y: S[i].y, names: [name] });
+    });
+    return `My ${D.team || 'Liverpool'} XI for ${fixtureName()} (${v.formation}):\n${rows.map((r) => r.names.join(', ')).join('\n')}\n\nPick yours on Kop On!`;
   }
+  // the picture of your XI: made once your team is saved, so it's ready the moment you tap Share
+  let card = { key: '', promise: null, file: null };
+  function cardFor(v) {
+    const key = JSON.stringify(v);
+    if (card.key !== key) {
+      card = { key, promise: null, file: null };
+      const mine = card;
+      mine.promise = xiCard(v, byId, { team: D.team, opp: D.opp, isHome: D.isHome, logo: D.logo })
+        .then((blob) => { mine.file = new File([blob], 'my-kop-on-xi.png', { type: 'image/png' }); return mine.file; })
+        .catch(() => null);
+    }
+    return card;
+  }
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
   function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
     return new Promise((resolve, reject) => {
@@ -189,15 +209,35 @@ if (D) {
       if (ok) resolve(); else reject(new Error('copy failed'));
     });
   }
+  function download(file) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file); a.download = file.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
   async function shareXI() {
     const v = saved?.vote; if (!v) return;
-    const url = location.origin + location.pathname, text = shareText(v);
-    if (typeof navigator.share === 'function') {
-      try { await navigator.share({ title: document.title, text, url }); return; }
-      catch (err) { if (err && err.name === 'AbortError') return; } // closing the share sheet isn't an error
+    const url = location.origin + location.pathname;
+    const c = cardFor(v);
+    let file = c.file;
+    if (!file) { status('Making your picture…'); file = await withTimeout(c.promise, 8000); status(''); }
+    // phones: the picture, with a one-line caption and the link
+    if (file && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: document.title, text: `My ${D.team || 'Liverpool'} XI for ${fixtureName()} (${v.formation}). Pick yours on Kop On! ${url}` }); return; }
+      catch (err) {
+        if (err && err.name === 'AbortError') return; // closed the share menu
+        if (err && err.name === 'NotAllowedError') { status('Your picture is ready. Tap Share my XI again to send it.', 'ok'); return; }
+      }
     }
-    try { await copyText(`${text} ${url}`); status('Your XI is copied. Paste it anywhere to share it.', 'ok'); }
-    catch { status(`Couldn’t copy automatically. Share this link: ${url}`, 'error'); }
+    // can't share pictures here: share the team as text
+    if (typeof navigator.share === 'function') {
+      try { await navigator.share({ title: document.title, text: shareText(v), url }); return; }
+      catch (err) { if (err && err.name === 'AbortError') return; }
+    }
+    // computers: save the picture and copy the team
+    if (file) download(file);
+    try { await copyText(`${shareText(v)} ${url}`); status(file ? 'Your XI picture is downloaded and the team is copied. Paste it anywhere to share it.' : 'Your XI is copied. Paste it anywhere to share it.', 'ok'); }
+    catch { status(file ? `Your XI picture is downloaded. Share it with this link: ${url}` : `Couldn’t copy automatically. Share this link: ${url}`, file ? 'ok' : 'error'); }
   }
 
   // ---- saving and comparing -----------------------------------------------------------------------
@@ -212,6 +252,7 @@ if (D) {
       if (!res.ok) throw new Error(j.error || 'Sorry, that didn’t save. Please try again.');
       saved = { vote: j.saved, at: Date.now() };
       store.set(KEY_SAVED, saved);
+      cardFor(saved.vote);
       status('Saved! Here’s how your XI compares with everyone else’s. Tap Share my XI to show your mates.', 'ok');
       if (j.agg) { agg = j.agg; renderFans(); $('fans-xi').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); } else await loadFans(true);
     } catch (err) {
@@ -280,6 +321,7 @@ ${others.length ? `<h3 class="h3">Just missed out</h3><ul class="fx-others">${ot
 
   renderFormations();
   renderPitch();
+  if (saved) cardFor(saved.vote);
   if (saved || closed()) loadFans();
   if (closed()) status('Picks have closed for this match. Here’s what the fans went for.');
 }

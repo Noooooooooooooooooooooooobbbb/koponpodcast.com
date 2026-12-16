@@ -21,9 +21,16 @@
   status = 302
   force = true
 
-# Episode artwork is resized by Netlify's Image CDN (/.netlify/images); only the podcast's own image host is allowed
+# Netlify's Image CDN (/.netlify/images) resizes episode artwork, and serves player photos and flags
+# from the site's own address so Pick your XI can turn a team into a picture. Only these hosts are allowed.
 [images]
-  remote_images = ['https://d3t3ozftmdmh3i\.cloudfront\.net/.*']
+  remote_images = [
+    'https://d3t3ozftmdmh3i\.cloudfront\.net/.*',
+    'https://images\.fotmob\.com/image_resources/playerimages/.*',
+    'https://(www|r2)\.thesportsdb\.com/images/.*',
+    'https://upload\.wikimedia\.org/.*',
+    'https://a\.espncdn\.com/i/teamlogos/countries/.*',
+  ]
 
 [functions]
   directory = "netlify/functions"

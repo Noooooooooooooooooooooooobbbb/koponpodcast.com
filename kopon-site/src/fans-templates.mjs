@@ -48,7 +48,7 @@ export function lineupPage(ctx) {
   }
   const team = L.team.name;
   const data = {
-    matchId: L.matchId, team, kickoff: L.kickoff, closes: L.closes || L.kickoff, tbc: !!L.tbc, opp: L.opp.shortName, isHome: L.isHome,
+    matchId: L.matchId, team, logo: ctx.assets?.['logo.jpg'] || '/assets/logo.jpg', kickoff: L.kickoff, closes: L.closes || L.kickoff, tbc: !!L.tbc, opp: L.opp.shortName, isHome: L.isHome,
     formations: FORMATION_NAMES, lastXI: L.lastXI,
     squad: F.squad.map((p) => ({ id: p.id, name: p.name, short: p.short, num: p.num, line: p.line, letter: p.letter, flag: p.flag, nation: p.nation, photo: p.photo, out: p.out || null })),
   };

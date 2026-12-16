@@ -122,7 +122,7 @@ const server = createServer(async (req, res) => {
     // "missing", to test the logo fallback); otherwise the original picture, unresized
     if (url.pathname === '/.netlify/images') {
       const src = url.searchParams.get('url') || '';
-      if (!/^https:\/\/d3t3ozftmdmh3i\.cloudfront\.net\//.test(src)) { res.writeHead(400); return res.end('remote image not allowed'); }
+      if (!/^https:\/\/(d3t3ozftmdmh3i\.cloudfront\.net\/|images\.fotmob\.com\/image_resources\/playerimages\/|(www|r2)\.thesportsdb\.com\/images\/|upload\.wikimedia\.org\/|a\.espncdn\.com\/i\/teamlogos\/countries\/)/.test(src)) { res.writeHead(400); return res.end('remote image not allowed'); }
       if (flag('--fixtures')) {
         if (/missing/.test(src)) { res.writeHead(404); return res.end('no such image'); }
         const faces = (await readdir(join(ROOT, 'test/fixtures/faces'))).filter((f) => f.endsWith('.png')).sort();

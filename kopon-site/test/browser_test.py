@@ -726,6 +726,24 @@ def main():
             check('copied' in page.inner_text('#xi-status'), 'and says it was copied')
             shared = page.evaluate("""(async () => { let got = null; navigator.share = async (d) => { got = d; }; document.getElementById('xi-save').click(); await new Promise(r => setTimeout(r, 50)); return got; })()""")
             check(shared and 'Liverpool v Brighton' in shared['text'] and shared['url'].endswith('/fans/lineup/'), 'on phones it opens the share sheet', str(shared)[:200])
+            rows = clip.split('\n')[1:6]
+            check([len(r.split(', ')) for r in rows] == [1, 4, 2, 3, 1], 'the text follows the formation row by row (4-2-3-1, not 4-5-1)', str(rows))
+            pic = page.evaluate("""(async () => {
+              let got = null; navigator.canShare = (d) => !!(d && d.files); navigator.share = async (d) => { got = d; };
+              document.getElementById('xi-save').click();
+              for (let i = 0; i < 100 && !got; i++) await new Promise(r => setTimeout(r, 100));
+              if (!got || !got.files) return { got: got && Object.keys(got) };
+              const f = got.files[0], bmp = await createImageBitmap(f);
+              const cv = new OffscreenCanvas(bmp.width, bmp.height), c = cv.getContext('2d'); c.drawImage(bmp, 0, 0);
+              const px = (x, y) => Array.from(c.getImageData(x, y, 1, 1).data);
+              const b = new Uint8Array(await f.arrayBuffer()); let bin = ''; for (const x of b) bin += String.fromCharCode(x);
+              const logo = c.getImageData(40, 38, 120, 120).data; let lit = 0; for (let i = 0; i < logo.length; i += 4) if (logo[i] > 120) lit++;
+              return { name: f.name, type: f.type, w: bmp.width, h: bmp.height, text: got.text, bg: px(5, 5), grass: px(60, 700), logoLit: lit, png: btoa(bin) };
+            })()""")
+            if pic.get('png'):
+                import base64; (SHOTS / 'xi-share-card.png').write_bytes(base64.b64decode(pic['png']))
+            check(pic.get('type') == 'image/png' and pic.get('w') == 1080 and pic.get('h') == 1350 and pic.get('name', '').endswith('.png'), 'on phones Share my XI sends a picture of your team (1080×1350 PNG)', str({k: v for k, v in pic.items() if k != 'png'})[:300])
+            check('Liverpool v Brighton (4-2-3-1)' in (pic.get('text') or '') and (pic.get('text') or '').rstrip().endswith('/fans/lineup/') and (pic.get('bg') or [0])[:3] == [11, 11, 15] and (pic.get('grass') or [0, 0])[1] > 100 and pic.get('logoLit', 0) > 500, 'with a one-line caption and the link; the picture has the pitch and the Kop On! badge on it', str({k: v for k, v in pic.items() if k != 'png'})[:300])
             cap = page.evaluate("[...document.querySelectorAll('.spot-btn')].findIndex(b => b.getAttribute('aria-label').includes(', captain'))")
             page.click(f'.spot-btn[data-slot="{cap}"]'); page.click('#pk-foot button:has-text("captain")'); page.wait_for_timeout(100)
             check(cap >= 0 and page.inner_text('#xi-save') == 'Update my XI' and not page.is_disabled('#xi-save'), 'changing your team after saving brings back Update my XI')
