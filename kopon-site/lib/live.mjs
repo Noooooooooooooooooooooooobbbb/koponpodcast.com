@@ -7,6 +7,8 @@
 import * as E from './stats/espn.mjs';
 import { orderForFormation } from './fans/build.mjs';
 import { shotList, momentum } from './match.mjs';
+import { sameClub } from './stats/clubs.mjs';
+import { formationSlots } from '../src/assets/fans-core.js';
 
 const MIN = 60000;
 export const WINDOW = { before: 75 * MIN, after: 4 * 60 * MIN }; // show the match from 75 min before kick-off to 4 h after
@@ -80,12 +82,10 @@ export function matchStats(sum, homeId, awayId) {
 }
 
 // Line-ups: starting XI in formation order, substitutes, who came on/off when, and cards
-export function lineups(sum, side, events) {
-  const r = (sum?.rosters || []).find((x) => String(x.team?.id ?? '') === String(side.id)) || (sum?.rosters || []).find((x) => x.homeAway === side.ha);
-  if (!r) return null;
-  const list = (r.roster || []).filter((p) => p.athlete?.displayName);
+// goals, cards and substitutions for one player, from the match events
+function marksFor(events, side) {
   const mine = events.filter((e) => e.team === side.ha);
-  const marks = (name) => {
+  return (name) => {
     const m = {};
     for (const e of mine) {
       if (['goal', 'pen-goal'].includes(e.kind) && e.player === name) (m.goals ||= []).push(e.min);
@@ -99,6 +99,13 @@ export function lineups(sum, side, events) {
     for (const e of events) if (e.kind === 'own-goal' && e.team !== side.ha && e.player === name) (m.ownGoals ||= []).push(e.min);
     return m;
   };
+}
+
+export function lineups(sum, side, events) {
+  const r = (sum?.rosters || []).find((x) => String(x.team?.id ?? '') === String(side.id)) || (sum?.rosters || []).find((x) => x.homeAway === side.ha);
+  if (!r) return null;
+  const list = (r.roster || []).filter((p) => p.athlete?.displayName);
+  const marks = marksFor(events, side);
   const one = (p) => ({ name: p.athlete.displayName, aid: String(p.athlete.id ?? ''), num: String(p.jersey ?? ''), pos: String(p.position?.abbreviation || '').toUpperCase(), place: +p.formationPlace || 0, ...marks(p.athlete.displayName) });
   const formation = /^\d(-\d){2,4}$/.test(r.formation || '') ? r.formation : '';
   const sorted = list.filter((p) => p.starter).map(one).sort((a, b) => (a.place || 99) - (b.place || 99));
@@ -107,6 +114,60 @@ export function lineups(sum, side, events) {
   const xi = sorted.length === 11 ? orderForFormation(sorted, formation || '4-3-3') : sorted;
   const subs = list.filter((p) => !p.starter).map(one).sort((a, b) => (a.on ? 0 : 1) - (b.on ? 0 : 1) || (+a.num || 99) - (+b.num || 99));
   return { formation, xi, subs };
+}
+
+// ---- line-ups from the Premier League's own match data ------------------------------------------
+// The clubs announce their teams about 75 minutes before kick-off and the Premier League publishes
+// them straight away; ESPN sometimes adds them much later. So when ESPN has no line-up yet, the live
+// centre takes it from the Premier League. Its formation lists each row from right to left, keeper
+// first, which is the order of the site's pitch positions. Each player also carries his Opta code,
+// which is the same as Fantasy Premier League's player code (used for his stats wheel).
+const PL_API = 'https://footballapi.pulselive.com/football';
+let plFixture = null; // { espnId, id }
+
+async function plJson(fetchImpl, url, signal) {
+  const r = await fetchImpl(url, { headers: { accept: 'application/json' }, signal });
+  if (!r.ok) throw new Error(`Premier League data: HTTP ${r.status}`);
+  return r.json();
+}
+
+export function plTeamLists(fix, home, away, events = []) {
+  const teams = fix?.teams || [], lists = fix?.teamLists || [];
+  const out = { home: null, away: null };
+  for (const side of [home, away]) {
+    const t = teams.find((x) => sameClub(x.team?.name, side.name) || sameClub(x.team?.shortName, side.short) || sameClub(x.team?.name, side.short));
+    const tl = t && lists.find((l) => String(l.teamId) === String(t.team.id));
+    if (!tl?.lineup?.length) continue;
+    const marks = marksFor(events, side);
+    const one = (p) => ({ name: p.name?.display || `${p.name?.first || ''} ${p.name?.last || ''}`.trim(), aid: '', opta: String(p.altIds?.opta || '').replace(/^p/, ''), num: String(p.matchShirtNumber ?? p.info?.shirtNum ?? ''), pos: '', place: 0, ...marks(p.name?.display || '') });
+    const byId = new Map(tl.lineup.map((p) => [p.id, p]));
+    const rows = tl.formation?.players || [];
+    const formation = /^\d(-\d){2,4}$/.test(tl.formation?.label || '') ? tl.formation.label : '';
+    let xi = rows.flat().map((id) => byId.get(id)).filter(Boolean);
+    if (xi.length !== 11 || !formation) xi = tl.lineup.slice().sort((a, b) => 'GDMF'.indexOf(a.matchPosition) - 'GDMF'.indexOf(b.matchPosition));
+    xi = xi.map(one);
+    if (xi.length === 11 && formation) { const roles = formationSlots(formation); xi.forEach((p, i) => { p.pos = roles[i]?.role || ''; p.place = i + 1; }); }
+    const subs = (tl.substitutes || []).map(one).sort((a, b) => (a.on ? 0 : 1) - (b.on ? 0 : 1) || (+a.num || 99) - (+b.num || 99));
+    out[side.ha] = { formation: xi.length === 11 ? formation : '', xi, subs, from: 'Premier League' };
+  }
+  return out;
+}
+
+/** The Premier League's line-ups for ESPN's match `ev` (null if it isn't a Premier League match or there are none yet) */
+export async function plLineups({ fetchImpl = globalThis.fetch, ev, home, away, events = [], signal = null }) {
+  if (!/premier league/i.test(`${ev?.league || ''}`) && !/eng\.1/.test(`${ev?.leagueSlug || ''}`)) return null;
+  let id = plFixture?.espnId === ev.id ? plFixture.id : null;
+  if (!id) {
+    const j = await plJson(fetchImpl, `${PL_API}/fixtures?comps=1&page=0&pageSize=40&sort=asc&statuses=U,L`, signal);
+    const k = Date.parse(ev.date);
+    const f = (j?.content || []).find((x) => Math.abs((x.kickoff?.millis || 0) - k) <= 3 * 3600e3
+      && (x.teams || []).some((t) => sameClub(t.team?.name, home.name)) && (x.teams || []).some((t) => sameClub(t.team?.name, away.name)));
+    if (!f) return null;
+    id = Math.round(f.id); plFixture = { espnId: ev.id, id };
+  }
+  const fix = await plJson(fetchImpl, `${PL_API}/fixtures/${id}?altIds=true`, signal);
+  const L = plTeamLists(fix, home, away, events);
+  return L.home || L.away ? L : null;
 }
 
 /** ESPN's match summary → what the live page shows */
@@ -202,10 +263,17 @@ export async function liveNow({ fetchImpl = globalThis.fetch, teamId = '364', no
   }
   const sum = await E.summary(espn, ev);
   const out = liveSummary(sum, ev);
+  // no line-ups from ESPN yet: try the Premier League's (a failure there never stops the live page)
+  if (out.state !== 'post' && (!out.lineups.home || !out.lineups.away)) {
+    try {
+      const pl = await plLineups({ fetchImpl, ev, home: out.home, away: out.away, events: out.events, signal });
+      if (pl) out.lineups = { home: out.lineups.home || pl.home, away: out.lineups.away || pl.away };
+    } catch { /* ESPN's answer stands */ }
+  }
   out.updated = now.toISOString();
   // a finished match stops being "the" match after 4 hours
   if (out.state === 'post' && now.getTime() - Date.parse(ev.date) > WINDOW.after) picked = null;
   return out;
 }
 
-export function _resetLiveCache() { picked = null; }
+export function _resetLiveCache() { picked = null; plFixture = null; }

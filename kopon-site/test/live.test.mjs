@@ -273,3 +273,76 @@ test('live: pages built during or just after a match still carry its kick-off (t
   assert.equal(meta(html), '', 'over 4 hours later: no strip at all');
   assert.doesNotMatch(html, /live-strip\.js/);
 });
+
+// ---- line-ups from the Premier League when ESPN hasn't got them yet ----------------------------
+function plFixture() {
+  const p = (id, name, num, opta) => ({ id, matchShirtNumber: num, name: { display: name }, altIds: { opta: `p${opta}` } });
+  const us = [p(1, 'Alisson Becker', 1, 116535), p(2, 'Conor Bradley', 12, 2), p(3, 'Ibrahima Konaté', 5, 3), p(4, 'Virgil van Dijk', 4, 4), p(5, 'Milos Kerkez', 6, 5), p(6, 'Ryan Gravenberch', 38, 6), p(7, 'Alexis Mac Allister', 10, 7), p(8, 'Mohamed Salah', 11, 8), p(9, 'Florian Wirtz', 7, 9), p(10, 'Cody Gakpo', 18, 10), p(11, 'Alexander Isak', 9, 11)];
+  const them = us.map((x, i) => ({ ...x, id: 100 + i, name: { display: `Arsenal Player ${i + 1}` }, altIds: { opta: `p${900 + i}` } }));
+  return {
+    id: 129001, teams: [{ team: { id: 10, name: 'Liverpool', shortName: 'Liverpool' } }, { team: { id: 1, name: 'Arsenal', shortName: 'Arsenal' } }],
+    teamLists: [
+      // a row of the formation is listed right to left, keeper first
+      { teamId: 10, lineup: us.slice().reverse(), substitutes: [p(20, 'Joe Gomez', 2, 20), p(21, 'Federico Chiesa', 14, 21)], formation: { label: '4-2-3-1', players: [[1], [2, 3, 4, 5], [6, 7], [8, 9, 10], [11]] } },
+      { teamId: 1, lineup: them, substitutes: [], formation: { label: '4-2-3-1', players: [[100], [101, 102, 103, 104], [105, 106], [107, 108, 109], [110]] } },
+    ],
+  };
+}
+function plFetch(now, { pl = true, espnLineups = false } = {}) {
+  const base = liveFetch(now);
+  const urls = [];
+  const f = async (url, init) => {
+    const u = new URL(url); urls.push(String(url));
+    if (u.host === 'footballapi.pulselive.com') {
+      if (!pl) return new Response('down', { status: 503 });
+      if (u.pathname === '/football/fixtures') return Response.json({ content: [{ id: 129001.0, kickoff: { millis: LIVE_KICKOFF }, teams: plFixture().teams }, { id: 5.0, kickoff: { millis: LIVE_KICKOFF }, teams: [{ team: { name: 'Leeds United' } }, { team: { name: 'Fulham' } }] }] });
+      if (u.pathname === '/football/fixtures/129001') return Response.json(plFixture());
+      return new Response('?', { status: 404 });
+    }
+    const r = await base(url, init);
+    if (u.host === 'site.api.espn.com' && /\/summary$/.test(u.pathname) && !espnLineups) {
+      const j = await r.json(); for (const ro of j.rosters || []) ro.roster = []; return Response.json(j);
+    }
+    return r;
+  };
+  f.urls = urls;
+  return f;
+}
+
+test('live: line-ups come from the Premier League as soon as it has them, in pitch order, with Opta codes', async () => {
+  _resetLiveCache();
+  const now = new Date(LIVE_KICKOFF - 60 * MIN);
+  const f = plFetch(() => now);
+  const d = await liveNow({ fetchImpl: f, now });
+  assert.equal(d.state, 'pre');
+  const L = d.lineups.home;
+  assert.equal(L.from, 'Premier League'); assert.equal(L.formation, '4-2-3-1');
+  assert.deepEqual(L.xi.map((p) => p.name).slice(0, 5), ['Alisson Becker', 'Conor Bradley', 'Ibrahima Konaté', 'Virgil van Dijk', 'Milos Kerkez']);
+  assert.deepEqual(L.xi.map((p) => p.pos), formationSlots('4-2-3-1').map((s) => s.role));
+  assert.deepEqual([L.xi[0].num, L.xi[0].opta, L.xi[10].name], ['1', '116535', 'Alexander Isak']);
+  assert.deepEqual(L.subs.map((p) => p.name), ['Joe Gomez', 'Federico Chiesa']);
+  assert.equal(d.lineups.away.xi.length, 11); assert.equal(d.lineups.away.xi[0].name, 'Arsenal Player 1');
+  // the Premier League's match number is remembered: the next call only asks for the line-ups
+  f.urls.length = 0;
+  await liveNow({ fetchImpl: f, now: new Date(now.getTime() + MIN) });
+  assert.deepEqual(f.urls.filter((u) => /pulselive/.test(u)).map((u) => new URL(u).pathname), ['/football/fixtures/129001']);
+});
+
+test('live: ESPN\'s line-ups win once it has them; the Premier League being down changes nothing', async () => {
+  _resetLiveCache();
+  const now = new Date(LIVE_KICKOFF - 60 * MIN);
+  let f = plFetch(() => now, { espnLineups: true });
+  let d = await liveNow({ fetchImpl: f, now });
+  assert.ok(d.lineups.home && !d.lineups.home.from, 'from ESPN');
+  assert.equal(f.urls.filter((u) => /pulselive/.test(u)).length, 0, 'the Premier League is not asked');
+  _resetLiveCache();
+  f = plFetch(() => now, { pl: false });
+  d = await liveNow({ fetchImpl: f, now });
+  assert.equal(d.state, 'pre'); assert.deepEqual([d.lineups.home, d.lineups.away], [null, null]);
+  // after the match nobody needs the Premier League's line-ups
+  _resetLiveCache();
+  const late = new Date(LIVE_KICKOFF + 130 * MIN);
+  f = plFetch(() => late);
+  d = await liveNow({ fetchImpl: f, now: late });
+  assert.equal(d.state, 'post'); assert.equal(f.urls.filter((u) => /pulselive/.test(u)).length, 0);
+});
