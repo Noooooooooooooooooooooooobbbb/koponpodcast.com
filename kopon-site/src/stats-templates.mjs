@@ -308,8 +308,10 @@ export function previewPage(ctx, p) {
 <div class="wrap page-head">
 <p class="crumbs"><a href="/home/">Home</a> / <a href="/stats/">Stats</a> / Preview</p>
 <p class="kicker">${esc(compName(p.comp))} preview</p>
-<h1 class="page-title match-title"><span class="mt-team">${crest(p.home.logo, 56)}<span>${esc(hn)}</span></span><span class="mt-v">v</span><span class="mt-team">${crest(p.away.logo, 56)}<span>${esc(an)}</span></span></h1>
-<p class="match-meta"><time datetime="${esc(p.tbc ? String(p.date).slice(0, 10) : p.date)}">${esc(p.tbc ? `${fmtDay(p.date)}, kick-off time to be confirmed` : `${fmtDay(p.date)}, ${fmtTime(p.date)} UK time`)}</time>${p.venue ? ` · ${esc(p.venue)}` : ''}</p>
+<div class="sb">
+<h1 class="page-title sb-row"><span class="sb-team">${crest(p.home.logo, 80)}<span class="sb-name">${esc(hn)}</span></span><span class="sb-mid"><span class="sb-score sb-v">v</span></span><span class="sb-team">${crest(p.away.logo, 80)}<span class="sb-name">${esc(an)}</span></span></h1>
+</div>
+<p class="match-meta sb-meta"><time datetime="${esc(p.tbc ? String(p.date).slice(0, 10) : p.date)}">${esc(p.tbc ? `${fmtDay(p.date)}, kick-off time to be confirmed` : `${fmtDay(p.date)}, ${fmtTime(p.date)} UK time`)}</time>${p.venue ? ` · ${esc(p.venue)}` : ''}</p>
 </div>
 <div class="wrap preview">
 ${ctx.stats?.next?.[0]?.id === p.id ? `<p class="fz-band fz-inline"><span class="kicker">Live</span><a href="/live/">Follow this match live: score, action and stats →</a></p>` : ''}

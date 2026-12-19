@@ -168,9 +168,11 @@ export function matchPage(ctx, r) {
 <div class="wrap page-head">
 <p class="crumbs"><a href="/home/">Home</a> / <a href="/stats/">Stats</a> / Match</p>
 <p class="kicker">${esc(compName(r.comp))} · ${esc(fmtLong(r.date))}</p>
-<h1 class="page-title match-title"><span class="mt-team">${crest(r.home.logo, 56)}<span>${esc(hn)}</span></span><span class="mt-v mt-score">${esc(score)}</span><span class="mt-team">${crest(r.away.logo, 56)}<span>${esc(an)}</span></span></h1>
-<div class="two mt-scorers"><div>${scorerLine(r, 'home')}</div><div class="mt-right">${scorerLine(r, 'away')}</div></div>
-<p class="match-meta">${[r.pens ? `${r.pens[0]}–${r.pens[1]} on penalties` : '', /aet|extra/i.test(r.detail || '') ? 'After extra time' : '', r.venue, r.referee ? `Referee: ${r.referee}` : '', r.attendance ? `Attendance: ${(+r.attendance).toLocaleString('en-GB')}` : ''].filter(Boolean).map(esc).join(' · ')}</p>
+<div class="sb">
+<h1 class="page-title sb-row"><span class="sb-team">${crest(r.home.logo, 80)}<span class="sb-name">${esc(hn)}</span></span><span class="sb-mid"><span class="sb-score">${esc(score)}</span><span class="sb-ft">${r.pens ? 'Penalties' : /aet|extra/i.test(r.detail || '') ? 'After extra time' : 'Full time'}</span></span><span class="sb-team">${crest(r.away.logo, 80)}<span class="sb-name">${esc(an)}</span></span></h1>
+<div class="sb-row sb-scorers"><div>${scorerLine(r, 'home')}</div><div></div><div>${scorerLine(r, 'away')}</div></div>
+</div>
+<p class="match-meta sb-meta">${[r.pens ? `${r.pens[0]}–${r.pens[1]} on penalties` : '', r.venue, r.referee ? `Referee: ${r.referee}` : '', r.attendance ? `Attendance: ${(+r.attendance).toLocaleString('en-GB')}` : ''].filter(Boolean).map(esc).join(' · ')}</p>
 </div>
 <div class="wrap preview">
 ${rate ? `<p class="fz-band fz-inline"><span class="kicker">Fan zone</span><a href="#ratings">${rateOpen ? `Rate the players from this ${esc(verdict)}` : 'Player ratings'} ↓</a></p>` : ''}

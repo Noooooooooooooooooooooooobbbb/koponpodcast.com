@@ -1323,3 +1323,19 @@ html.pc-open { overflow: hidden; }
 .ms-pr em { font-size: 13px; font-style: normal; font-weight: 700; color: var(--fg-2); }
 .ms-grp-attack .ms-pc { color: #ff4d61; } .ms-grp-passing .ms-pc { color: #2ab3a0; } .ms-grp-defence .ms-pc { color: #3d95f5; } .ms-grp-running .ms-pc { color: #ffb347; } .ms-grp-keeping .ms-pc { color: #b18cff; }
 @media (max-width: 600px) { .ms-t b { font-size: 30px; } .ms-t { padding: 12px; } }
+/* match pages and previews: a scoreboard, badge over name either side of the score */
+.sb { margin: 18px auto 0; max-width: 940px; }
+.sb-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: start; gap: 0 clamp(12px, 4vw, 48px); margin: 0; }
+.sb-team { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; min-width: 0; }
+.sb-team .crest { width: clamp(64px, 12vw, 104px); height: clamp(64px, 12vw, 104px); padding: clamp(6px, 1.2vw, 10px); box-sizing: border-box; border-radius: 18px; background: #f4f4f7; }
+.sb-team .crest-blank { background: var(--bg-3); }
+.sb-name { font-size: clamp(26px, 4.4vw, 52px); line-height: 1; overflow-wrap: anywhere; }
+.sb-mid { display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: clamp(6px, 2.2vw, 22px); }
+.sb-score { font-size: clamp(52px, 9vw, 108px); line-height: 0.9; letter-spacing: 0.02em; white-space: nowrap; }
+.sb-v { color: var(--muted); font-size: clamp(34px, 5vw, 60px); padding-top: 8px; }
+.sb-ft { font-family: var(--sans, inherit); font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--fg-2); }
+.sb-scorers { margin-top: 10px; }
+.sb-scorers > div { text-align: center; }
+.sb-scorers .lv-scorers { list-style: none; margin: 0; padding: 0; font-size: 15px; color: var(--fg-2); line-height: 1.6; }
+.sb-meta { text-align: center; }
+@media (max-width: 600px) { .sb-scorers .lv-scorers { font-size: 14px; } .sb-name { font-size: 26px; } }
