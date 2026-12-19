@@ -8,6 +8,7 @@ import { shotList } from '../match.mjs';
 import { playerLines, summary, sameName } from './espn.mjs';
 import { sameClub } from './clubs.mjs';
 import { valueOf, measure, MIN_MINUTES } from '../../src/assets/pro-core.js';
+import { traitsFor } from './traits.mjs';
 
 const r2 = (v) => Math.round(v * 100) / 100;
 const sum = (a) => a.reduce((x, y) => x + y, 0);
@@ -40,16 +41,16 @@ function compactGame(s, e, teamId) {
 
 // The style words, from how a team ranks (1 = most) among the league's 20
 const RANKED = [
-  ['poss', 'Possession', (v) => `${Math.round(v)}%`, (r, n) => (r <= 5 ? 'Likes the ball' : r > n - 5 ? 'Happy without the ball' : '')],
-  ['ppda', 'Pressing (PPDA)', (v) => v.toFixed(1), (r, n) => (r <= 5 ? 'Presses high' : r > n - 5 ? 'Sits off and defends deep' : ''), 'Opposition passes allowed per defensive action: lower means more pressing'],
-  ['passPct', 'Pass accuracy', (v) => `${Math.round(v)}%`, (r) => (r <= 4 ? 'Patient passers' : '')],
-  ['longBalls', 'Long balls per match', (v) => v.toFixed(1), (r, n) => (r <= 5 ? 'Goes long' : r > n - 4 ? 'Plays it short' : '')],
-  ['crosses', 'Crosses per match', (v) => v.toFixed(1), (r) => (r <= 5 ? 'Crosses a lot' : '')],
-  ['shots', 'Shots per match', (v) => v.toFixed(1), (r, n) => (r <= 5 ? 'Shoots a lot' : r > n - 4 ? 'Few shots' : '')],
-  ['xgShot', 'Chance quality (xG per shot)', (v) => v.toFixed(2), (r) => (r <= 5 ? 'Works good chances' : '')],
+  ['poss', 'Possession', (v) => `${Math.round(v)}%`, (r, n) => (r <= 5 ? 'Keep the ball' : r > n - 5 ? 'Happy without the ball' : '')],
+  ['ppda', 'Pressing (PPDA)', (v) => v.toFixed(1), (r, n) => (r <= 5 ? 'Press high' : r > n - 5 ? 'Sit deep' : ''), 'Opposition passes allowed per defensive action: lower means more pressing'],
+  ['passPct', 'Pass accuracy', (v) => `${Math.round(v)}%`, (r) => (r <= 4 ? 'Patient, accurate passing' : '')],
+  ['longBalls', 'Long balls per match', (v) => v.toFixed(1), (r, n) => (r <= 5 ? 'Play long balls' : r > n - 4 ? 'Play it short' : '')],
+  ['crosses', 'Crosses per match', (v) => v.toFixed(1), (r) => (r <= 5 ? 'Cross a lot' : '')],
+  ['shots', 'Shots per match', (v) => v.toFixed(1), (r, n) => (r <= 5 ? 'Take a lot of shots' : r > n - 4 ? 'Take few shots' : '')],
+  ['xgShot', 'Chance quality (xG per shot)', (v) => v.toFixed(2), (r) => (r <= 5 ? 'Work good chances' : '')],
   ['xgSp', 'Set-piece xG per match', (v) => v.toFixed(2), (r) => (r <= 5 ? 'Dangerous from set pieces' : '')],
-  ['xga', 'xG against per match', (v) => v.toFixed(2), (r, n) => (r <= 5 ? 'Hard to break down' : r > n - 5 ? 'Gives chances away' : '')],
-  ['tackles', 'Tackles per match', (v) => v.toFixed(1), (r) => (r <= 4 ? 'Tackles a lot' : '')],
+  ['xga', 'xG against per match', (v) => v.toFixed(2), (r, n) => (r <= 5 ? 'Hard to break down' : r > n - 5 ? 'Give chances away' : '')],
+  ['tackles', 'Tackles per match', (v) => v.toFixed(1), (r) => (r <= 4 ? 'Tackle a lot' : '')],
 ];
 
 export function styleFromRanks(ranks, team) {
@@ -85,11 +86,11 @@ export function styleFromGames(games) {
     corners != null && { k: 'corners', label: 'Corners won per match', value: corners.toFixed(1) },
   ].filter(Boolean);
   const tags = [];
-  if (poss != null) tags.push(poss >= 56 ? 'Likes the ball' : poss <= 44 ? 'Happy without the ball' : 'Shares the ball');
-  if (long != null && long >= 60) tags.push('Goes long'); else if (long != null && long <= 40) tags.push('Plays it short');
-  if (crosses != null && crosses >= 20) tags.push('Crosses a lot');
-  if (xgShot != null && xgShot >= 0.13) tags.push('Works good chances');
-  if (xga != null) { if (xga <= 0.9) tags.push('Hard to break down'); else if (xga >= 1.7) tags.push('Gives chances away'); }
+  if (poss != null) tags.push(poss >= 56 ? 'Keep the ball' : poss <= 44 ? 'Happy without the ball' : 'Share the ball');
+  if (long != null && long >= 60) tags.push('Play long balls'); else if (long != null && long <= 40) tags.push('Play it short');
+  if (crosses != null && crosses >= 20) tags.push('Cross a lot');
+  if (xgShot != null && xgShot >= 0.13) tags.push('Work good chances');
+  if (xga != null) { if (xga <= 0.9) tags.push('Hard to break down'); else if (xga >= 1.7) tags.push('Give chances away'); }
   return rows.length ? { from: 'games', matches: games.length, rows, tags: tags.slice(0, 5) } : null;
 }
 
@@ -126,7 +127,7 @@ export function performersFromGames(games, out = []) {
 }
 
 /** The whole report for the next match against `opp` */
-export async function buildScout({ espn, ev, opp, oppFix, ranks, pro, out = [], cache = {}, now = new Date() }) {
+export async function buildScout({ espn, ev, opp, oppFix, ranks, uclRanks = null, pro, out = [], cache = {}, now = new Date() }) {
   cache.ev ||= {};
   const before = Date.parse(ev.date);
   const last = (oppFix?.past || []).filter((e) => e.done && e.hs != null && Date.parse(e.date) < before).slice(0, 5);
@@ -144,6 +145,14 @@ export async function buildScout({ espn, ev, opp, oppFix, ranks, pro, out = [], 
   delete cache.fresh;
   const pl = /premier league/i.test(ev.league || '') || !!ranks?.teams?.some((t) => String(t.id) === String(opp.id));
   const style = (pl && styleFromRanks(ranks, opp)) || styleFromGames(games);
+  // strengths, weaknesses and style: against the Premier League if they're in it, otherwise the Champions League
+  const team = { id: opp.id, name: opp.name };
+  const inUcl = uclRanks?.teams?.some((t) => String(t.id) === String(opp.id));
+  let traits = null;
+  try {
+    traits = (pl && traitsFor({ ranks, team, seasons: pro?.seasons, pro, league: 'Premier League' }))
+      || (inUcl && traitsFor({ ranks: uclRanks, team, league: 'Champions League' })) || null;
+  } catch { traits = null; }
   const performers = (pro && performersFromPro(pro, opp, out)) || (games.length ? performersFromGames(games, out) : null);
   const W = games.filter((g) => g.r === 'W').length, D = games.filter((g) => g.r === 'D').length;
   const scorers = {};
@@ -156,6 +165,6 @@ export async function buildScout({ espn, ev, opp, oppFix, ranks, pro, out = [], 
       xgf: r2(sum(games.map((g) => g.xgf))), xga: r2(sum(games.map((g) => g.xga))), cs: games.filter((g) => g.ga === 0).length, blanks: games.filter((g) => g.gf === 0).length,
       scorers: Object.entries(scorers).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([name, n]) => ({ name, n })),
     },
-    style, performers,
+    style, traits, performers,
   };
 }

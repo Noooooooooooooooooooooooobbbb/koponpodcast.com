@@ -1207,3 +1207,24 @@ body.opp-open .opp-tab { visibility: hidden; }
   .sc-table th[scope="row"] { white-space: normal; }
   .sc-table .rank-bar { width: 32px; margin-right: 5px; }
 }
+/* scouting report: the opposition's badge, strengths, weaknesses and style */
+.sc-club { display: flex; align-items: center; gap: 16px; margin: 2px 0 4px; }
+.sc-club .crest { width: 72px; height: 72px; object-fit: contain; flex: none; }
+.sc-club b { display: block; font-family: var(--display); font-weight: 400; font-size: 30px; line-height: 1.1; text-transform: uppercase; letter-spacing: .01em; }
+.sc-club small { display: block; color: var(--muted, #a3a3b2); font-size: 14px; margin-top: 2px; }
+.sc-sw { display: grid; gap: 4px 28px; }
+@media (min-width: 760px) { .sc-sw { grid-template-columns: 1fr 1fr; } }
+.sc-h4 { margin: 14px 0 8px; font-size: 17px; font-weight: 700; }
+.sc-plus { color: #3ecf7a; } .sc-minus { color: #ff6b78; }
+.sc-trs, .sc-styles { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.sc-tr, .sc-styles li { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); }
+.sc-ic { width: 20px; height: 20px; flex: none; color: #a3a3b2; }
+.sc-trl, .sc-styles li > span { flex: 1; min-width: 0; }
+.sc-tr b, .sc-styles b { display: block; font-weight: 600; }
+.sc-tr small, .sc-styles small { display: block; color: var(--muted, #a3a3b2); font-size: 13px; margin-top: 1px; }
+.lv { flex: none; padding: 3px 9px; border-radius: 6px; font-size: 13px; font-weight: 700; color: #0e0f14; white-space: nowrap; }
+.lv-vs { background: #3ecf7a; } .lv-s { background: #a8e06e; } .lv-w { background: #f6a04d; } .lv-vw { background: #ff6b78; }
+.sc-more { margin-top: 10px; } .sc-more summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+@media (max-width: 600px) { .sc-club .crest { width: 60px; height: 60px; } .sc-club b { font-size: 24px; } .lv { font-size: 12px; padding: 3px 7px; } }
+.sc-club .crest { background: #f4f4f7; border-radius: 14px; padding: 7px; box-sizing: border-box; }
+@media (min-width: 760px) { .sc-styles { grid-template-columns: 1fr 1fr; gap: 6px 28px; } }

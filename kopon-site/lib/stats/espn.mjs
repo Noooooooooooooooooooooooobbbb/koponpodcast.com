@@ -232,7 +232,7 @@ const SHARED = ['manchester', 'real', 'athletic', 'atletico', 'sporting', 'inter
 // Each team's shots in one match (the same shot reading as the shot maps: lib/match.mjs), with set pieces,
 // counter-attacks, shots in the box, headers and big chances tagged from the commentary's words
 function shotsFrom(sum, teams) {
-  const blank = () => ({ sh: 0, shSp: 0, shOp: 0, shBox: 0, shCnt: 0, hd: 0, big: 0, g: 0, gSp: 0, gOp: 0, gPen: 0, xg: 0, xgSp: 0, xgOp: 0 });
+  const blank = () => ({ sh: 0, shSp: 0, shOp: 0, shBox: 0, shCnt: 0, hd: 0, big: 0, g: 0, gSp: 0, gOp: 0, gPen: 0, xg: 0, xgSp: 0, xgOp: 0, crs: 0, thru: 0, xgHd: 0, gOut: 0 });
   const out = teams.map(() => blank());
   const T = (names) => { const [name, short, , loc] = [].concat(names); return { name: name || '', short: short || loc || '', abbr: '' }; };
   const shots = shotList(sum, T(teams[0]), T(teams[1] || []), { withText: true });
@@ -241,7 +241,9 @@ function shotsFrom(sum, teams) {
     const sp = pen || /following a corner|following a set piece|set piece situation|direct free kick|free kick/i.test(t), cnt = /fast break/i.test(t);
     const box = x.x != null && x.y != null ? x.x >= 83 && x.y >= 21 && x.y <= 79 : /box|very close range|penalty/i.test(t) && !/outside the box/i.test(t);
     o.sh++; o.xg += xg; if (sp) { o.shSp++; o.xgSp += xg; } else { o.shOp++; o.xgOp += xg; }
-    if (box) o.shBox++; if (cnt) o.shCnt++; if (x.head) o.hd++; if (xg >= 0.3) o.big++;
+    if (box) o.shBox++; if (cnt) o.shCnt++; if (x.head) { o.hd++; o.xgHd += xg; } if (xg >= 0.3) o.big++;
+    if (/with a cross/i.test(t)) o.crs++; if (/with a through ball/i.test(t)) o.thru++;
+    if (goal && !box && !pen) o.gOut++;
     if (goal) { o.g++; if (pen) o.gPen++; if (sp) o.gSp++; else o.gOp++; }
   }
   return shots.length ? out : null;
@@ -262,6 +264,7 @@ export function compactMatch(sum) {
   });
 }
 
+const EXTRA = ['shCnt', 'crs', 'thru', 'xgHd', 'hd', 'gOut', 'xgSp', 'g', 'xg'];
 const C = (k) => (m) => (m.c ? m.c[k] : null), CA = (k) => (m, o) => (o.c ? o.c[k] : null);
 // [key, label, per-match value, higher is better (1) or worse (-1), unit, group]
 export const METRICS = [
@@ -294,7 +297,7 @@ export const METRICS = [
 
 // League-wide team numbers and ranks, from every finished match's stats.
 // `cache` is { ev: { id: compact } } and is extended in place (kept between builds).
-const TEAMSTATS_V = 2; // bump when compactMatch changes, so remembered matches are read again
+const TEAMSTATS_V = 3; // bump when compactMatch changes, so remembered matches are read again
 export async function leagueTeamStats(espn, slug, cache, { now = new Date(), maxNew = 200 } = {}) {
   if (cache.v !== TEAMSTATS_V) { cache.ev = {}; cache.v = TEAMSTATS_V; }
   cache.ev ||= {};
@@ -347,6 +350,12 @@ export async function leagueTeamStats(espn, slug, cache, { now = new Date(), max
       r.goals += me.goals || 0; r.shots += s.totalShots || 0; r.acc += s.accuratePasses || 0; r.passes += s.totalPasses || 0;
       r.oppPasses += op.s.totalPasses || 0; r.defActs += (s.totalTackles || 0) + (s.interceptions || 0) + (s.foulsCommitted || 0);
       if (me.c) { r.cSh = (r.cSh || 0) + me.c.sh; r.cXg = (r.cXg || 0) + me.c.xg; r.cBox = (r.cBox || 0) + me.c.shBox; r.cG = (r.cG || 0) + me.c.g; }
+      // the extra shot details, for and against, for the scouting report's strengths and weaknesses
+      if (me.c && op.c) {
+        const x = (t.x ||= { n: 0 }); x.n++;
+        for (const k of EXTRA) { x[k] = (x[k] || 0) + (me.c[k] || 0); x[`${k}A`] = (x[`${k}A`] || 0) + (op.c[k] || 0); }
+        x.gA = (x.gA || 0) + (op.c.g || 0); x.xgA = (x.xgA || 0) + (op.c.xg || 0);
+      }
     }
   }
   const teams = [...T.values()].map((t) => {
@@ -357,7 +366,10 @@ export async function leagueTeamStats(espn, slug, cache, { now = new Date(), max
     if (r.passes) v.passPct = (r.acc / r.passes) * 100;
     if (r.defActs) v.ppda = r.oppPasses / r.defActs;
     if (v.poss != null && v.poss <= 1) v.poss *= 100;
-    return { id: t.id, name: t.name, short: t.short, logo: t.logo, P: t.P, v };
+    // per match, plus the totals (`n` matches with shots for both sides)
+    const x = t.x ? Object.fromEntries(Object.entries(t.x).map(([k, val]) => [k, k === 'n' ? val : val / t.x.n])) : null;
+    if (x) x.tot = Object.fromEntries(Object.entries(t.x).filter(([k]) => k !== 'n'));
+    return { id: t.id, name: t.name, short: t.short, logo: t.logo, P: t.P, v, ...(x ? { x } : {}) };
   });
   const rank = {};
   for (const [k, , , dir] of METRICS) {

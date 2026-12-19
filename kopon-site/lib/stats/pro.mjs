@@ -191,7 +191,7 @@ export function matchOdds(hXg, aXg) {
 
 export function teamSeasons(matches) {
   const T = new Map();
-  const get = (t) => { if (!T.has(t.id)) T.set(t.id, { id: t.id, name: t.name, short: t.short, abbr: t.abbr, P: 0, W: 0, D: 0, L: 0, GF: 0, GA: 0, xgf: 0, xga: 0, xpts: 0, pts: 0, games: [], gfBy: Array(7).fill(0), gaBy: Array(7).fill(0), home: { P: 0, pts: 0, xgf: 0, xga: 0, GF: 0, GA: 0 }, away: { P: 0, pts: 0, xgf: 0, xga: 0, GF: 0, GA: 0 }, state: { lead: 0, draw: 0, trail: 0 } }); return T.get(t.id); };
+  const get = (t) => { if (!T.has(t.id)) T.set(t.id, { id: t.id, name: t.name, short: t.short, abbr: t.abbr, P: 0, W: 0, D: 0, L: 0, GF: 0, GA: 0, xgf: 0, xga: 0, xpts: 0, pts: 0, games: [], gfBy: Array(7).fill(0), gaBy: Array(7).fill(0), home: { P: 0, pts: 0, xgf: 0, xga: 0, GF: 0, GA: 0 }, away: { P: 0, pts: 0, xgf: 0, xga: 0, GF: 0, GA: 0 }, state: { lead: 0, draw: 0, trail: 0 }, led: 0, leadDrop: 0, trailed: 0, trailPts: 0 }); return T.get(t.id); };
   const band = (min) => Math.min(6, Math.floor(Math.min(min, 95) / 15)); // 0–15, 15–30 … 75–90, 90+
   for (const m of matches) {
     const hx = m.s.filter((s) => s[0] === 0).map((s) => s[4]), ax = m.s.filter((s) => s[0] === 1).map((s) => s[4]);
@@ -210,6 +210,11 @@ export function teamSeasons(matches) {
       let diff = 0, at = 0;
       for (const [min, d] of ev) { const span = Math.max(0, min - at); t.state[diff > 0 ? 'lead' : diff < 0 ? 'trail' : 'draw'] += span; at = Math.max(at, min); diff += d; }
       t.state[diff > 0 ? 'lead' : diff < 0 ? 'trail' : 'draw'] += Math.max(0, 90 - at);
+      // points dropped from winning positions, and won from losing ones
+      let d2 = 0, wasUp = false, wasDown = false;
+      for (const [, d] of ev) { d2 += d; if (d2 > 0) wasUp = true; if (d2 < 0) wasDown = true; }
+      if (wasUp) { t.led++; t.leadDrop += 3 - pts; }
+      if (wasDown) { t.trailed++; t.trailPts += pts; }
       t.games.push({ id: m.id, date: m.date, opp: opp.short || opp.name, oppAbbr: opp.abbr, home: !side, gf, ga, xgf: r2(xf), xga: r2(xa), xp: r2(xp), win: r2(win), draw: r2(draw) });
     }
   }

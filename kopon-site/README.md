@@ -104,7 +104,17 @@ The editor expects the website files inside a `kopon-site` folder in the reposit
 
 ## The fan zone (`/fans/`)
 
-**Next match preview:** under Pick your XI, the fan zone sizes up the next opponent: their last five results (with xG for and against and who scored), how they play (possession, pressing, passing, long balls, crosses, chance quality, set pieces, ranked against every Premier League club, or worked out from their last five matches for clubs from outside the league), and their five most dangerous players (Opta numbers and percentiles for Premier League clubs, or what they did in their last five matches otherwise), with any injury news. It disappears once the match has been played and the next one takes its place.
+**Next match preview:** under Pick your XI, the fan zone sizes up the next opponent: their last five results (with xG for and against and who scored), how they play (their **strengths and weaknesses**, each rated Very strong, Strong, Weak or Very weak, and their **style of play**: see below), and their five most dangerous players (Opta numbers and percentiles for Premier League clubs, or what they did in their last five matches otherwise), with any injury news. It disappears once the match has been played and the next one takes its place.
+
+The opposition's badge and name sit under the heading and change with each new opponent.
+
+**Strengths, weaknesses and style** are Kop On's own analysis, comparing the opponent with every other club in the Premier League (or, for a club from outside it, the Champions League) this season:
+- **What's rated:** creating chances, finishing, counter-attacks, set pieces, crosses, through balls, headers, coming from behind, keeping chances down, defending set pieces, counter-attacks, crosses, headers and long shots, keeping shots out, protecting a lead, and discipline.
+- **How a label is earned:** a team has to stand well apart from the rest, both by rank and by distance from the average. *Very strong* or *Very weak* means the top or bottom 15% and at least 1.3 standard deviations from the average. *Strong* or *Weak* means the top or bottom 30% and at least 0.75. Up to four of each are shown, and "nothing stands out" is a possible answer.
+- **Too few to judge:** through balls and goals from long range are rare, so they only count after at least 3 for the team.
+- **Style of play:** up to six things they do, not how well they do them. Examples are "Keep the ball", "Press high", "Play it short", "Cross a lot", "Consistent first eleven" and "Dangerous late on", each with the number behind it.
+
+The numbers come from ESPN's match commentary and stats, plus Fantasy Premier League starts. The full table of numbers is under **All the numbers**.
 
 There's nothing to set up: fans' picks and ratings are saved in **Netlify Blobs**, the storage every Netlify site has built in. On a fan site this size it should stay well within Netlify's free allowance; you can check usage under **Usage & billing** in Netlify.
 

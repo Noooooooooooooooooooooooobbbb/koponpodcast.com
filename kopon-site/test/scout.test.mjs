@@ -23,11 +23,11 @@ const ranksOf = (n = 20) => {
 test('scout: style words come from where a team ranks', () => {
   const R = ranksOf();
   const top = styleFromRanks(R, { id: '1', name: 'Team 1' });
-  assert.deepEqual(top.tags.slice(0, 3), ['Likes the ball', 'Presses high', 'Patient passers']);
+  assert.deepEqual(top.tags.slice(0, 3), ['Keep the ball', 'Press high', 'Patient, accurate passing']);
   assert.equal(top.rows.find((r) => r.k === 'poss').rank, 1);
   assert.equal(top.rows.find((r) => r.k === 'poss').value, '65%');
   const bottom = styleFromRanks(R, { id: '20', name: 'Team 20' });
-  assert.ok(bottom.tags.includes('Happy without the ball') && bottom.tags.includes('Sits off and defends deep') && bottom.tags.includes('Goes long'));
+  assert.ok(bottom.tags.includes('Happy without the ball') && bottom.tags.includes('Sit deep') && bottom.tags.includes('Play long balls'));
   assert.ok(bottom.tags.length <= 5);
   assert.equal(styleFromRanks(R, { id: '99', name: 'Nobody' }), null);
 });
@@ -36,7 +36,7 @@ const game = (o) => ({ r: 'W', gf: 2, ga: 0, xgf: 1.6, xga: 0.5, st: { poss: 60,
 test('scout: without league numbers, style from their last matches', () => {
   const s = styleFromGames([game(), game({ st: { poss: 58, passes: 400, acc: 340, shots: 11, crosses: 24, long: 38, tackles: 18, corners: 4 } })]);
   assert.equal(s.from, 'games');
-  assert.deepEqual(s.tags, ['Likes the ball', 'Plays it short', 'Crosses a lot', 'Hard to break down']);
+  assert.deepEqual(s.tags, ['Keep the ball', 'Play it short', 'Cross a lot', 'Hard to break down']);
   assert.equal(s.rows.find((r) => r.k === 'poss').value, '59%');
   assert.equal(styleFromGames([]), null);
 });
@@ -120,4 +120,28 @@ test('pages: the team page compares with the Premier League and Champions League
   assert.doesNotMatch(page, /undefined|NaN|\[object Object\]/);
   // with no Champions League numbers, the table still works
   assert.match(compareTeamsSection(ctxOf({ ...data, compare: { ...data.compare, ucl: null } })), /UCL average<\/th>[\s\S]*<td>–<\/td>/);
+});
+
+test('scout: the fan zone shows the badge, strengths, weaknesses and style (in their own words)', async () => {
+  const { scoutSection } = await import('../src/scout-templates.mjs');
+  const S = {
+    matchId: '1', kickoff: '2026-12-19T17:30:00Z', comp: 'Premier League', home: 'H',
+    opp: { id: '367', name: 'Tottenham Hotspur', short: 'Spurs', abbr: 'TOT', logo: 'https://a.espncdn.com/i/teamlogos/soccer/500/367.png' },
+    form: { games: [], W: 0, D: 0, L: 0, GF: 0, GA: 0, xgf: 0, xga: 0, cs: 0, blanks: 0, scorers: [] },
+    style: { from: 'league', matches: 15, rows: [{ k: 'poss', label: 'Possession', value: '63%', rank: 1, of: 20 }], tags: [] },
+    traits: { league: 'Premier League', of: 20, matches: 15, strengths: [{ k: 'xga', label: 'Keeping chances down', kind: 'def', level: 'Strong', rank: 4, of: 20, detail: '1.24 xG against a match' }], weaknesses: [{ k: 'shCnt', label: 'Counter-attacks', kind: 'att', level: 'Very weak', rank: 20, of: 20, detail: '4 shots on the break' }], style: [{ label: 'Press high', why: 'Let opponents make 8.9 passes per defensive action (the most pressing in the league)' }] },
+    performers: null,
+  };
+  const h = scoutSection({ stats: { scout: S }, builtAt: new Date('2026-12-19T09:00:00Z') });
+  assert.match(h, /class="sc-club"><img class="crest" src="https:\/\/a\.espncdn\.com\/i\/teamlogos\/soccer\/500\/367\.png"[^>]*width="72"/);
+  assert.match(h, /<b>Spurs<\/b><small>Tottenham Hotspur<\/small>/);
+  assert.match(h, /Strengths<\/h4><ul class="sc-trs"><li class="sc-tr">[\s\S]*Keeping chances down[\s\S]*1\.24 xG against a match · 4th of 20[\s\S]*lv-s">Strong</);
+  assert.match(h, /Weaknesses<\/h4><ul class="sc-trs">[\s\S]*Counter-attacks[\s\S]*lv-vw">Very weak</);
+  assert.match(h, /Style of play[\s\S]*<b>Press high<\/b>/);
+  assert.match(h, /<details class="sc-more"><summary>All the numbers/);
+  // a different opponent next time: the badge and name follow the data
+  const h2 = scoutSection({ stats: { scout: { ...S, opp: { id: '359', name: 'Arsenal', short: 'Arsenal', logo: 'https://a.espncdn.com/i/teamlogos/soccer/500/359.png' } } }, builtAt: new Date('2026-12-19T09:00:00Z') });
+  assert.match(h2, /500\/359\.png/); assert.match(h2, /<b>Arsenal<\/b><\/span>/); assert.ok(!/Spurs|367\.png/.test(h2));
+  // a badge address that isn't https is left out
+  assert.ok(!/<img/.test(scoutSection({ stats: { scout: { ...S, opp: { ...S.opp, logo: 'javascript:alert(1)' } } }, builtAt: new Date('2026-12-19T09:00:00Z') }).split('sc-club')[1].split('</div>')[0]));
 });

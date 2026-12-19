@@ -719,6 +719,12 @@ def main():
                 xi, sc, rt = boxes
                 under = sc[0] > xi[0] + 50
                 check(under and page.locator('.sc-p').count() == 5 and page.locator('.sc-results li').count() == 5, f'@{w} fan zone: next match preview under Pick your XI (form, style, top five)')
+                badge = page.evaluate("(() => { const i = document.querySelector('.sc-club img'); const r = i && i.getBoundingClientRect(); return i ? [r.width, document.querySelector('.sc-club b').textContent] : null; })()")
+                check(badge and badge[0] >= 56 and badge[1].strip() != '', f'@{w} the opposition badge ({badge}) and name under the heading')
+                lv = page.eval_on_selector_all('.sc-sw .lv', 'e => e.map(x => x.textContent)')
+                sw = page.eval_on_selector_all('.sc-col', 'c => c.map(x => [x.querySelector("h4").textContent.trim(), [...x.querySelectorAll(".lv")].map(l => l.textContent)])')
+                ok = len(sw) == 2 and all('strong' in l.lower() for l in sw[0][1]) and all('weak' in l.lower() for l in sw[1][1])
+                check(ok and len(lv) >= 1 and page.locator('.sc-styles li').count() >= 1, f'@{w} how they play: strengths, weaknesses and style of play ({sw})')
                 if w == 1280: check(abs(xi[0] - rt[0]) < 2 and sc[2] > xi[2] * 1.8, '@1280 the preview spans both columns, below the two cards')
                 else: check(rt[0] > sc[0], '@390 on phones: Pick your XI, then the preview, then ratings')
                 lay = page.evaluate(LAYOUT_JS)

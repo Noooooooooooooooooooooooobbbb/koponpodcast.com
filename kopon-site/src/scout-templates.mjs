@@ -13,6 +13,14 @@ const POSN = { GK: 'Goalkeeper', DEF: 'Defender', MID: 'Midfielder', FWD: 'Forwa
 const lowerFirst = (t) => (/^x[A-Z]/.test(t) || /^[A-Z]{2}/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1));
 const plural = (n, w) => `${n} ${n === 1 ? w : /(ch|sh|s|x)$/.test(w) ? `${w}es` : `${w}s`}`;
 
+// small drawn icons: a boot for attacking, a shield for defending, a compass for style
+const ICON = {
+  att: '<svg class="sc-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18 15 7l2 2L6 20H4z M15 7l3-3 2 2-3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+  def: '<svg class="sc-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.5 3 8 7 10 4-2 7-5.5 7-10V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+  style: '<svg class="sc-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m15.5 8.5-2 5-5 2 2-5z" fill="currentColor"/></svg>',
+};
+const LV = { 'Very strong': 'vs', Strong: 's', Weak: 'w', 'Very weak': 'vw' };
+
 export function scoutSection(ctx) {
   const S = ctx.stats?.scout;
   if (!S || Date.parse(S.kickoff) < (ctx.builtAt?.getTime?.() ?? Date.now()) - 3 * 3600000) return '';
@@ -27,10 +35,20 @@ export function scoutSection(ctx) {
   // style
   const st = S.style;
   const styleRows = (st?.rows || []).map((r) => `<tr><th scope="row">${r.note ? `<abbr title="${esc(r.note)}">${esc(r.label)}</abbr>` : esc(r.label)}</th><td>${esc(r.value)}</td>${st.from === 'league' ? `<td><span class="rank-bar" aria-hidden="true"><span style="width:${Math.round(((r.of - r.rank + 1) / r.of) * 100)}%"></span></span>${esc(ord(r.rank))}</td>` : ''}</tr>`).join('');
-  const styleBlock = st ? `<div class="sc-style"><h3 class="h3">How they play</h3>
-${st.tags.length ? `<ul class="sc-tags">${st.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}
-<div class="table-wrap" data-allow-scroll><table class="players sc-table"><thead><tr><th scope="col">Per match</th><th scope="col">${esc(o)}</th>${st.from === 'league' ? '<th scope="col">Rank (of 20)</th>' : ''}</tr></thead><tbody>${styleRows}</tbody></table></div>
-<p class="fine">${st.from === 'league' ? `Against every Premier League club this season (${plural(st.matches, 'match')}): 1st is the most, except xG against and pressing, where 1st is the best.` : `From their last ${plural(st.matches, 'match')}.`}</p></div>` : '';
+  const table = st && styleRows ? `<div class="table-wrap" data-allow-scroll><table class="players sc-table"><thead><tr><th scope="col">Per match</th><th scope="col">${esc(o)}</th>${st.from === 'league' ? '<th scope="col">Rank (of 20)</th>' : ''}</tr></thead><tbody>${styleRows}</tbody></table></div>
+<p class="fine">${st.from === 'league' ? `Against every Premier League club this season (${plural(st.matches, 'match')}): 1st is the most, except xG against and pressing, where 1st is the best.` : `From their last ${plural(st.matches, 'match')}.`}</p>` : '';
+  const T = S.traits;
+  const trait = (r) => `<li class="sc-tr">${ICON[r.kind]}<span class="sc-trl"><b>${esc(r.label)}</b><small>${esc(r.detail)} · ${esc(ord(r.rank))} of ${r.of}</small></span><span class="lv lv-${LV[r.level]}">${esc(r.level)}</span></li>`;
+  const styleBlock = T ? `<div class="sc-style"><h3 class="h3">How they play</h3>
+<div class="sc-sw">
+<div class="sc-col"><h4 class="sc-h4"><span class="sc-plus" aria-hidden="true">+</span> Strengths</h4>${T.strengths.length ? `<ul class="sc-trs">${T.strengths.map(trait).join('')}</ul>` : `<p class="fine">Nothing stands out from the rest of the ${esc(T.league)}.</p>`}</div>
+<div class="sc-col"><h4 class="sc-h4"><span class="sc-minus" aria-hidden="true">−</span> Weaknesses</h4>${T.weaknesses.length ? `<ul class="sc-trs">${T.weaknesses.map(trait).join('')}</ul>` : `<p class="fine">No clear weak spots against the rest of the ${esc(T.league)}.</p>`}</div>
+</div>
+${T.style.length ? `<h4 class="sc-h4">Style of play</h4><ul class="sc-styles">${T.style.map((x) => `<li>${ICON.style}<span><b>${esc(x.label)}</b><small>${esc(x.why)}</small></span></li>`).join('')}</ul>` : ''}
+<p class="fine">Kop On's own analysis: ${esc(o)} against the other ${T.of - 1} ${esc(T.league)} clubs this season (${plural(T.matches, 'match')}), from ESPN's match data${T.league === 'Premier League' ? ' and Fantasy Premier League' : ''}. A strength or weakness means they stand well apart from the rest, not just above or below average.</p>
+${table ? `<details class="sc-more"><summary>All the numbers</summary>${table}</details>` : ''}</div>`
+    : st ? `<div class="sc-style"><h3 class="h3">How they play</h3>
+${st.tags.length ? `<ul class="sc-tags">${st.tags.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''}${table}</div>` : '';
 
   // the five most dangerous players
   const P = S.performers;
@@ -47,6 +65,7 @@ ${st.tags.length ? `<ul class="sc-tags">${st.tags.map((t) => `<li>${esc(t)}</li>
   return `<section class="fz-card fz-scout" id="scout" aria-labelledby="sc-h">
 <span class="kicker">Next match preview · ${esc(compName(S.comp))} · ${esc(when(S.kickoff))}</span>
 <h2 class="fz-title" id="sc-h">${S.home === 'H' ? `Liverpool v ${esc(o)}` : `${esc(o)} v Liverpool`}: know the opposition</h2>
+<div class="sc-club">${S.opp.logo && /^https:\/\//.test(S.opp.logo) ? `<img class="crest" src="${esc(S.opp.logo)}" alt="" width="72" height="72" decoding="async" onerror="this.style.visibility='hidden'">` : ''}<span><b>${esc(o)}</b>${S.opp.name && S.opp.name !== o ? `<small>${esc(S.opp.name)}</small>` : ''}</span></div>
 ${f.games.length ? `<div class="sc-form"><h3 class="h3">Form: last ${f.games.length}</h3><p class="sc-lede">${esc(formWords)}</p>
 <ol class="sc-results">${formRow}</ol>
 ${trendSvg(games, { us: o })}${scorers}</div>` : ''}

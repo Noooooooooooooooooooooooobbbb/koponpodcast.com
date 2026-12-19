@@ -118,11 +118,13 @@ export async function buildStats({ fetchImpl, env = {}, config, now = new Date()
   } catch (err) {
     note('Premier League team stats (ESPN)', false, err.message);
   }
+  let uclRanks = null;
   // 3b. The same for the Champions League, so the team page can compare with both competitions
   data.compare = null;
   try {
     cache.teamstats.ucl ||= {};
     const ucl = await E.leagueTeamStats(espn, 'uefa.champions', cache.teamstats.ucl, { now });
+    uclRanks = ucl;
     data.compare = {
       pl: data.ranks ? competition(data.ranks, cache.teamstats.pl?.ev, { name: 'Premier League', short: 'PL' }) : null,
       ucl: competition(ucl, cache.teamstats.ucl.ev, { name: 'Champions League', short: 'UCL' }),
@@ -308,7 +310,7 @@ export async function buildStats({ fetchImpl, env = {}, config, now = new Date()
     try {
       cache.scout ||= {};
       const p0 = data.previews.find((p) => String(p.id) === String(nextOpp.ev.id));
-      data.scout = await buildScout({ espn, ev: nextOpp.ev, opp: nextOpp.opp, oppFix: nextOpp.oppFix, ranks: data.ranks, pro: data.pro, out: p0?.out?.[nextOpp.side] || [], cache: cache.scout, now });
+      data.scout = await buildScout({ espn, ev: nextOpp.ev, opp: nextOpp.opp, oppFix: nextOpp.oppFix, ranks: data.ranks, uclRanks, pro: data.pro, out: p0?.out?.[nextOpp.side] || [], cache: cache.scout, now });
       if (p0) data.scout.previewSlug = p0.slug;
       note('Next opponent scouting report', true, `${data.scout.opp.short}: ${data.scout.form.games.length} recent matches, ${data.scout.performers?.list.length || 0} key players, style from ${data.scout.style?.from === 'league' ? 'the league' : 'recent matches'}`);
     } catch (err) {
