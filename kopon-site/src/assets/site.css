@@ -1276,3 +1276,28 @@ html.pc-open { overflow: hidden; }
   .pc-tiles { grid-template-columns: repeat(3, 1fr); }
 }
 .pc-table .pc-sep th { padding: 12px 8px 4px; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-2); }
+/* live match stats: number, label, number, with a split bar in the clubs' colours */
+.ms { --ms-h: #ff4d61; --ms-a: #3d95f5; }
+.ms-top { display: flex; justify-content: space-between; font-size: 14px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-2); padding-bottom: 6px; }
+.ms-top span:first-child { color: var(--ms-h); } .ms-top span:last-child { color: var(--ms-a); }
+.ms-list { list-style: none; margin: 0; padding: 0; }
+.ms-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: baseline; gap: 4px 10px; padding: 10px 0 11px; border-bottom: 1px solid var(--line); }
+.ms-v { font-weight: 600; font-size: 17px; font-variant-numeric: tabular-nums; color: #a0a0b2; }
+.ms-v small { font-size: 0.78em; font-weight: 500; opacity: 0.8; }
+.ms-h { text-align: left; } .ms-a { text-align: right; }
+.ms-h.ms-best { color: var(--ms-h); font-weight: 800; } .ms-a.ms-best { color: var(--ms-a); font-weight: 800; }
+.ms-l { text-align: center; font-size: 14px; color: var(--fg-2); }
+.ms-bar { grid-column: 1 / -1; display: flex; gap: 3px; height: 6px; }
+.ms-bar i { display: block; height: 100%; min-width: 0; border-radius: 999px; }
+.ms-bar i:first-child { background: var(--ms-h); } .ms-bar i:last-child { background: var(--ms-a); }
+.ms-bar.ms-none { background: var(--bg-3); border-radius: 999px; }
+.ms-note { margin-top: 10px; }
+@media (max-width: 600px) { .ms-v { font-size: 16px; } .ms-l { font-size: 13px; } }
+/* every player's numbers in the match */
+.ps-table td, .ps-table th { white-space: nowrap; }
+.ps-table td small, .ps-table th small { color: var(--fg-2); font-weight: 400; }
+.ps-table td.ps-hi { color: #fff; font-weight: 800; }
+.ps-table tr.lv-tap:hover th, .ps-table tr.lv-tap:hover td { background: rgba(255, 255, 255, 0.04); }
+.ps-table .lv-card { margin-left: 6px; }
+.pc-now { margin: 0 0 6px; } .pc-now .h3, .pc-season { margin: 6px 0 8px; }
+.pc-tiles-now { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); }

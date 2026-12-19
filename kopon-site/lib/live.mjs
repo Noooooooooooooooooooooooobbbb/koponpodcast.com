@@ -56,32 +56,74 @@ const shootout = (c) => num(c?.shootoutScore ?? c?.shootOutScore);
 const teamOf = (c) => ({
   id: String(c?.team?.id ?? ''), name: c?.team?.displayName || c?.team?.name || '', short: c?.team?.shortDisplayName || c?.team?.displayName || '',
   abbr: c?.team?.abbreviation || '', logo: c?.team?.logos?.[0]?.href || c?.team?.logo || '', score: num(typeof c?.score === 'object' ? c?.score?.value ?? c?.score?.displayValue : c?.score),
+  // the club's colours (ESPN's), for highlighting the better number of each stat
+  color: hex(c?.team?.color), alt: hex(c?.team?.alternateColor),
 });
+const hex = (v) => (/^[0-9a-f]{6}$/i.test(String(v || '')) ? `#${String(v).toLowerCase()}` : '');
 
+// [key, label, unit, which is better (1 more, -1 fewer, 0 neither), decimals]
+// xG, big chances and shots in the box are Kop On's own, from ESPN's shot-by-shot commentary
 const STAT_ROWS = [
-  ['possessionPct', 'Possession', '%'], ['totalShots', 'Shots'], ['shotsOnTarget', 'Shots on target'], ['wonCorners', 'Corners'],
-  ['passPct', 'Pass accuracy', '%'], ['totalPasses', 'Passes'], ['saves', 'Saves'], ['foulsCommitted', 'Fouls'], ['offsides', 'Offsides'],
-  ['yellowCards', 'Yellow cards'], ['redCards', 'Red cards'], ['totalTackles', 'Tackles'], ['interceptions', 'Interceptions'],
+  ['possessionPct', 'Possession', '%', 1], ['xg', 'Expected goals (xG)', '', 1, 2], ['totalShots', 'Shots', '', 1], ['shotsOnTarget', 'Shots on target', '', 1],
+  ['big', 'Big chances', '', 1], ['box', 'Shots in the box', '', 1], ['blockedShots', 'Shots blocked', '', 0], ['wonCorners', 'Corners', '', 1],
+  ['totalPasses', 'Passes', '', 1], ['passPct', 'Pass accuracy', '%', 1], ['crosses', 'Crosses (completed)', '', 1], ['longBalls', 'Long balls (completed)', '', 0],
+  ['totalTackles', 'Tackles', '', 1], ['interceptions', 'Interceptions', '', 1], ['totalClearance', 'Clearances', '', 0], ['saves', 'Saves', '', 0],
+  ['foulsCommitted', 'Fouls', '', -1], ['offsides', 'Offsides', '', -1], ['yellowCards', 'Yellow cards', '', -1], ['redCards', 'Red cards', '', -1],
 ];
+export const BIG_CHANCE = 0.3; // a shot worth 0.3 xG or more
 
-export function matchStats(sum, homeId, awayId) {
+export function matchStats(sum, homeId, awayId, shots = []) {
   const teams = sum?.boxscore?.teams || [];
-  const of = (id) => {
+  const of = (id, side) => {
     const t = teams.find((x) => String(x.team?.id ?? '') === String(id));
     const m = Object.fromEntries((t?.statistics || []).map((s) => [s.name, num(s.displayValue ?? s.value)]));
     // ESPN gives pass accuracy as 0.8; work it out properly from the passes
     if (m.totalPasses) m.passPct = Math.round((100 * (m.accuratePasses || 0)) / m.totalPasses);
     else if (m.passPct != null && m.passPct <= 1) m.passPct = Math.round(m.passPct * 100);
     if (m.possessionPct != null) m.possessionPct = Math.round(m.possessionPct);
+    if (m.totalCrosses != null) m.crosses = { v: m.accurateCrosses ?? 0, of: m.totalCrosses };
+    if (m.totalLongBalls != null) m.longBalls = { v: m.accurateLongBalls ?? 0, of: m.totalLongBalls };
+    if (shots.length || m.totalShots != null) {
+      const mine = shots.filter((x) => x.side === side);
+      m.xg = Math.round(mine.reduce((a, x) => a + (x.xg || 0), 0) * 100) / 100;
+      m.big = mine.filter((x) => (x.xg || 0) >= BIG_CHANCE).length;
+      m.box = mine.filter((x) => x.x != null && x.x >= 83 && x.y >= 21 && x.y <= 79).length;
+    }
     return m;
   };
-  const h = of(homeId), a = of(awayId);
-  return STAT_ROWS.filter(([k]) => h[k] != null && a[k] != null).map(([key, label, unit = '']) => ({ key, label, unit, home: h[key], away: a[key] }))
+  const h = of(homeId, 'home'), a = of(awayId, 'away');
+  const val = (v) => (v && typeof v === 'object' ? v.v : v);
+  return STAT_ROWS.filter(([k]) => h[k] != null && a[k] != null).map(([key, label, unit = '', dir = 0, dp = 0]) => {
+    const H = h[key], A = a[key];
+    const hv = val(H), av = val(A);
+    // the better side: 'home', 'away' or '' (level, or a stat where more isn't better or worse)
+    const better = !dir || hv === av ? '' : (dir > 0 ? hv > av : hv < av) ? 'home' : 'away';
+    return { key, label, unit, home: hv, away: av, ...(typeof H === 'object' ? { homeOf: H.of, awayOf: A.of } : {}), dp, better };
+  })
     // before kick-off everything is 0: nothing worth showing
     .filter((r, _, all) => all.some((x) => x.home || x.away));
 }
 
 // Line-ups: starting XI in formation order, substitutes, who came on/off when, and cards
+// One player's numbers in this match: ESPN's (goals, shots, fouls, cards, saves) and, from the
+// shot-by-shot commentary, his xG, the chances he set up (key passes) and their xG (xA)
+export function playerLine(p, side, shots = []) {
+  const st = Object.fromEntries((p?.stats || []).map((x) => [x.name, num(x.value ?? x.displayValue)]));
+  const name = p?.athlete?.displayName || '';
+  const mine = shots.filter((x) => x.side === side.ha);
+  const by = mine.filter((x) => x.player === name), set = mine.filter((x) => x.assist === name);
+  if (!p?.stats?.length && !shots.length) return {};
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const line = {
+    g: st.totalGoals ?? by.filter((x) => x.o === 'goal').length, a: st.goalAssists ?? 0,
+    sh: st.totalShots ?? by.length, sot: st.shotsOnTarget ?? 0,
+    xg: r2(by.reduce((a, x) => a + (x.xg || 0), 0)), kp: set.length, xa: r2(set.reduce((a, x) => a + (x.xg || 0), 0)),
+    fc: st.foulsCommitted ?? 0, fs: st.foulsSuffered ?? 0, off: st.offsides ?? 0,
+  };
+  if (/^G/.test(String(p?.position?.abbreviation || '').toUpperCase()) || st.saves > 0) { line.sv = st.saves ?? 0; line.gc = st.goalsConceded ?? 0; }
+  return { st: line };
+}
+
 // goals, cards and substitutions for one player, from the match events
 function marksFor(events, side) {
   const mine = events.filter((e) => e.team === side.ha);
@@ -101,12 +143,12 @@ function marksFor(events, side) {
   };
 }
 
-export function lineups(sum, side, events) {
+export function lineups(sum, side, events, shots = []) {
   const r = (sum?.rosters || []).find((x) => String(x.team?.id ?? '') === String(side.id)) || (sum?.rosters || []).find((x) => x.homeAway === side.ha);
   if (!r) return null;
   const list = (r.roster || []).filter((p) => p.athlete?.displayName);
   const marks = marksFor(events, side);
-  const one = (p) => ({ name: p.athlete.displayName, aid: String(p.athlete.id ?? ''), num: String(p.jersey ?? ''), pos: String(p.position?.abbreviation || '').toUpperCase(), place: +p.formationPlace || 0, ...marks(p.athlete.displayName) });
+  const one = (p) => ({ name: p.athlete.displayName, aid: String(p.athlete.id ?? ''), num: String(p.jersey ?? ''), pos: String(p.position?.abbreviation || '').toUpperCase(), place: +p.formationPlace || 0, ...marks(p.athlete.displayName), ...playerLine(p, side, shots) });
   const formation = /^\d(-\d){2,4}$/.test(r.formation || '') ? r.formation : '';
   const sorted = list.filter((p) => p.starter).map(one).sort((a, b) => (a.place || 99) - (b.place || 99));
   if (!sorted.length) return null;
@@ -213,6 +255,7 @@ export function liveSummary(sum, ev = {}) {
   if (postponed && !events.some((e) => e.kind === 'kickoff')) { home.score = null; away.score = null; }
 
   const status = comp.status || {};
+  const shots = state === 'pre' ? [] : shotList(sum, home, away);
   return {
     id: String(ev.id || sum?.header?.id || ''), comp: compName(ev.league || sum?.header?.league?.name || ''), kickoff: comp.date || ev.date || '',
     state, // pre | in | post
@@ -225,10 +268,10 @@ export function liveSummary(sum, ev = {}) {
     venue: sum?.gameInfo?.venue?.fullName || ev.venue || '',
     home, away, events,
     pens: shootout(H) != null && shootout(A) != null && (shootout(H) || shootout(A)) ? [shootout(H), shootout(A)] : null,
-    stats: matchStats(sum, home.id, away.id),
-    lineups: { home: lineups(sum, home, events), away: lineups(sum, away, events) },
+    stats: matchStats(sum, home.id, away.id, shots),
+    lineups: { home: lineups(sum, home, events, shots), away: lineups(sum, away, events, shots) },
     // match graphics: every shot, and who was on top (from ESPN's commentary)
-    shots: state === 'pre' ? [] : shotList(sum, home, away),
+    shots,
     momentum: state === 'pre' ? null : momentum(sum, home, away),
   };
 }

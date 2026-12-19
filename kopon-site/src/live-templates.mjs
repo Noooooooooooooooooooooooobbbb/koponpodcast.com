@@ -51,6 +51,11 @@ export function livePage(ctx) {
 <div class="chips lv-tabs" id="lv-tabs" role="group" aria-label="Choose a team"></div>
 <div id="lv-xi"></div>
 </section>
+<section class="block lv-players" id="lv-players" aria-labelledby="lv-pl-h" hidden>
+<h2 class="h2" id="lv-pl-h">Player stats</h2>
+<div class="chips lv-tabs" id="lv-ptabs" role="group" aria-label="Choose a team"></div>
+<div id="lv-pl"></div>
+</section>
 <p class="fine lv-foot"><span id="lv-updated"></span> Match data from ESPN; the action is described by Kop On!. <a href="/stats/">Stats and previews →</a></p>
 </div>`;
   return layout(ctx, {

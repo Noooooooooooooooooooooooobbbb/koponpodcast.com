@@ -110,3 +110,25 @@ export function clockWords(m) {
   const c = clockLabel(m);
   return { HT: 'Half-time', 'ET HT': 'Extra-time break', FT: 'Full time', AET: 'After extra time', Pens: 'After penalties' }[c] || c;
 }
+
+// ---- team colours for the live stats -------------------------------------------------------
+// Each club's own colour (from ESPN), made light enough to read on the page's dark background
+// (at least 4.5:1 contrast), and never two near-identical colours: if both clubs play in red,
+// the away side uses its second colour, or a neutral blue.
+const BG = [11, 11, 15]; // --bg
+const rgbOf = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h || '')); if (!m) return null; const n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const lum = ([r, g, b]) => { const f = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+export const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const toHex = (c) => `#${c.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('')}`;
+export function readable(hex, fallback = '#9aa3b5') {
+  let c = rgbOf(hex) || rgbOf(fallback);
+  for (let i = 0; i < 20 && contrast(c, BG) < 4.5; i++) c = c.map((v) => v + (255 - v) * 0.15);
+  return toHex(c);
+}
+const apart = (a, b) => { const x = rgbOf(a), y = rgbOf(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
+export function teamInks(home = {}, away = {}) {
+  const h = readable(home.color || '#ff4d61');
+  let a = readable(away.color || '#3d95f5');
+  if (apart(h, a) < 110) a = away.alt && apart(h, readable(away.alt)) >= 110 ? readable(away.alt) : (apart(h, '#7fb2ff') >= 110 ? '#7fb2ff' : '#d8d8e0');
+  return { home: h, away: a };
+}

@@ -3,7 +3,7 @@
 // answer between everyone, so this stays cheap however many people are watching.
 import { formationSlots, pitchPos, PITCH_LINES } from './fans-core.js';
 import { face, esc } from './fans-ui.js';
-import { feedHtml, withHalfTimeScore, pollSeconds, clockLabel, clockWords, describe } from './live-core.js';
+import { feedHtml, withHalfTimeScore, pollSeconds, clockLabel, clockWords, describe, teamInks } from './live-core.js';
 import { matchGraphics } from './match-graphics.js';
 
 const app = document.getElementById('live-app');
@@ -79,12 +79,36 @@ ${m.state === 'post' && !m.postponed ? '<p class="lv-after"><a href="/fans/">Rat
   // ---- stats -------------------------------------------------------------------------------
   function statsHtml(m) {
     if (!m.stats?.length) return `<p class="fine">${m.state === 'pre' ? 'Stats appear once the match starts.' : 'No stats yet.'}</p>`;
-    return `<table class="duel lv-stats"><thead><tr><th scope="col">${esc(m.home.short)}</th><th scope="col"><span class="visually-hidden">Stat</span></th><th scope="col">${esc(m.away.short)}</th></tr></thead><tbody>${m.stats.map((r) => {
-      const t = (+r.home || 0) + (+r.away || 0) || 1;
-      const pct = r.unit === '%' && r.key === 'possessionPct';
-      const hw = pct ? r.home : (r.home / t) * 100, aw = pct ? r.away : (r.away / t) * 100;
-      return `<tr><td class="d-h"><span class="d-v">${esc(r.home)}${esc(r.unit)}</span><span class="d-bar"><span style="width:${Math.round(hw)}%"></span></span></td><th scope="row">${esc(r.label)}</th><td class="d-a"><span class="d-bar"><span style="width:${Math.round(aw)}%"></span></span><span class="d-v">${esc(r.away)}${esc(r.unit)}</span></td></tr>`;
-    }).join('')}</tbody></table>`;
+    const ink = teamInks(m.home, m.away);
+    const show = (r, s) => { const v = r[s], of = r[`${s}Of`]; const t = r.dp ? Number(v).toFixed(r.dp) : String(v); return of != null ? `${t}<small>/${of}</small>` : `${t}${r.unit}`; };
+    const rows = m.stats.map((r) => {
+      const h = +r.home || 0, a = +r.away || 0, t = h + a;
+      const hw = r.key === 'possessionPct' ? h : t ? (h / t) * 100 : 50;
+      const said = `${r.label}: ${m.home.short} ${show(r, 'home').replace(/<[^>]+>/g, '')}, ${m.away.short} ${show(r, 'away').replace(/<[^>]+>/g, '')}${r.better ? ` (better: ${(r.better === 'home' ? m.home : m.away).short})` : ''}`;
+      return `<li class="ms-row" aria-label="${esc(said)}"><span class="ms-v ms-h${r.better === 'home' ? ' ms-best' : ''}" aria-hidden="true">${show(r, 'home')}</span><span class="ms-l" aria-hidden="true">${esc(r.label)}</span><span class="ms-v ms-a${r.better === 'away' ? ' ms-best' : ''}" aria-hidden="true">${show(r, 'away')}</span>${t ? `<span class="ms-bar" aria-hidden="true"><i style="width:${hw.toFixed(1)}%"></i><i style="width:${(100 - hw).toFixed(1)}%"></i></span>` : '<span class="ms-bar ms-none" aria-hidden="true"></span>'}</li>`;
+    }).join('');
+    return `<div class="ms" style="--ms-h:${ink.home};--ms-a:${ink.away}"><div class="ms-top"><span>${esc(m.home.short)}</span><span>${esc(m.away.short)}</span></div><ul class="ms-list">${rows}</ul>
+<p class="fine ms-note">The better side in each is in its club colour. xG, big chances (a shot worth 0.3 xG or more) and shots in the box are Kop On's own, from ESPN's commentary.</p></div>`;
+  }
+
+  // ---- every player's numbers in this match --------------------------------------------------
+  let pside = null;
+  const minsOf = (m, p, starter) => {
+    const now = m.state === 'post' ? 90 : Math.min(120, parseInt(String(m.clock || '').replace(/\D.*$/, ''), 10) || 0);
+    const at = (v) => parseInt(String(v || '').replace(/\D.*$/, ''), 10);
+    if (starter) return p.off ? at(p.off) : now;
+    return p.on ? Math.max(0, (p.off ? at(p.off) : now) - at(p.on)) : 0;
+  };
+  function playersHtml(m, s) {
+    const lu = m.lineups?.[s];
+    const rows = [...(lu?.xi || []).map((p, i) => ({ p, k: `${s}:xi:${i}`, starter: true })), ...(lu?.subs || []).map((p, i) => ({ p, k: `${s}:subs:${i}`, starter: false })).filter((x) => x.p.on)];
+    if (!rows.some((x) => x.p.st)) return `<p class="fine">${m.state === 'pre' ? 'Player stats appear once the match starts.' : 'No player stats yet.'}</p>`;
+    const n2 = (v) => (v ? Number(v).toFixed(2) : '0');
+    const tr = ({ p, k, starter }) => { const st = p.st || {};
+      const card = p.red ? '<span class="lv-card lv-card-r" title="Sent off"></span>' : p.yellow ? '<span class="lv-card lv-card-y" title="Booked"></span>' : '';
+      return `<tr class="lv-tap" data-pk="${k}" tabindex="0" role="button" aria-label="${esc(p.name)}: season stats"><th scope="row" class="c-player">${esc(p.name)}${card}${starter ? (p.off ? ` <small>off ${esc(p.off)}</small>` : '') : ` <small>on ${esc(p.on)}</small>`}</th><td>${minsOf(m, p, starter)}</td><td${st.g ? ' class="ps-hi"' : ''}>${st.g ?? 0}</td><td${st.a ? ' class="ps-hi"' : ''}>${st.a ?? 0}</td><td>${st.sh ?? 0}<small>/${st.sot ?? 0}</small></td><td>${n2(st.xg)}</td><td>${st.kp ?? 0}</td><td>${n2(st.xa)}</td><td>${st.fc ?? 0}<small>/${st.fs ?? 0}</small></td><td>${st.sv != null ? st.sv : '–'}</td></tr>`; };
+    return `<div class="table-wrap" data-allow-scroll><table class="players ps-table"><thead><tr><th scope="col" class="c-player">Player</th><th scope="col"><abbr title="Minutes">Min</abbr></th><th scope="col"><abbr title="Goals">G</abbr></th><th scope="col"><abbr title="Assists">A</abbr></th><th scope="col"><abbr title="Shots / on target">Sh</abbr></th><th scope="col"><abbr title="Expected goals: the quality of his chances">xG</abbr></th><th scope="col"><abbr title="Key passes: passes that led to a shot">KP</abbr></th><th scope="col"><abbr title="Expected assists: the xG of the chances he set up">xA</abbr></th><th scope="col"><abbr title="Fouls committed / fouls won">Fouls</abbr></th><th scope="col"><abbr title="Saves (goalkeepers)">Sv</abbr></th></tr></thead><tbody>${rows.map(tr).join('')}</tbody></table></div>
+<p class="fine">Shots are shown as total/on target, fouls as committed/won. Tap a player for his season stats wheel.</p>`;
   }
 
   // ---- line-ups on the pitch -------------------------------------------------------------------
@@ -128,11 +152,13 @@ ${lu.subs?.length ? `<h3 class="h3">Substitutes</h3><ul class="lv-list">${list(l
     import('./player-card.js').then(({ openPlayer }) => openPlayer({
       name: p.name, opta: p.opta || '', num: p.num, abbr: club.abbr || '', club: club.short || club.name || '',
       photo: sq?.photo || '', team, pl: /premier league/i.test(m.comp || '') ? true : null,
+      st: p.st || null, vs: (sd === 'home' ? m.away : m.home).short || '', mins: p.st ? minsOf(m, p, k === 'xi') : null,
     }, el)).catch(() => {});
   }
-  const lus = $('lv-lineups');
-  lus?.addEventListener('click', (e) => { const el = e.target.closest?.('[data-pk]'); if (el) tapped(el); });
-  lus?.addEventListener('keydown', (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; const el = e.target.closest?.('[data-pk]'); if (el) { e.preventDefault(); tapped(el); } });
+  for (const box of [$('lv-lineups'), $('lv-players')]) {
+    box?.addEventListener('click', (e) => { const el = e.target.closest?.('[data-pk]'); if (el) tapped(el); });
+    box?.addEventListener('keydown', (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; const el = e.target.closest?.('[data-pk]'); if (el) { e.preventDefault(); tapped(el); } });
+  }
 
   // ---- drawing it all ------------------------------------------------------------------------------
   const live = $('lv-live');
@@ -156,6 +182,10 @@ ${lu.subs?.length ? `<h3 class="h3">Substitutes</h3><ul class="lv-list">${list(l
       $('lv-more').hidden = showAll || evs <= 10;
       $('lv-more').textContent = `Show all ${evs} moments`;
       $('lv-stats').innerHTML = statsHtml(m);
+      pside ||= ours;
+      $('lv-ptabs').innerHTML = ['home', 'away'].map((s) => `<button type="button" class="chip" data-side="${s}" aria-pressed="${s === pside}">${esc((s === 'home' ? m.home : m.away).short)}</button>`).join('');
+      $('lv-pl').innerHTML = playersHtml(m, pside);
+      $('lv-players').hidden = !['in', 'post'].includes(m.state);
       side ||= ours;
       $('lv-tabs').innerHTML = ['home', 'away'].map((s) => `<button type="button" class="chip" data-side="${s}" aria-pressed="${s === side}">${esc((s === 'home' ? m.home : m.away).short)}</button>`).join('');
       $('lv-xi').innerHTML = lineupHtml(m, side);
@@ -216,6 +246,7 @@ ${lu.subs?.length ? `<h3 class="h3">Substitutes</h3><ul class="lv-list">${list(l
     else if (Date.now() - lastFetch > 15000) load();
     else { clearTimeout(timer); timer = setTimeout(load, 15000); }
   });
+  $('lv-ptabs')?.addEventListener('click', (e) => { const b = e.target.closest('[data-side]'); if (!b || !data) return; pside = b.dataset.side; render(data); $('lv-ptabs').querySelector(`[data-side="${pside}"]`)?.focus(); });
   $('lv-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-side]'); if (!b || !data) return; side = b.dataset.side; render(data); $('lv-tabs').querySelector(`[data-side="${side}"]`)?.focus(); });
   $('lv-more').addEventListener('click', () => { showAll = true; if (data) render(data); });
   load();

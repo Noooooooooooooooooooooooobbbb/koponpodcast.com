@@ -346,3 +346,49 @@ test('live: ESPN\'s line-ups win once it has them; the Premier League being down
   d = await liveNow({ fetchImpl: f, now: late });
   assert.equal(d.state, 'post'); assert.equal(f.urls.filter((u) => /pulselive/.test(u)).length, 0);
 });
+
+test('live stats: xG, big chances and shots in the box from the commentary; the better side of each', () => {
+  const L = liveSummary(snapshot(130 * MIN), LIVE_EVENT);
+  const row = (k) => L.stats.find((r) => r.key === k);
+  // Liverpool 0–1 Arsenal: Liverpool had more of the ball and more shots
+  assert.equal(row('possessionPct').better, 'home');
+  assert.equal(row('totalShots').better, 'home');
+  const xg = row('xg');
+  const shotsXg = (side) => Math.round(L.shots.filter((s) => s.side === side).reduce((a, s) => a + s.xg, 0) * 100) / 100;
+  assert.deepEqual([xg.home, xg.away, xg.dp], [shotsXg('home'), shotsXg('away'), 2]);
+  assert.equal(row('big').home, L.shots.filter((s) => s.side === 'home' && s.xg >= 0.3).length);
+  assert.ok(row('box').home <= row('totalShots').home);
+  // fewer is better for fouls and cards; saves and clearances are nobody's "better"
+  assert.equal(row('foulsCommitted').better, row('foulsCommitted').home < row('foulsCommitted').away ? 'home' : row('foulsCommitted').home > row('foulsCommitted').away ? 'away' : '');
+  assert.equal(row('saves').better, ''); assert.equal(row('totalClearance').better, '');
+  // crosses and long balls: completed out of total
+  assert.deepEqual([row('crosses').home, row('crosses').homeOf], [5, 33]);
+  // club colours come through for the highlighting
+  assert.deepEqual([L.home.color, L.away.color], ['#d11317', '#e20520']);
+});
+
+test('live stats: every player\'s numbers in the match', () => {
+  const L = liveSummary(snapshot(130 * MIN), LIVE_EVENT);
+  const hv = L.lineups.away.xi.find((p) => p.name === 'Kai Havertz');
+  assert.equal(hv.st.g, L.events.filter((e) => e.kind === 'goal' && e.player === 'Kai Havertz').length);
+  assert.ok(hv.st.xg > 0 && hv.st.sh >= 1);
+  const rice = L.lineups.away.xi.find((p) => p.name === 'Declan Rice');
+  assert.ok(rice.st.kp >= 1 && rice.st.xa > 0, 'Rice set up the goal');
+  // only goalkeepers have saves
+  assert.ok('sv' in L.lineups.home.xi[0].st); assert.ok(!('sv' in L.lineups.home.xi.find((p) => p.name === 'Florian Wirtz').st));
+});
+
+test('live stats: club colours readable on the dark page and never two alike', async () => {
+  const { teamInks, contrast, readable } = await import('../src/assets/live-core.js');
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const bg = [11, 11, 15];
+  for (const c of ['#d11317', '#0b1426', '#000000', '#132257', '#ffffff', '#e20520']) assert.ok(contrast(rgb(readable(c)), bg) >= 4.5, c);
+  const lt = teamInks({ color: '#d11317' }, { color: '#ffffff', alt: '#0b1426' });
+  assert.equal(lt.away, '#ffffff');
+  // Liverpool v Arsenal: both red, so Arsenal get their second colour (white)
+  const la = teamInks({ color: '#d11317' }, { color: '#e20520', alt: '#ffffff' });
+  assert.equal(la.away, '#ffffff');
+  // both red and no usable second colour: a neutral blue
+  const lx = teamInks({ color: '#d11317' }, { color: '#c8102e', alt: '#b00000' });
+  assert.ok(!/^#[c-f]/.test(lx.away) || lx.away === '#7fb2ff', lx.away);
+});

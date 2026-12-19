@@ -81,11 +81,11 @@ export async function openPlayer(who, el = null) {
   }
   const p = findPlayer(D, who);
   if (!p) {
-    body.innerHTML = `${head(null)}<p class="fine">No Premier League numbers for ${esc(who.name)} this season${who.team === 'opp' && who.pl === false ? ': his club isn\u2019t in the Premier League' : ' (he hasn\u2019t played in the league yet)'}.</p>`;
+    body.innerHTML = `${head(null)}${thisMatch(who)}<p class="fine">No Premier League numbers for ${esc(who.name)} this season${who.team === 'opp' && who.pl === false ? ': his club isn\u2019t in the Premier League' : ' (he hasn\u2019t played in the league yet)'}.</p>`;
     return;
   }
   const opts = D.players.slice().sort((x, y) => y.mins - x.mins).map((x) => `<option value="${esc(label(x))}"></option>`).join('');
-  body.innerHTML = `${head(p)}<div id="pc-view">${oneView(p, who.name)}</div>
+  body.innerHTML = `${head(p)}${thisMatch(who)}<div id="pc-view">${oneView(p, who.name)}</div>
 <form class="pc-cmp" id="pc-form" autocomplete="off"><label for="pc-b">Compare ${esc(short(p))} with any Premier League player</label>
 <div class="pc-row"><input id="pc-b" list="pc-list" placeholder="Start typing a name" enterkeyhint="go"><button type="submit" class="btn btn-sm">Compare</button></div><datalist id="pc-list">${opts}</datalist>
 <p class="fine pc-miss" id="pc-miss" hidden></p></form>
@@ -108,6 +108,16 @@ ${p.slug ? `<p class="pc-links"><a href="/stats/players/${esc(p.slug)}/">${esc(p
   form.addEventListener('submit', (e) => { e.preventDefault(); go(); });
   // picking from the list compares straight away
   input.addEventListener('change', () => { if (pick(input.value) && D.players.some((x) => label(x) === input.value)) go(); });
+}
+
+// his numbers in the match being played, when there are any
+function thisMatch(who) {
+  const st = who.st;
+  if (!st) return '';
+  const two = (v) => Number(v || 0).toFixed(2);
+  const items = [['Minutes', who.mins ?? '–'], ['Goals', st.g ?? 0], ['Assists', st.a ?? 0], ['Shots', `${st.sh ?? 0}/${st.sot ?? 0}`], ['xG', two(st.xg)], ['Key passes', st.kp ?? 0], ['xA', two(st.xa)], ['Fouls', `${st.fc ?? 0}/${st.fs ?? 0}`]];
+  if (st.sv != null) items.push(['Saves', st.sv]);
+  return `<section class="pc-now" aria-label="This match"><h3 class="h3">This match${who.vs ? ` v ${esc(who.vs)}` : ''}</h3><div class="pc-tiles pc-tiles-now">${items.map(([l, v]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div><p class="fine">Shots: total/on target. Fouls: committed/won.</p></section><h3 class="h3 pc-season">This season</h3>`;
 }
 
 function seasonWord() {
