@@ -10,6 +10,7 @@ import { face } from './assets/fans-ui.js';
 import { photoFinder } from './match-templates.mjs';
 import { MEASURES, BY_POS, POS_NAME, POS_PLURAL, MIN_MINUTES, measure, valueOf, fmt, pctWords } from './assets/pro-core.js';
 import { pizzaSvg, halfPitchSvg, matchBarsSvg, trendSvg, timeBarsSvg } from './assets/pro-charts.js';
+import { showValue } from '../lib/stats/teams.mjs';
 
 export const profilePath = (p) => `/stats/players/${p.slug}/`;
 // "Wirtz", "Alisson" (FPL's short names like "A.Becker" become the surname)
@@ -166,6 +167,38 @@ ${credit(P)}
   return layout(ctx, { path: '/stats/players/', active: '/stats/', title: 'Premier League player stats', description: "Every Premier League player's season: xG, xA, shots, key passes, tackles, recoveries and more, per 90 minutes or in total, with Liverpool players' full profiles.", stats: true, pro: 'leaders.js' }, content);
 }
 
+// ---- Liverpool against the Premier League and Champions League averages, and any team ----------------------------
+export function compareTeamsSection(ctx) {
+  const C = ctx.stats?.compare;
+  const pl = C?.pl;
+  if (!pl) return '';
+  const ucl = C.ucl;
+  const us = pl.teams.find((t) => t.id === C.us);
+  if (!us) return '';
+  const S = ctx.stats?.pro?.seasons || [];
+  const leader = S.find((t) => String(t.id) !== C.us);
+  const other = pl.teams.find((t) => leader && t.id === String(leader.id)) || pl.teams.find((t) => t.id !== C.us);
+  const better = (m, a, b) => (a == null || b == null || Math.abs(a - b) < 1e-9 ? 0 : (m.dir > 0 ? a > b : a < b) ? 1 : -1);
+  const mark = (m, a, b) => { const x = better(m, a, b); return x > 0 ? ' class="cmp-up" title="Better than Liverpool"' : x < 0 ? ' class="cmp-down" title="Worse than Liverpool"' : ''; };
+  const vsAvg = (m, v, avg) => { const x = better(m, v, avg); return x > 0 ? '<span class="cmp-ar cmp-up" aria-label="better than the Premier League average">▲</span>' : x < 0 ? '<span class="cmp-ar cmp-down" aria-label="worse than the Premier League average">▼</span>' : ''; };
+  let group = '';
+  const rows = pl.metrics.map((m) => {
+    const head = m.group !== group ? `<tr class="cmp-group"><th scope="rowgroup" colspan="5">${esc(m.group)}</th></tr>` : '';
+    group = m.group;
+    const v = us.v[m.key];
+    return `${head}<tr data-k="${esc(m.key)}"><th scope="row">${esc(m.label)}</th><td class="cmp-us">${esc(showValue(m, v))} ${vsAvg(m, v, pl.avg[m.key])}</td><td>${esc(showValue(m, pl.avg[m.key]))}</td><td>${ucl ? esc(showValue(m, ucl.avg[m.key])) : '–'}</td><td class="cmp-other"${mark(m, other?.v[m.key], v)}>${esc(showValue(m, other?.v[m.key]))}</td></tr>`;
+  }).join('');
+  const opt = (t, lg) => `<option value="${lg}:${esc(t.id)}"${lg === 'pl' && t.id === other?.id ? ' selected' : ''}>${esc(t.name)}</option>`;
+  const data = { metrics: pl.metrics.map((m) => ({ key: m.key, dir: m.dir, unit: m.unit })), us: us.v, pl: Object.fromEntries(pl.teams.map((t) => [t.id, { n: t.name, P: t.P, v: t.v }])), ucl: ucl ? Object.fromEntries(ucl.teams.map((t) => [t.id, { n: t.name, P: t.P, v: t.v }])) : {} };
+  return `<section class="block first" aria-labelledby="cmpt-h"><h2 class="h2" id="cmpt-h">How Liverpool compare</h2>
+<p class="fine">Liverpool's Premier League numbers per match, against the average Premier League team (${pl.teams.length} clubs, ${pl.matches} matches)${ucl ? ` and the average Champions League team (${ucl.teams.length} clubs, ${ucl.matches} matches)` : ''}. ▲ and ▼ show whether Liverpool are better or worse than the Premier League average.</p>
+<label class="cmp-team">Compare with <select id="cmp-team"><optgroup label="Premier League">${pl.teams.filter((t) => t.id !== C.us).map((t) => opt(t, 'pl')).join('')}</optgroup>${ucl ? `<optgroup label="Champions League">${ucl.teams.map((t) => opt(t, 'ucl')).join('')}</optgroup>` : ''}</select></label>
+<div class="table-wrap" data-allow-scroll><table class="players cmpt-table" id="cmpt-table"><thead><tr><th scope="col">Per match</th><th scope="col">Liverpool</th><th scope="col">PL average</th><th scope="col">UCL average</th><th scope="col" id="cmpt-name">${esc(other?.name || '')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+<p class="fine" id="cmpt-note">The last column is ${esc(other?.name || '')} in the Premier League. Choose a Champions League club to see its Champions League numbers (Liverpool's Champions League numbers are in that list too). Green: better than Liverpool's Premier League numbers; red: worse.</p>
+<script type="application/json" id="cmpt-data">${jsonForScript(data)}</script>
+</section>`;
+}
+
 // ---- Liverpool's season -------------------------------------------------------------------------------------------------
 export function teamPage(ctx) {
   const P = ctx.stats.pro;
@@ -207,7 +240,8 @@ ${proNav('/stats/team/')}
 <div class="pro-tiles">${tiles.map(([v, l, s]) => `<div class="pro-tile"><b>${esc(v)}</b><span>${esc(l)}</span><small>${esc(s)}</small></div>`).join('')}</div>
 </div>
 <div class="wrap preview">
-<section class="block first" aria-labelledby="tr-h"><h2 class="h2" id="tr-h">Match by match</h2>${trendSvg(games)}
+${compareTeamsSection(ctx)}
+<section class="block${ctx.stats?.compare?.pl ? '' : ' first'}" aria-labelledby="tr-h"><h2 class="h2" id="tr-h">Match by match</h2>${trendSvg(games)}
 <p class="fine">Hover over (or tap) a match for the details, including Liverpool's chance of winning it from the quality of the shots on both sides.</p></section>
 <section class="block" aria-labelledby="sh-h"><h2 class="h2" id="sh-h">Where the shots come from</h2>
 <div class="two"><div><h3 class="h3">Liverpool's shots</h3>${halfPitchSvg(P.usFor, { cls: 'mg-us', label: "Liverpool's Premier League shots", info })}<table class="duel kv"><tbody>${shotStats(P.usFor).map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div>
@@ -222,7 +256,7 @@ ${proNav('/stats/team/')}
 <div class="table-wrap" data-allow-scroll><table class="players xpts-table"><thead><tr><th scope="col">#</th><th scope="col">Team</th><th scope="col">P</th><th scope="col">Pts</th><th scope="col"><abbr title="Expected points">xPts</abbr></th><th scope="col"><abbr title="Points minus expected points">+/−</abbr></th><th scope="col"><abbr title="Position on expected points">xPos</abbr></th><th scope="col">Goals</th><th scope="col">xG</th><th scope="col"><abbr title="xG against">xGA</abbr></th><th scope="col"><abbr title="xG difference">xGD</abbr></th></tr></thead><tbody>${xt}</tbody></table></div></section>
 <p class="sources-note">Premier League only, from every match's commentary on ESPN: xG for each shot is Kop On's own estimate (from where and how the shot was taken), so it won't match Opta's exactly. Points and goals from ESPN. Updated after each match.</p>
 </div>`;
-  return layout(ctx, { path: '/stats/team/', active: '/stats/', title: "Liverpool's season stats", description: `Liverpool's Premier League season shot by shot: ${pm(us.xgf, us).toFixed(2)} xG per match, ${pm(us.xga, us).toFixed(2)} against, the expected points table, shot maps, and when the goals come.`, stats: true }, content);
+  return layout(ctx, { path: '/stats/team/', active: '/stats/', title: "Liverpool's season stats", description: `Liverpool's Premier League season shot by shot: ${pm(us.xgf, us).toFixed(2)} xG per match, ${pm(us.xga, us).toFixed(2)} against, compared with the Premier League and Champions League averages and any club, plus the expected points table and shot maps.`, stats: true, pro: ctx.stats?.compare?.pl ? 'team.js' : undefined }, content);
 }
 
 // ---- compare two players -----------------------------------------------------------------------------------------------------

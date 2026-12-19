@@ -104,6 +104,8 @@ The editor expects the website files inside a `kopon-site` folder in the reposit
 
 ## The fan zone (`/fans/`)
 
+**Next match preview:** under Pick your XI, the fan zone sizes up the next opponent: their last five results (with xG for and against and who scored), how they play (possession, pressing, passing, long balls, crosses, chance quality, set pieces, ranked against every Premier League club, or worked out from their last five matches for clubs from outside the league), and their five most dangerous players (Opta numbers and percentiles for Premier League clubs, or what they did in their last five matches otherwise), with any injury news. It disappears once the match has been played and the next one takes its place.
+
 There's nothing to set up: fans' picks and ratings are saved in **Netlify Blobs**, the storage every Netlify site has built in. On a fan site this size it should stay well within Netlify's free allowance; you can check usage under **Usage & billing** in Netlify.
 
 - **Pick your XI** (`/fans/lineup/`) is always for Liverpool's next match and closes at kick-off. After the match the site moves on to the following one by itself.
@@ -294,7 +296,7 @@ Each article needs a title, a summary of up to 155 characters, 250 to 2,000 word
 
 Tabs at the top of the Stats page lead to three deep-stats sections, all Premier League:
 
-- **Team** (`/stats/team/`): Liverpool's xG for and against in every match, shot maps for and against, when the goals come (every 15 minutes, against the league average), how much of each match Liverpool spend winning, drawing and losing, home and away, and **the expected table**: every team's points from the quality of their chances (each match is played out from its shots).
+- **Team** (`/stats/team/`): first, **how Liverpool compare**: their Premier League numbers per match (points, goals, xG, shots, chances, pressing, possession, passing, crosses, set pieces, discipline) against the average Premier League team and the average Champions League team, plus a column for any Premier League or Champions League club you pick (the choice is kept in the address, so it can be shared). Then Liverpool's xG for and against in every match, shot maps for and against, when the goals come (every 15 minutes, against the league average), how much of each match Liverpool spend winning, drawing and losing, home and away, and **the expected table**: every team's points from the quality of their chances (each match is played out from its shots).
 - **Players** (`/stats/players/`): a page for every Liverpool player who has played in the league, with a percentile "pizza" comparing him with every Premier League player in his position (450+ minutes), his season shot map and his numbers match by match. Below the squad is a leaderboard of every Premier League player: attacking, creating, defending or goalkeeping numbers, per 90 minutes or season totals, filtered by position, club and minutes, sortable by any column. The view is kept in the address, so a link can be shared.
 - **Compare** (`/stats/compare/`): any two Premier League players side by side, with their radars, numbers per 90 minutes and shot maps.
 

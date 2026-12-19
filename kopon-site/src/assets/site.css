@@ -1158,3 +1158,52 @@ body.opp-open .opp-tab { visibility: hidden; }
 }
 .lbl-s { display: none; }
 @media (max-width: 600px) { .pct-table .lbl-l { display: none; } .pct-table .lbl-s { display: inline; } .pct-table td.pct-cell { min-width: 0; } }
+
+/* ---- Fan zone: next match preview ------------------------------------------------- */
+@media (min-width: 700px) { .fz:has(> .fz-scout) { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fz > .fz-xi { grid-row: 1; } .fz > .fz-rate { grid-row: 1; } .fz > .fz-scout { grid-column: 1 / -1; grid-row: 2; } }
+.fz-scout { gap: 14px; }
+.fz-scout .h3 { margin: 18px 0 8px; }
+.sc-lede { margin: 0 0 10px; color: var(--fg); }
+.sc-results { list-style: none; padding: 0; margin: 0 0 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.sc-results li { display: flex; gap: 10px; align-items: center; background: var(--bg-3); border-radius: 12px; padding: 8px 10px; }
+.sc-m b { display: block; color: #fff; font-size: 14px; }
+.sc-m small { color: var(--muted); font-size: 12px; }
+.fz-scout .tr-chart .tr-for, .fz-scout .tr-chart .k-dot.tr-for { fill: var(--mg-them); background: var(--mg-them); }
+.fz-scout .tr-chart .tr-ag, .fz-scout .tr-chart .k-dot.tr-ag { fill: #8b8b99; background: #8b8b99; }
+.sc-tags { list-style: none; padding: 0; margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 8px; }
+.sc-tags li { padding: 6px 12px; border-radius: 999px; background: rgba(61, 149, 245, 0.16); border: 1px solid rgba(61, 149, 245, 0.45); color: #fff; font-weight: 600; font-size: 14px; }
+.sc-table th[scope="row"] { text-align: left; }
+.sc-table td { white-space: nowrap; }
+.rank-bar { display: inline-block; vertical-align: middle; width: 70px; height: 8px; border-radius: 4px; background: var(--bg-3); margin-right: 8px; overflow: hidden; }
+.rank-bar > span { display: block; height: 100%; background: var(--mg-them); border-radius: 4px; }
+.sc-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.sc-p { background: var(--bg-3); border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.sc-ph { display: flex; gap: 12px; align-items: center; }
+.sc-ph b { display: block; color: #fff; font-size: 16px; }
+.sc-ph small { display: block; color: var(--muted); font-size: 12.5px; }
+.sc-rank { float: right; margin-left: 8px; font: 700 13px var(--sans); color: var(--muted); }
+.sc-out { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 6px; background: rgba(248, 113, 113, 0.16); color: #fca5a5; font-size: 12px; font-weight: 700; }
+.sc-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0; }
+.sc-nums div { background: var(--bg-2); border-radius: 8px; padding: 6px 8px; }
+.sc-nums dt { font-size: 11.5px; color: var(--muted); }
+.sc-nums dd { margin: 0; font: 700 17px var(--sans); color: #fff; }
+.sc-best { margin: 0; padding-left: 18px; font-size: 13px; color: var(--fg-2); }
+.sc-links { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 0; }
+/* team page: compare with the averages and any club */
+.cmp-team { display: inline-grid; gap: 4px; font-size: 13px; color: var(--fg-2); margin: 6px 0 12px; }
+.cmp-team select { background: var(--bg-2); color: #fff; border: 1px solid var(--line-2); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 15px; min-height: 40px; max-width: 100%; }
+.cmpt-table th[scope="row"] { text-align: left; white-space: nowrap; }
+.cmpt-table td { white-space: nowrap; }
+.cmpt-table .cmp-group th { text-align: left; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--bg-3); }
+.cmpt-table td.cmp-us { color: #fff; font-weight: 700; }
+.cmp-ar { font-size: 11px; margin-left: 4px; }
+.cmp-ar.cmp-up, td.cmp-up { color: #4ade80; }
+.cmp-ar.cmp-down, td.cmp-down { color: #f87171; }
+.cmpt-table tbody th[scope="row"], .cmpt-table thead th:first-child { position: sticky; left: 0; background: var(--bg-2); z-index: 1; }
+.cmpt-table .cmp-group th { position: static; }
+@media (max-width: 600px) {
+  .fz-scout .tr-chart { display: none; }
+  .sc-table th, .sc-table td { padding: 8px 6px; }
+  .sc-table th[scope="row"] { white-space: normal; }
+  .sc-table .rank-bar { width: 32px; margin-right: 5px; }
+}

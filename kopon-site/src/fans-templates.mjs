@@ -2,6 +2,7 @@
 // and /fans/ratings/<match>/ (rate the players). Everything from an API is escaped.
 import { esc, jsonForScript } from '../lib/text.mjs';
 import { layout } from './templates.mjs';
+import { scoutSection } from './scout-templates.mjs';
 import { compName } from './stats-templates.mjs';
 import { face, chip, matchLine } from './assets/fans-ui.js';
 import { formationSlots, FORMATION_NAMES, pitchPos, PITCH_LINES } from './assets/fans-core.js';
@@ -132,10 +133,11 @@ export function fansHub(ctx) {
 <div class="wrap page-head">
 <p class="crumbs"><a href="/home/">Home</a> / Fan zone</p>
 <h1 class="page-title">Fan zone</h1>
-<p class="lede">Pick your XI before every match and rate the players after it. Every fan's picks are added up so you can see what the Kop thinks.</p>
+<p class="lede">Pick your XI before every match, size up the opposition, and rate the players after it. Every fan's picks are added up so you can see what the Kop thinks.</p>
 </div>
 <div class="wrap fz">
 ${lineupCard}
+${scoutSection(ctx)}
 <section class="fz-card fz-rate" aria-labelledby="fz-rate-h"><span class="kicker">After the match</span><h2 class="fz-title" id="fz-rate-h">Player ratings</h2>
 ${rate ? `<ul class="fz-matches">${rate}</ul>` : '<p class="fz-sub">Ratings open after the next match.</p>'}</section>
 </div>`;

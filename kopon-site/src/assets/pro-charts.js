@@ -105,7 +105,7 @@ export function matchBarsSvg(games, { name = '' } = {}) {
 }
 
 /** A team's xG for (up) and against (down), match by match, with the goals marked */
-export function trendSvg(games, { us = 'Liverpool' } = {}) {
+export function trendSvg(games, { us = 'Liverpool', cls = ['tr-for', 'tr-ag'] } = {}) {
   if (!games?.length) return '';
   const W = 640, H = 230, L = 30, R = 8, T = 14, B = 32;
   const top = Math.max(2, Math.ceil(Math.max(...games.flatMap((g) => [g.xgf, g.xga, g.gf, g.ga]))));
@@ -117,7 +117,7 @@ export function trendSvg(games, { us = 'Liverpool' } = {}) {
   const bars = games.map((g, i) => {
     const x = r1(L + i * bw + 2), w = r1(Math.max(2, bw - 4)), cx = r1(x + w / 2);
     const res = g.gf > g.ga ? 'W' : g.gf < g.ga ? 'L' : 'D';
-    const title = `${g.home ? 'v' : 'at'} ${g.opp} (${res} ${g.gf}–${g.ga}): xG ${g.xgf.toFixed(2)} for, ${g.xga.toFixed(2)} against. Chance of winning from the shots: ${Math.round(g.win * 100)}%`;
+    const title = `${g.home ? 'v' : 'at'} ${g.opp} (${res} ${g.gf}–${g.ga}): xG ${g.xgf.toFixed(2)} for, ${g.xga.toFixed(2)} against.${g.win != null ? ` Chance of winning from the shots: ${Math.round(g.win * 100)}%` : ''}`;
     const dots = (n, Y, cls) => Array.from({ length: n }, (_, k) => `<circle class="${cls}" cx="${cx}" cy="${Y(k + 0.5)}" r="3"/>`).join('');
     return `<g class="mb" tabindex="0"><title>${esc(title)}</title><rect class="mg-hit" x="${r1(L + i * bw)}" y="${T}" width="${r1(bw)}" height="${H - T - B}"/><rect class="tr-for" x="${x}" y="${Yu(g.xgf)}" width="${w}" height="${r1(mid - 1 - Yu(g.xgf))}" rx="1.5"/><rect class="tr-ag" x="${x}" y="${r1(mid + 1)}" width="${w}" height="${r1(Yd(g.xga) - mid - 1)}" rx="1.5"/>${dots(g.gf, Yu, 'tr-gf')}${dots(g.ga, Yd, 'tr-ga')}<text class="mg-tick" x="${cx}" y="${H - B + 14}" text-anchor="middle">${esc(g.oppAbbr || g.opp.slice(0, 3).toUpperCase())}</text><text class="mg-tick tr-res tr-${res}" x="${cx}" y="${H - B + 26}" text-anchor="middle">${res}</text></g>`;
   }).join('');

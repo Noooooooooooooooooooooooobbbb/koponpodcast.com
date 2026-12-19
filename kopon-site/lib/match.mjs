@@ -39,7 +39,7 @@ export function shotOutcome(type, text) {
 }
 
 /** Every shot in the match, in order */
-export function shotList(sum, home, away) {
+export function shotList(sum, home, away, { withText = false } = {}) {
   const out = [];
   for (const c of sum?.commentary || []) {
     const text = String(c.text || c.play?.text || '');
@@ -57,6 +57,7 @@ export function shotList(sum, home, away) {
       side, min: min.label, n: min.n, t: Number.isFinite(+c.time?.value) ? +c.time.value : min.n * 60,
       o: shotOutcome(type, text), x: coord(c.play?.fieldPositionX), y: coord(c.play?.fieldPositionY),
       player, assist: assist.trim(), xg: Math.round(shotXg(text) * 100) / 100, head: /header/i.test(text), pen,
+      ...(withText ? { text } : {}),
     });
   }
   return out.sort((a, b) => a.t - b.t);

@@ -229,27 +229,22 @@ const norm0 = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀
 const clubNorm = (x) => { let n = norm0(x); n = ALIAS[n] || n; return n.replace(/^(as|rb|sv|vfb|vfl|tsg|fk|cd|ud|rcd|ca|1|ss|us|ogc|rc|sk|bk|if|aik)\s+/, '').trim(); };
 const SHARED = ['manchester', 'real', 'athletic', 'atletico', 'sporting', 'inter', 'sheffield', 'bristol', 'west', 'stade', 'racing', 'club', 'deportivo', 'union', 'borussia', 'dynamo', 'dinamo', 'red'];
 
+// Each team's shots in one match (the same shot reading as the shot maps: lib/match.mjs), with set pieces,
+// counter-attacks, shots in the box, headers and big chances tagged from the commentary's words
 function shotsFrom(sum, teams) {
   const blank = () => ({ sh: 0, shSp: 0, shOp: 0, shBox: 0, shCnt: 0, hd: 0, big: 0, g: 0, gSp: 0, gOp: 0, gPen: 0, xg: 0, xgSp: 0, xgOp: 0 });
   const out = teams.map(() => blank());
-  const pick = (test) => { const hits = teams.map((t) => [].concat(t).some((x) => x && test(clubNorm(x)))); return hits[0] && !hits[1] ? 0 : hits[1] && !hits[0] ? 1 : -1; };
-  const idx = (name) => { const n = clubNorm(name); let i = pick((x) => x === n); if (i >= 0) return i; const w = n.split(' ')[0]; if (w.length < 4 || SHARED.includes(w)) return -1; return pick((x) => x.split(' ')[0] === w); };
-  let seen = 0;
-  for (const c of sum.commentary || []) {
-    const t = String(c.text || c.play?.text || '');
-    if (!/^(Attempt|Goal!|Penalty)/.test(t)) continue;
-    const m = t.match(/^(?:Attempt (?:missed|saved|blocked)|Goal!|Penalty (?:saved|missed)!?)[.!]?\s.*?\(([^)]+)\)/);
-    if (!m) continue;
-    const i = idx(m[1]); if (i < 0) continue;
-    seen++;
-    const o = out[i], xg = shotXg(t), goal = /^Goal!/.test(t), pen = /penalty/i.test(t) && !/following/.test(t);
+  const T = (names) => { const [name, short, , loc] = [].concat(names); return { name: name || '', short: short || loc || '', abbr: '' }; };
+  const shots = shotList(sum, T(teams[0]), T(teams[1] || []), { withText: true });
+  for (const x of shots) {
+    const o = out[x.side === 'home' ? 0 : 1], t = x.text || '', xg = x.xg, goal = x.o === 'goal', pen = x.pen;
     const sp = pen || /following a corner|following a set piece|set piece situation|direct free kick|free kick/i.test(t), cnt = /fast break/i.test(t);
-    const box = /box|very close range|penalty/i.test(t) && !/outside the box/i.test(t);
+    const box = x.x != null && x.y != null ? x.x >= 83 && x.y >= 21 && x.y <= 79 : /box|very close range|penalty/i.test(t) && !/outside the box/i.test(t);
     o.sh++; o.xg += xg; if (sp) { o.shSp++; o.xgSp += xg; } else { o.shOp++; o.xgOp += xg; }
-    if (box) o.shBox++; if (cnt) o.shCnt++; if (/header/i.test(t)) o.hd++; if (xg >= 0.3) o.big++;
+    if (box) o.shBox++; if (cnt) o.shCnt++; if (x.head) o.hd++; if (xg >= 0.3) o.big++;
     if (goal) { o.g++; if (pen) o.gPen++; if (sp) o.gSp++; else o.gOp++; }
   }
-  return seen ? out : null;
+  return shots.length ? out : null;
 }
 const shotsOk = (x) => !!(x && x.c && x.s && x.s.totalShots != null && !(x.c.sh === 0 && x.s.totalShots > 0) && !(x.s.totalShots >= 3 && x.c.sh < x.s.totalShots * 0.6));
 
@@ -299,7 +294,9 @@ export const METRICS = [
 
 // League-wide team numbers and ranks, from every finished match's stats.
 // `cache` is { ev: { id: compact } } and is extended in place (kept between builds).
-export async function leagueTeamStats(espn, slug, cache, { now = new Date(), maxNew = 150 } = {}) {
+const TEAMSTATS_V = 2; // bump when compactMatch changes, so remembered matches are read again
+export async function leagueTeamStats(espn, slug, cache, { now = new Date(), maxNew = 200 } = {}) {
+  if (cache.v !== TEAMSTATS_V) { cache.ev = {}; cache.v = TEAMSTATS_V; }
   cache.ev ||= {};
   const from = seasonStart(now), to = new Date(now.getTime() + 86400000);
   // ESPN answers one day at a time; its calendar says which days have matches
@@ -309,7 +306,9 @@ export async function leagueTeamStats(espn, slug, cache, { now = new Date(), max
   walk(today?.leagues?.[0]?.calendar);
   cache.days ||= {};
   const days = [];
-  for (let t = from.getTime(); t <= to.getTime(); t += 86400000) { const d = ymd(new Date(t)); if (!cal.size || cal.has(d)) days.push(d); }
+  // a calendar of match days (the Premier League's) is trusted; one of whole phases (the Champions League's) isn't
+  const useCal = cal.size >= 20;
+  for (let t = from.getTime(); t <= to.getTime(); t += 86400000) { const d = ymd(new Date(t)); if (!useCal || cal.has(d)) days.push(d); }
   const events = new Map();
   for (const e of today.events || []) events.set(String(e.id), e);
   await Promise.all(days.map(async (d) => {
@@ -320,7 +319,8 @@ export async function leagueTeamStats(espn, slug, cache, { now = new Date(), max
     if (!j) return;
     const evs = (j.events || []).map((e) => { const st = e.competitions?.[0]?.status?.type || e.status?.type || {}; return { id: String(e.id), done: !!st.completed, off: !st.completed && (st.state === 'post' || /postpon|cancel|abandon/i.test(`${st.name || ''} ${st.description || ''}`)), date: e.date }; });
     for (const e of evs) events.set(e.id, e);
-    if (evs.length && evs.every((e) => e.done || e.off) && Date.parse(d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6)) < now.getTime() - 2 * 86400000) cache.days[d] = evs;
+    // a day more than two days ago never changes (an empty one included, so it isn't asked for again)
+    if (evs.every((e) => e.done || e.off) && Date.parse(d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6)) < now.getTime() - 2 * 86400000) cache.days[d] = evs;
   }));
   const finished = [...events.values()].map((e) => (e.competitions ? { id: String(e.id), done: !!(e.competitions?.[0]?.status?.type || {}).completed } : e)).filter((e) => e.done);
   if (!finished.length) throw new Error('No finished matches in this competition yet');

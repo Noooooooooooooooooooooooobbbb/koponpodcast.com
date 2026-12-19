@@ -9,6 +9,8 @@ export { clubNorm, sameClub, findRow } from './clubs.mjs';
 import { sameClub, findRow } from './clubs.mjs';
 import { fetchFpl, fplOut } from './fpl.mjs';
 import { buildPro } from './pro-build.mjs';
+import { buildScout } from './scout.mjs';
+import { competition } from './teams.mjs';
 import { liveSummary } from '../live.mjs';
 import { matchTotals, shotList, momentum } from '../match.mjs';
 import { lineupFor, orderForFormation, surname } from '../fans/build.mjs';
@@ -116,6 +118,21 @@ export async function buildStats({ fetchImpl, env = {}, config, now = new Date()
   } catch (err) {
     note('Premier League team stats (ESPN)', false, err.message);
   }
+  // 3b. The same for the Champions League, so the team page can compare with both competitions
+  data.compare = null;
+  try {
+    cache.teamstats.ucl ||= {};
+    const ucl = await E.leagueTeamStats(espn, 'uefa.champions', cache.teamstats.ucl, { now });
+    data.compare = {
+      pl: data.ranks ? competition(data.ranks, cache.teamstats.pl?.ev, { name: 'Premier League', short: 'PL' }) : null,
+      ucl: competition(ucl, cache.teamstats.ucl.ev, { name: 'Champions League', short: 'UCL' }),
+      us: String(team.id),
+    };
+    note('Champions League team stats (ESPN)', true, `${ucl.counted} of ${ucl.matches} matches`);
+  } catch (err) {
+    if (data.ranks) data.compare = { pl: competition(data.ranks, cache.teamstats.pl?.ev, { name: 'Premier League', short: 'PL' }), ucl: null, us: String(team.id) };
+    note('Champions League team stats (ESPN)', false, err.message);
+  }
 
   // 4. Player stats and injuries (API-Football, 100 requests a day on the free plan)
   const afKey = env.API_FOOTBALL_KEY;
@@ -183,6 +200,7 @@ export async function buildStats({ fetchImpl, env = {}, config, now = new Date()
   }
 
   // 5. The next five matches, each with a preview
+  let nextOpp = null; // the next opponent, for the fan zone's scouting report (step 8)
   if (mine) {
     let afFixtures = [];
     if (af) {
@@ -208,6 +226,7 @@ export async function buildStats({ fetchImpl, env = {}, config, now = new Date()
       try {
         const [oppFix, sum] = await Promise.all([E.teamFixtures(espn, opp.id, now).catch(() => ({ past: [], upcoming: [] })), E.summary(espn, ev).catch(() => ({}))]);
         const fixOf = { [team.id]: mine, [opp.id]: oppFix };
+        if (ev === upcoming[0]) nextOpp = { ev, opp, oppFix, side: isHome ? 'away' : 'home' };
         const before = Date.parse(ev.date);
         const form = { home: E.formFrom(fixOf[ev.home.id], ev.home.id, before), away: E.formFrom(fixOf[ev.away.id], ev.away.id, before) };
         const h2h = E.headToHead(sum, ev.home.id);
@@ -280,6 +299,20 @@ export async function buildStats({ fetchImpl, env = {}, config, now = new Date()
       note('Deep stats (Opta via FPL, ESPN shots)', true, `${data.pro.players.length} players, ${data.pro.shotMatches} matches with shots, ${Math.round(data.pro.matchedShare * 100)}% of shots matched to players${data.pro.logsFailed ? `, ${data.pro.logsFailed} match logs missing` : ''}`);
     } catch (err) {
       note('Deep stats (Opta via FPL, ESPN shots)', false, err.message);
+    }
+  }
+
+  // 8. A scouting report on the next opponent, for the fan zone
+  data.scout = null;
+  if (nextOpp) {
+    try {
+      cache.scout ||= {};
+      const p0 = data.previews.find((p) => String(p.id) === String(nextOpp.ev.id));
+      data.scout = await buildScout({ espn, ev: nextOpp.ev, opp: nextOpp.opp, oppFix: nextOpp.oppFix, ranks: data.ranks, pro: data.pro, out: p0?.out?.[nextOpp.side] || [], cache: cache.scout, now });
+      if (p0) data.scout.previewSlug = p0.slug;
+      note('Next opponent scouting report', true, `${data.scout.opp.short}: ${data.scout.form.games.length} recent matches, ${data.scout.performers?.list.length || 0} key players, style from ${data.scout.style?.from === 'league' ? 'the league' : 'recent matches'}`);
+    } catch (err) {
+      note('Next opponent scouting report', false, err.message);
     }
   }
 

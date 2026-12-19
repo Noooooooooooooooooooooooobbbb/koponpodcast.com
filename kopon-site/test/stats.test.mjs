@@ -343,11 +343,13 @@ test('review fixes: friendlies, TBC kick-offs, matches still going, postponed da
   };
   const c = {};
   await leagueTeamStats(espnClient(dayFetch), 'eng.1', c, { now: TEST_NOW });
-  assert.deepEqual(Object.keys(c.days), ['20260823']);
+  assert.ok(c.days['20260823']?.length === 2, 'the match day is remembered');
+  assert.ok(Object.keys(c.days).length > 1 && Object.entries(c.days).every(([d, evs]) => d === '20260823' || evs.length === 0), 'empty past days are remembered too, so they are not asked for every build');
   c.ev.old = [{}]; c.days['20250101'] = [];
   sb.length = 0;
   await leagueTeamStats(espnClient(dayFetch), 'eng.1', c, { now: TEST_NOW });
   assert.ok(!sb.some((u) => u.includes('dates=20260823')), 'remembered day not fetched again');
+  assert.ok(!sb.some((u) => { const d = (u.match(/dates=(\d{8})/) || [])[1]; return d && d in c.days; }), 'no remembered day is fetched again');
   assert.ok(!c.ev.old && !c.days['20250101'], 'old seasons forgotten');
 
   // a substitute listed as "SUB" gets his real position from the athlete record

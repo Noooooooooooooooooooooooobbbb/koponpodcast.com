@@ -629,7 +629,8 @@ def main():
             page.click('.player-tools [data-comp=""]')
             check(vis('#players-table tbody tr') == 13, 'all competitions again')
             page.click('#players-table [data-sort="goals"]')
-            check(page.locator('#players-table tbody tr').nth(0).locator('th').inner_text() == 'Hugo Ekitike', 'and they sort')
+            gs = page.evaluate("[...document.querySelectorAll('#players-table tbody tr')].filter(r => !r.hidden).map(r => +r.cells[[...r.parentNode.parentNode.tHead.rows[0].cells].findIndex(c => c.querySelector('[data-sort=goals]'))].dataset.v)")
+            check(len(gs) == 13 and gs == sorted(gs, reverse=True) and gs[0] > gs[-1], f'and they sort by goals ({gs[:4]})')
             check(page.locator('.fixture').count() == 5 and page.locator('.rank').count() > 10, 'fixtures, previews and team rankings still there')
             lay = page.evaluate(LAYOUT_JS)
             check(lay['sw'] <= lay['cw'] and not errs, '@390 no sideways scrolling or errors', str(lay['wide']) + str(errs[:2]))
@@ -700,7 +701,28 @@ def main():
             check(page.locator('.cmp-miss').count() == 1, "an unknown name says so")
             page.goto(BASE + '/stats/team/', wait_until='networkidle')
             check(page.locator('.tr-chart .mb').count() == 8 and page.locator('.hp').count() == 2 and page.locator('.xpts-table tbody tr').count() == 20 and page.locator('.xpts-table tr.us').count() == 1, 'team page: eight matches, shots for and against, the 20-team expected table')
+            # compare Liverpool with the averages and any club
+            check(page.locator('#cmpt-table th', has_text='PL average').count() == 1 and page.locator('#cmpt-table th', has_text='UCL average').count() == 1, 'team page: Premier League and Champions League averages')
+            first = page.inner_text('#cmpt-name')
+            opts = page.eval_on_selector_all('#cmp-team optgroup', 'g => g.map(x => x.label + ":" + x.children.length)')
+            check(opts == ['Premier League:19', 'Champions League:4'] and first.strip() != '', f'team picker: 19 other Premier League clubs and the Champions League ones ({opts}), starting with {first}')
+            page.select_option('#cmp-team', index=5); page.wait_for_timeout(150)
+            name2 = page.inner_text('#cmpt-name')
+            check(name2 != first and 'vs=' in page.url and page.locator('#cmpt-table td.cmp-other.cmp-up, #cmpt-table td.cmp-other.cmp-down').count() > 5, f'pick another club: the column changes to {name2}, coloured better or worse')
+            page.reload(wait_until='networkidle')
+            check(page.inner_text('#cmpt-name') == name2, 'a shared link keeps the chosen club')
             check(not errs, 'no JavaScript errors on the deep stats pages', str(errs[:3]))
+            # the fan zone's next match preview
+            for w in (1280, 390):
+                page.set_viewport_size({'width': w, 'height': 900}); page.goto(BASE + '/fans/', wait_until='networkidle')
+                boxes = page.evaluate("['.fz-xi', '.fz-scout', '.fz-rate'].map(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.top, r.left, r.width]; })")
+                xi, sc, rt = boxes
+                under = sc[0] > xi[0] + 50
+                check(under and page.locator('.sc-p').count() == 5 and page.locator('.sc-results li').count() == 5, f'@{w} fan zone: next match preview under Pick your XI (form, style, top five)')
+                if w == 1280: check(abs(xi[0] - rt[0]) < 2 and sc[2] > xi[2] * 1.8, '@1280 the preview spans both columns, below the two cards')
+                else: check(rt[0] > sc[0], '@390 on phones: Pick your XI, then the preview, then ratings')
+                lay = page.evaluate(LAYOUT_JS)
+                check(lay['sw'] <= lay['cw'], f'@{w} fan zone: no sideways scrolling', str(lay['wide']))
             ctx.close()
 
             print('\n== Fan zone: pick your XI ==')
