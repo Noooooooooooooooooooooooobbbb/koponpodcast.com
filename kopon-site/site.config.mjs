@@ -156,6 +156,7 @@ export default {
     apiFootballTeamId: 40, // Liverpool on API-Football
     nextCount: 5,          // upcoming matches, each with a preview page
     resultsCount: 8,       // latest results shown
+    knownAs: { 'Alisson Becker': 'Alisson' }, // what a player is called in sentences on the deep stats pages, when it isn't his surname
   },
 
   // ── Fan zone: "Pick your XI" and player ratings (/fans/) ──────────────────

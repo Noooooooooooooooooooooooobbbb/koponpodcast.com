@@ -3,6 +3,7 @@
 import { esc, jsonForScript, slugify } from '../lib/text.mjs';
 import { layout, commentsBlock } from './templates.mjs';
 import { featureLinks } from './feature-templates.mjs';
+import { proNav, proBand } from './pro-templates.mjs';
 import { lastXISection, pickTeamSection } from './match-templates.mjs';
 
 // ---- formatting ----------------------------------------------------------------------
@@ -136,6 +137,11 @@ const PLAYER_COLS = [
 const POS = { Goalkeeper: 'GK', Defender: 'DEF', Midfielder: 'MID', Attacker: 'FWD' };
 
 function playersSection(ctx) {
+  // names link to the player's deep-stats page, where there is one
+  const fold = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const pro = (ctx.stats?.pro?.players || []).filter((x) => x.slug);
+  const bySlugName = new Map(pro.map((x) => [fold(x.name), x.slug]));
+  const profileOf = (name) => { const f = fold(name); if (bySlugName.has(f)) return bySlugName.get(f); const w = f.split(' '); const hit = pro.find((x) => { const k = fold(x.name).split(' '); return k[k.length - 1] === w[w.length - 1] && k[0][0] === w[0][0]; }); return hit?.slug || ''; };
   const ps = (ctx.stats.players || []).filter((p) => p.mins > 0);
   if (!ps.length) return '';
   const regular = ps.filter((p) => p.mins >= 270);
@@ -170,7 +176,7 @@ ${comps.length ? `<div class="chips" role="group" aria-label="Competition"><butt
 <div class="table-wrap" data-allow-scroll><table class="players" id="players-table">
 <caption class="visually-hidden">Player stats this season. Select a column heading to sort.</caption>
 <thead><tr><th scope="col" class="c-player"><button type="button" class="sort" data-sort="name">Player</button></th><th scope="col"><abbr title="Position">Pos</abbr></th>${cols.map(([k, h, t]) => `<th scope="col" aria-sort="${k === 'mins' ? 'descending' : 'none'}"><button type="button" class="sort" data-sort="${esc(k)}" title="${esc(t)}">${esc(h)}</button></th>`).join('')}</tr></thead>
-<tbody>${[[0, ps], ...comps.map((c, i) => [i + 1, c.players.filter((p) => p.mins > 0)])].map(([ci, list]) => list.map((p) => `<tr data-pos="${esc(p.pos)}" data-mins="${esc(p.mins)}"${comps.length ? ` data-comp="${ci || ''}"` : ''}${ci ? ' hidden' : ''}><th scope="row" class="c-player" data-v="${esc(p.name)}">${esc(p.name)}</th><td>${esc(POS[p.pos] || p.pos || '–')}</td>${cols.map((c) => cell(p, c)).join('')}</tr>`).join('')).join('')}</tbody>
+<tbody>${[[0, ps], ...comps.map((c, i) => [i + 1, c.players.filter((p) => p.mins > 0)])].map(([ci, list]) => list.map((p) => `<tr data-pos="${esc(p.pos)}" data-mins="${esc(p.mins)}"${comps.length ? ` data-comp="${ci || ''}"` : ''}${ci ? ' hidden' : ''}><th scope="row" class="c-player" data-v="${esc(p.name)}">${profileOf(p.name) ? `<a href="/stats/players/${esc(profileOf(p.name))}/">${esc(p.name)}</a>` : esc(p.name)}</th><td>${esc(POS[p.pos] || p.pos || '–')}</td>${cols.map((c) => cell(p, c)).join('')}</tr>`).join('')).join('')}</tbody>
 </table></div>
 <p class="fine p90-note" hidden>Per 90 minutes: players with fewer than 270 minutes are listed last when sorting, so short cameos don't top the table.</p>
 <p class="fine player-key">${cols.filter(([k, h]) => h.length <= 6 && h.toLowerCase() !== k).map(([, h, t]) => `<span><b>${esc(h)}</b> ${esc(t.toLowerCase())}</span>`).join(' · ')}.</p>
@@ -203,12 +209,14 @@ export function statsPage(ctx) {
 <p class="crumbs"><a href="/home/">Home</a> / Stats</p>
 <h1 class="page-title">Stats</h1>
 <p class="lede">Fixtures, results, tables and the numbers behind ${esc(st?.team?.name || 'Liverpool')}'s season. Pick a match for a full preview.</p>
+${st?.pro ? proNav('/stats/') : ''}
 </div>`;
   if (!st) {
     return layout(ctx, { path: '/stats/', active: '/stats/', title: 'Stats', description: 'Liverpool FC fixtures, results, tables and stats.', jsonLd: [pageLd(ctx, 'Stats', '/stats/')] }, `${head}<div class="wrap stats">${featureLinks(ctx.features)}<p class="stats-empty">The stats are having a breather and will be back after the next update.</p></div>`);
   }
   const content = `${head}
 <div class="wrap stats">
+${st.pro ? proBand(ctx) : ''}
 ${featureLinks(ctx.features)}
 <div class="stats-top"${ctx.features?.length ? ' style="margin-top:64px"' : ''}>
 <section aria-labelledby="next-h"><div class="section-head"><h2 id="next-h">Next ${st.next.length > 1 ? st.next.length : ''} ${st.next.length === 1 ? 'match' : 'matches'}</h2></div>${nextCards(ctx)}</section>

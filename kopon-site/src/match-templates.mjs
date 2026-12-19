@@ -19,7 +19,7 @@ const shortName = (name) => { const w = String(name || '').trim().split(/\s+/); 
 export const reportPath = (r) => `/stats/matches/${r.slug}/`;
 
 // Liverpool's squad photos (from the fan zone), found by name
-function photoFinder(ctx) {
+export function photoFinder(ctx) {
   const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim();
   const squad = (ctx.stats?.fans?.squad || []).filter((p) => p.photo);
   const exact = new Map(squad.map((p) => [fold(p.name), p]));

@@ -180,6 +180,7 @@ function layoutInner(ctx, page, content) {
     page.fans === 'ratings' ? `<script type="module" src="${assets['ratings.js']}"></script>` : '',
     page.live ? `<script type="module" src="${assets['live.js']}"></script>` : '',
     page.preview && assets['preview.js'] ? `<script type="module" src="${assets['preview.js']}"></script>` : '',
+    page.pro && assets[page.pro] ? `<script type="module" src="${assets[page.pro]}"></script>` : '',
     content.includes('data-share') && assets['share.js'] ? `<script src="${assets['share.js']}" defer></script>` : '',
     !page.live && kickoffs && assets['live-strip.js'] ? `<script type="module" src="${assets['live-strip.js']}"></script>` : '',
   ].join('');

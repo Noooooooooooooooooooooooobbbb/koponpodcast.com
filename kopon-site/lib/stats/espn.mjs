@@ -366,7 +366,7 @@ export async function leagueTeamStats(espn, slug, cache, { now = new Date(), max
   }
   teams.forEach((t) => { t.rank = rank[t.id] || {}; });
   const metrics = METRICS.filter(([k]) => teams.some((t) => t.v[k] != null)).map(([key, label, , dir, unit, group]) => ({ key, label, dir, unit, group }));
-  return { slug, matches: finished.length, counted: finished.filter((e) => cache.ev[e.id]).length, teams, metrics };
+  return { slug, matches: finished.length, counted: finished.filter((e) => cache.ev[e.id]).length, teams, metrics, events: finished.map((e) => ({ id: String(e.id), date: e.date || '' })) };
 }
 
 // How a league rank reads in a sentence (best first)

@@ -195,6 +195,44 @@ export const FPL = {
     fp(12, 5, 'Danny', 'Welbeck', 'Welbeck', 'a', 'Returned to training', 100),
   ],
 };
+// Season numbers (Opta via FPL) for the deep stats: the Liverpool and Brighton squads, worked out from their
+// place in the list so they never change. Anyone already in the team news list gets numbers too.
+const POS_OF = (p) => (p === 'G' ? 1 : /^(CD|RB|LB|D)/.test(p) ? 2 : /^(CF|RW|LW|F)/.test(p) ? 4 : 3);
+function seasonOf(k, pos) {
+  const mins = pos === 1 && k % 2 ? 90 : 300 + ((k * 137) % 900);
+  const att = pos === 4 ? 1 : pos === 3 ? 0.6 : pos === 2 ? 0.15 : 0;
+  return {
+    minutes: mins, starts: Math.round(mins / 85), goals_scored: Math.round(att * (k % 5)), assists: (k * 3) % 4,
+    expected_goals: (att * (1.2 + (k % 7) * 0.55)).toFixed(2), expected_assists: ((0.3 + (k % 5) * 0.35) * (pos === 1 ? 0.05 : 1)).toFixed(2),
+    expected_goals_conceded: (mins / 90 * 1.1).toFixed(2), goals_conceded: Math.round(mins / 90), clean_sheets: k % 4, saves: pos === 1 ? 20 + k : 0,
+    tackles: pos === 1 ? 0 : 5 + (k * 7) % 19, recoveries: 20 + (k * 11) % 50, clearances_blocks_interceptions: pos === 2 ? 25 + k : 6 + (k % 9), defensive_contribution: 30 + (k * 5) % 60,
+    yellow_cards: k % 3, red_cards: 0, bps: 100 + k * 9, influence: String(150 + k * 13), creativity: String(80 + (k * 37) % 300), threat: String(att * (120 + k * 23)), ict_index: '50.0',
+    penalties_saved: 0, penalties_missed: 0, own_goals: 0, squad_number: null, element_type: pos,
+  };
+}
+const withSeason = [];
+for (const [team, squad, base] of [[14, LIV_SQUAD, 100], [5, BHA_SQUAD, 200]]) {
+  squad.forEach(([name, pos], k) => {
+    const [first, ...rest] = name.split(' ');
+    const old = FPL.elements.find((e) => e.team === team && (`${e.first_name} ${e.second_name}` === name || e.second_name === rest.join(' ') || (name === 'Alisson Becker' && e.first_name === 'Alisson')));
+    const s = seasonOf(k + base, POS_OF(pos));
+    if (old) Object.assign(old, s);
+    else withSeason.push({ ...fp(base + k, team, first, rest.join(' '), rest[rest.length - 1], 'a'), ...s });
+  });
+}
+FPL.elements.push(...withSeason);
+FPL.events = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, finished: true }));
+// Match logs (element-summary): eight gameweeks each
+export function fplHistory(id) {
+  const e = FPL.elements.find((x) => x.id === id);
+  if (!e) return null;
+  return { history: Array.from({ length: 8 }, (_, i) => ({
+    round: i + 1, kickoff_time: new Date(Date.parse('2026-08-23T14:00:00Z') + i * 7 * 86400000).toISOString(), opponent_team: ((id + i) % 19) + 1 === e.team ? 20 : ((id + i) % 19) + 1, was_home: i % 2 === 0,
+    team_h_score: (id + i) % 3, team_a_score: (id * i) % 2, minutes: (id + i) % 6 === 0 ? 0 : 90, starts: 1, goals_scored: i === 2 ? (e.goals_scored ? 1 : 0) : 0, assists: i === 4 ? (e.assists ? 1 : 0) : 0,
+    expected_goals: (n0(e.expected_goals) / 8).toFixed(2), expected_assists: (n0(e.expected_assists) / 8).toFixed(2), expected_goals_conceded: '1.10', tackles: 2, recoveries: 5, clearances_blocks_interceptions: 3, defensive_contribution: 9, saves: e.element_type === 1 ? 3 : 0, bps: 20 + i, yellow_cards: 0, red_cards: 0,
+  })) };
+}
+const n0 = (v) => +v || 0;
 export const fplState = { mode: 'ok' }; // 'ok' | 'updating' | 'down'
 
 // ---- the pretend internet --------------------------------------------------------------------
@@ -266,6 +304,11 @@ export function statsFetch({ failFd = false, failAf = false, afRemaining = 90 } 
       if (fplState.mode === 'updating') return new Response('The game is being updated.', { status: 503, headers: { 'content-type': 'text/html' } });
       if (fplState.mode === 'down') return new Response('nope', { status: 500 });
       return J(FPL);
+    }
+    if (u.host === 'fantasy.premierleague.com' && /^\/api\/element-summary\/\d+\/$/.test(u.pathname)) {
+      if (fplState.mode !== 'ok') return new Response('nope', { status: 503 });
+      const h = fplHistory(+u.pathname.match(/(\d+)/)[1]);
+      return h ? J(h) : new Response('not found', { status: 404 });
     }
     if (u.host === 'www.thesportsdb.com') return J({ player: null });
     if (u.host === 'en.wikipedia.org') {

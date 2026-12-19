@@ -20,6 +20,7 @@ import { newsOptions } from '../lib/news.mjs';
 import * as T from '../src/templates.mjs';
 import { statsPage, previewPage } from '../src/stats-templates.mjs';
 import { matchPage, reportPath } from '../src/match-templates.mjs';
+import { profilePage, profilePath, playersPage, teamPage, comparePage, playersJson, shotsJson } from '../src/pro-templates.mjs';
 import { fansHub, lineupPage, ratingsPage, fansJson, ratePath } from '../src/fans-templates.mjs';
 import { livePage } from '../src/live-templates.mjs';
 import { featurePage, featurePath } from '../src/feature-templates.mjs';
@@ -78,7 +79,7 @@ async function buildAssets(outDir, config) {
     assets[name] = `/assets/${name}?v=${hash(buf)}`;
   }
   // modules before the files that import them (their addresses carry a version)
-  for (const name of ['site.css', 'player.js', 'search.js', 'comments.js', 'editor.js', 'publish.js', 'share.js', 'stats.js', 'news-render.js', 'news.js', 'fans-core.js', 'fans-ui.js', 'xi-card.js', 'lineup.js', 'ratings.js', 'live-core.js', 'match-graphics.js', 'preview.js', 'live.js', 'live-strip.js']) {
+  for (const name of ['site.css', 'player.js', 'search.js', 'comments.js', 'editor.js', 'publish.js', 'share.js', 'stats.js', 'news-render.js', 'news.js', 'fans-core.js', 'fans-ui.js', 'xi-card.js', 'lineup.js', 'ratings.js', 'live-core.js', 'match-graphics.js', 'pro-core.js', 'pro-charts.js', 'leaders.js', 'compare.js', 'preview.js', 'live.js', 'live-strip.js']) {
     let text = await readFile(join(srcDir, name), 'utf8');
     text = text.replace(/from '\.\/([\w-]+\.js)'/g, (m, dep) => (assets[dep] ? `from '${assets[dep]}'` : m));
     await writeFile(join(outDir, 'assets', name), text);
@@ -191,6 +192,8 @@ async function loadStats(config, live, fetchImpl, env, now, log, ownPhotos = {})
   } else if (empty) {
     data = null; // nothing to show: the page says the stats will be back soon
   }
+  // The deep stats couldn't be worked out this time: keep the last ones
+  if (data && !data.pro && prev?.data?.pro) data.pro = prev.data.pro;
   // The fan zone couldn't be worked out this time: keep the last one
   if (data && !data.fans && prev?.data?.fans) data.fans = prev.data.fans;
   if (data?.fans) {
@@ -317,6 +320,17 @@ export async function build(options = {}) {
   for (const f of features) {
     try { await writeOut(outDir, `stats/${f.slug}/index.html`, featurePage(ctx, f)); featurePages.push(f); } catch (err) { console.warn(`  stats feature "${f.slug}" failed (${err.message}); left out`); }
   }
+  // The deep stats: players, team, compare (each page on its own, so one failing never stops the others)
+  const proPages = [];
+  const P = stats.data?.pro;
+  if (P?.players?.length) {
+    const one = async (path, html) => { try { if (!html) return; await writeOut(outDir, `${path.slice(1)}index.html`, html); proPages.push(path); } catch (err) { console.warn(`  stats page ${path} failed (${err.message}); left out`); } };
+    try { await writeOut(outDir, 'data/players.json', playersJson(P)); await writeOut(outDir, 'data/shots.json', shotsJson(P)); } catch (err) { console.warn(`  deep stats data failed (${err.message})`); }
+    await one('/stats/players/', (() => { try { return playersPage(ctx); } catch (err) { console.warn(`  players page: ${err.message}`); return ''; } })());
+    await one('/stats/team/', (() => { try { return teamPage(ctx); } catch (err) { console.warn(`  team page: ${err.message}`); return ''; } })());
+    await one('/stats/compare/', (() => { try { return comparePage(ctx); } catch (err) { console.warn(`  compare page: ${err.message}`); return ''; } })());
+    for (const p of P.players.filter((x) => x.slug)) await one(profilePath(p), (() => { try { return profilePage(ctx, p); } catch (err) { console.warn(`  player page ${p.slug}: ${err.message}`); return ''; } })());
+  }
   if (stats.file) await writeOut(outDir, 'stats-cache.json', stats.file);
   // The fan zone (line-up picker and player ratings)
   let ratePages = [];
@@ -350,6 +364,7 @@ export async function build(options = {}) {
     ...previews.map((p) => [`/stats/${p.slug}/`, today]),
     ...reports.map((r) => [reportPath(r), String(r.date).slice(0, 10)]),
     ...featurePages.map((f) => [featurePath(f), f.date]),
+    ...proPages.map((p) => [p, today]),
     ['/articles/', articles.published[0]?.date || today], ...articles.published.map((a) => [articlePath(a), a.date]),
     ['/fans/', today], ['/fans/lineup/', today], ...ratePages.map((p) => [p, today]),
     ...config.rooms.map((r) => [`/community/${r.slug}/`, today]),
@@ -361,7 +376,7 @@ export async function build(options = {}) {
   await writeOut(outDir, 'robots.txt', `User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /editor/\nDisallow: /articles/preview/\nDisallow: /stats-cache.json\n\nSitemap: ${config.siteUrl}/sitemap.xml\n`);
   // Read by the scheduled checker to decide whether a rebuild is needed
   // Pages for search engines to look at again (sent by the scheduled check once this build is live)
-  const indexNow = changedUrls({ siteUrl: config.siteUrl, live, episodes, everyBuild: ['/home/', '/episodes/', '/news/', '/articles/', ...articles.published.filter((a) => (builtAt - Date.parse(`${a.date}T00:00:00Z`)) < 3 * 86400000).map(articlePath), '/live/', '/stats/', ...previews.map((p) => `/stats/${p.slug}/`), ...reports.filter((r) => builtAt - Date.parse(r.date) < 3 * 86400000).map(reportPath), '/fans/', '/fans/lineup/', ...ratePages] });
+  const indexNow = changedUrls({ siteUrl: config.siteUrl, live, episodes, everyBuild: ['/home/', '/episodes/', '/news/', '/articles/', ...articles.published.filter((a) => (builtAt - Date.parse(`${a.date}T00:00:00Z`)) < 3 * 86400000).map(articlePath), '/live/', '/stats/', ...proPages.filter((p) => ['/stats/team/', '/stats/players/'].includes(p)), ...previews.map((p) => `/stats/${p.slug}/`), ...reports.filter((r) => builtAt - Date.parse(r.date) < 3 * 86400000).map(reportPath), '/fans/', '/fans/lineup/', ...ratePages] });
   await writeOut(outDir, 'site-status.json', JSON.stringify({ builtAt: builtAt.toISOString(), indexNow, signature, count: episodes.length, latestGuid: episodes[0].guid, latestTitle: episodes[0].title, slugs: Object.fromEntries(episodes.map((e) => [e.guid, e.slug])), shortsFeedIds: shorts.feedIds, shorts: shorts.all, nextKickoff: stats.data && !stats.data.stale ? stats.data.nextKickoff || null : null, inPlay: stats.data && !stats.data.stale ? stats.data.inPlay || null : null }, null, 2));
 
   log(`  wrote ${episodes.length + 9 + config.rooms.length + previews.length + reports.length + ratePages.length} pages to ${outDir}`);

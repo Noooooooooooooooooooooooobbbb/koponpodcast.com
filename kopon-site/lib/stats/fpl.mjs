@@ -6,6 +6,7 @@
 // It covers every Premier League club, so Liverpool's list is right in every competition;
 // opponents from outside the Premier League still come from ESPN and API-Football.
 import { sameClub } from './clubs.mjs';
+import { fplPlayers } from './pro.mjs';
 
 export const FPL_URL = 'https://fantasy.premierleague.com/api/bootstrap-static/';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
@@ -38,11 +39,15 @@ export async function fetchFpl(fetchImpl, { cache = {}, now = new Date(), signal
     let j; try { j = JSON.parse(text); } catch { throw new Error('not JSON'); }
     const fpl = { ...slimFpl(j), t: now.toISOString() };
     cache.fpl = fpl;
-    return { fpl, fresh: true };
+    // every player's season numbers, for the deep stats (kept for when FPL is being updated)
+    let pro = null;
+    try { pro = { ...fplPlayers(j), t: now.toISOString() }; cache.fplPro = pro; } catch { pro = null; }
+    return { fpl, pro, fresh: true };
   } catch (err) {
     const old = cache.fpl;
-    if (old?.t && now - new Date(old.t) < KEEP_DAYS * 86400000 && Array.isArray(old.list)) return { fpl: old, fresh: false, error: err.message };
-    return { fpl: null, fresh: false, error: err.message };
+    const oldPro = cache.fplPro?.t && now - new Date(cache.fplPro.t) < KEEP_DAYS * 86400000 ? cache.fplPro : null;
+    if (old?.t && now - new Date(old.t) < KEEP_DAYS * 86400000 && Array.isArray(old.list)) return { fpl: old, pro: oldPro, fresh: false, error: err.message };
+    return { fpl: null, pro: oldPro, fresh: false, error: err.message };
   }
 }
 

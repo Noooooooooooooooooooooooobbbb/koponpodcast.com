@@ -120,11 +120,12 @@ def main():
         print('\n== Static HTML: every page in the sitemap ==')
         st, sm = get('/sitemap.xml')
         paths = [re.sub(r'^https?://[^/]+', '', u) for u in re.findall(r'<loc>([^<]+)</loc>', sm)]
-        check(st == 200 and len(paths) == 50 + 9 + 5 + 7 + 8 + 2 + 2, f'sitemap lists {len(paths)} URLs')
+        check(st == 200 and len(paths) == 50 + 9 + 5 + 7 + 8 + 2 + 2 + 3 + 14, f'sitemap lists {len(paths)} URLs')
         check(sum('/stats/matches/' in p for p in paths) == 8 and '/articles/liverpools-midfield-is-finally-clicking/' in paths and not any('/articles/preview/' in p for p in paths), 'sitemap: 8 match pages and the published article, never a draft')
         old = (ROOT / 'test/fixtures/old-sitemap.xml').read_text()
         old_paths = [re.sub(r'^https?://[^/]+', '', u) for u in re.findall(r'<loc>([^<]+)</loc>', old)]
-        missing = [p for p in old_paths if p not in paths]
+        # "/" now redirects to /news/ (the old home page lives at /home/), so it isn't in the sitemap but still works
+        missing = [p for p in old_paths if p not in paths and not (p == '/' and '/home/' in paths)]
         check(not missing, 'every URL from the old site still exists', str(missing[:5]))
         all_links, lint_fail = set(), []
         for p in paths + ['/404.html']:
@@ -153,7 +154,7 @@ def main():
             browser = pw.chromium.launch(args=['--autoplay-policy=no-user-gesture-required'])
 
             print('\n== Layout, contrast and errors (desktop + phone) ==')
-            sample = ['/', '/episodes/', '/episodes/rio-the-hero/', '/episodes/iraola-s-interview-pt-3-and-darwin-to-return/', '/news/', '/community/', '/community/the-terrace/', '/stats/', '/stats/2026-10-25-brighton/', '/stats/2026-10-28-real-madrid/', '/fans/', '/fans/lineup/', '/fans/ratings/2026-10-21-villarreal/', '/live/', '/missing/']
+            sample = ['/', '/episodes/', '/episodes/rio-the-hero/', '/episodes/iraola-s-interview-pt-3-and-darwin-to-return/', '/news/', '/community/', '/community/the-terrace/', '/stats/', '/stats/2026-10-25-brighton/', '/stats/2026-10-28-real-madrid/', '/fans/', '/fans/lineup/', '/fans/ratings/2026-10-21-villarreal/', '/live/', '/stats/players/', '/stats/players/florian-wirtz/', '/stats/players/alisson-ramses-becker/', '/stats/team/', '/stats/compare/', '/missing/']
             for w in (1280, 390):
                 ctx = browser.new_context(viewport={'width': w, 'height': 900})
                 page = ctx.new_page()
@@ -359,7 +360,7 @@ def main():
             sm = page.evaluate("fetch('/sitemap.xml').then(r => r.text())")
             check('xmlns:image=' in sm and sm.count('<image:loc>https://d3t3ozftmdmh3i.cloudfront.net/') >= 10, 'sitemap lists episode artwork for image search')
             stx = page.evaluate("fetch('/site-status.json').then(r => r.json())")
-            check(isinstance(stx.get('indexNow'), list) and 'https://koponpodcast.com/' in stx['indexNow'], 'the build lists changed pages for IndexNow')
+            check(isinstance(stx.get('indexNow'), list) and 'https://koponpodcast.com/home/' in stx['indexNow'] and 'https://koponpodcast.com/stats/team/' in stx['indexNow'], 'the build lists changed pages for IndexNow')
             key = page.evaluate("fetch('/e0c17130937fbfb6c3e05325380eec19.txt').then(r => r.text())")
             check(key.strip() == 'e0c17130937fbfb6c3e05325380eec19', 'IndexNow key file is published')
             page.close()
@@ -654,6 +655,54 @@ def main():
             check('having a breather' in body and get('/stats/2026-10-25-brighton/')[0] == 404, 'all stats sources down: friendly message, no previews')
             check(get('/')[0] == 200 and get('/episodes/rio-the-hero/')[0] == 200, 'and the rest of the site builds as normal')
             build()
+            print('\n== Deep stats: leaderboards, profiles, team, compare ==')
+            ctx = browser.new_context(viewport={'width': 1280, 'height': 900}); page = ctx.new_page(); errs = []
+            page.on('pageerror', lambda e: errs.append(str(e)))
+            page.goto(BASE + '/stats/', wait_until='networkidle')
+            check(page.locator('#deep-h').count() == 1 and page.locator('.pro-nav a[aria-current="page"]').inner_text() == 'Overview', 'Stats page: deep stats band and section tabs')
+            page.click('.pro-nav a[href="/stats/players/"]'); page.wait_for_selector('#lb-tools:not([hidden])')
+            rows = lambda: page.locator('#lb-table tbody tr').count()
+            n_all = int(re.match(r'\d+', page.inner_text('#lb-count')).group())
+            check(n_all > 0 and rows() == min(50, n_all) and page.locator('#lb-table [aria-sort="descending"] [data-sort="xg"]').count() == 1, f'leaderboard: {n_all} players (450+ minutes), sorted by xG per 90')
+            xs = page.eval_on_selector_all('#lb-table tbody tr', "rs => rs.map(r => parseFloat(r.cells[6].textContent))")
+            check(xs == sorted(xs, reverse=True), 'really sorted, best first')
+            page.select_option('#lb-club', label='Liverpool'); page.wait_for_timeout(100)
+            clubs = page.eval_on_selector_all('#lb-table tbody tr td:nth-child(3)', 'e => e.map(x => x.textContent)')
+            check(clubs and all(c == 'LIV' for c in clubs) and page.locator('#lb-table tbody tr.lb-us').count() == len(clubs), f'club filter: only Liverpool ({len(clubs)}), highlighted')
+            page.select_option('#lb-min', '0'); page.select_option('#lb-view', 'cre'); page.wait_for_timeout(100)
+            check(page.locator('#lb-table [data-sort="kp"]').count() == 1 and page.locator('#lb-table [aria-sort="descending"] [data-sort="xa"]').count() == 1, 'creating view: xA, key passes, sorted by xA')
+            page.click('#lb-table [data-sort="kp"]')
+            kp = page.eval_on_selector_all('#lb-table tbody tr', "rs => rs.map(r => parseFloat(r.cells[7].textContent))")
+            check(kp == sorted(kp, reverse=True), 'click a heading to sort by it')
+            page.click('#lb-table [data-sort="kp"]')
+            kp2 = page.eval_on_selector_all('#lb-table tbody tr', "rs => rs.map(r => parseFloat(r.cells[7].textContent))")
+            check(kp2 == sorted(kp2), 'click again: the other way round')
+            page.select_option('#lb-mode', 'tot'); page.wait_for_timeout(100)
+            check('season totals' in page.inner_text('#lb-count') and 'mode=tot' in page.url and 'club=14' in page.url, 'season totals, and the view is kept in the address')
+            page.reload(wait_until='networkidle'); page.wait_for_selector('#lb-tools:not([hidden])')
+            check(page.input_value('#lb-mode') == 'tot' and page.input_value('#lb-club') == '14' and page.input_value('#lb-view') == 'cre', 'a shared link opens the same view')
+            page.select_option('#lb-club', ''); page.fill('#lb-q', 'wirtz'); page.wait_for_timeout(400)
+            check(rows() == 1 and 'Florian Wirtz' in page.inner_text('#lb-table'), 'find a player by name')
+            page.click('#lb-table a[href="/stats/players/florian-wirtz/"]'); page.wait_for_load_state('networkidle')
+            check(page.url.endswith('/stats/players/florian-wirtz/') and page.locator('.pz-slice').count() == 11 and page.locator('.pct-table tbody tr').count() == 11, "profile: Wirtz's pizza and percentile table (11 measures)")
+            page.focus('.pz-slice >> nth=0')
+            check(page.evaluate("document.activeElement.querySelector('title').textContent.includes('per 90 minutes')"), 'each slice can be reached with the keyboard and says what it means')
+            check(page.locator('.hp .mg-shot').count() > 0 and page.locator('.mb-chart .mb').count() == 8, 'profile: shot map and eight gameweeks match by match')
+            page.click('#mm-h ~ details summary')
+            check(page.locator('#mm-h ~ details tbody tr').count() == 8, 'the match list opens')
+            page.click('a[href^="/stats/compare/?a="]'); page.wait_for_selector('#cmp-out .rd')
+            check('Florian Wirtz' in page.input_value('#cmp-a') and page.locator('.rd .rd-poly').count() == 2 and page.locator('.cmp-table tbody tr').count() > 10, 'compare: opens with Wirtz, two radars and the numbers')
+            page.wait_for_selector('#cmp-out .hp')
+            check(page.locator('#cmp-out .hp').count() == 2, 'compare: both shot maps')
+            page.fill('#cmp-b', 'Danny Welbeck (BRI, FWD)'); page.press('#cmp-b', 'Enter'); page.wait_for_timeout(200)
+            check('welbeck' in page.inner_text('#cr-h').lower() and 'b=' in page.url and 'different positions' in page.inner_text('#cmp-out'), 'compare: pick another player (a forward v a midfielder is explained)')
+            page.fill('#cmp-b', 'Nobody Atall'); page.press('#cmp-b', 'Enter'); page.wait_for_timeout(150)
+            check(page.locator('.cmp-miss').count() == 1, "an unknown name says so")
+            page.goto(BASE + '/stats/team/', wait_until='networkidle')
+            check(page.locator('.tr-chart .mb').count() == 8 and page.locator('.hp').count() == 2 and page.locator('.xpts-table tbody tr').count() == 20 and page.locator('.xpts-table tr.us').count() == 1, 'team page: eight matches, shots for and against, the 20-team expected table')
+            check(not errs, 'no JavaScript errors on the deep stats pages', str(errs[:3]))
+            ctx.close()
+
             print('\n== Fan zone: pick your XI ==')
             ctx = fan_context(browser); page = ctx.new_page(); errs = []
             page.on('pageerror', lambda e: errs.append(str(e)))

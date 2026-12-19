@@ -289,3 +289,18 @@ node scripts/article.mjs unpublish <name>      # takes it back to a draft
 ```
 
 Each article needs a title, a summary of up to 155 characters, 250 to 2,000 words and at least two linked sources. An article with a problem is left out of the build (the deploy log says why) and the rest of the site builds as normal.
+
+## Deep stats (/stats/team/, /stats/players/, /stats/compare/)
+
+Tabs at the top of the Stats page lead to three deep-stats sections, all Premier League:
+
+- **Team** (`/stats/team/`): Liverpool's xG for and against in every match, shot maps for and against, when the goals come (every 15 minutes, against the league average), how much of each match Liverpool spend winning, drawing and losing, home and away, and **the expected table**: every team's points from the quality of their chances (each match is played out from its shots).
+- **Players** (`/stats/players/`): a page for every Liverpool player who has played in the league, with a percentile "pizza" comparing him with every Premier League player in his position (450+ minutes), his season shot map and his numbers match by match. Below the squad is a leaderboard of every Premier League player: attacking, creating, defending or goalkeeping numbers, per 90 minutes or season totals, filtered by position, club and minutes, sortable by any column. The view is kept in the address, so a link can be shared.
+- **Compare** (`/stats/compare/`): any two Premier League players side by side, with their radars, numbers per 90 minutes and shot maps.
+
+Where the numbers come from:
+
+- **Opta, through Fantasy Premier League** (free, no key): minutes, goals, assists, xG, xA, xG conceded, tackles, recoveries, clearances/blocks/interceptions, defensive actions, saves, creativity and threat, for every player, plus each Liverpool player's match-by-match numbers.
+- **ESPN's match commentary**: every Premier League shot (where it was taken, who took it, who set it up and what happened), used for the shot maps, shots, key passes, big chances and the expected table. Shot-by-shot chance quality there is Kop On's own estimate, so the team page's xG won't match Opta's exactly.
+
+Each finished match is fetched once and remembered in `stats-cache.json`; the match-by-match numbers are fetched again only when a gameweek finishes. If Fantasy Premier League is down (it is while each gameweek is being updated), the last numbers are used for up to 3 days.

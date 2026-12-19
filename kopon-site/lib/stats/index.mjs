@@ -8,6 +8,7 @@ import { buildFans } from '../fans/build.mjs';
 export { clubNorm, sameClub, findRow } from './clubs.mjs';
 import { sameClub, findRow } from './clubs.mjs';
 import { fetchFpl, fplOut } from './fpl.mjs';
+import { buildPro } from './pro-build.mjs';
 import { liveSummary } from '../live.mjs';
 import { matchTotals, shotList, momentum } from '../match.mjs';
 import { lineupFor, orderForFormation, surname } from '../fans/build.mjs';
@@ -268,6 +269,17 @@ export async function buildStats({ fetchImpl, env = {}, config, now = new Date()
       note('Fan zone (squad, line-ups, faces)', true, `${data.fans.squad.length} players, ${data.fans.rate.length} matches to rate${data.fans.lineup?.oppXI ? `, ${data.fans.lineup.opp.shortName} predicted XI` : ''}`);
     } catch (err) {
       note('Fan zone (squad, line-ups, faces)', false, err.message);
+    }
+  }
+
+  // 7. The deep stats: every Premier League player and shot (Opta numbers via FPL, shots from ESPN)
+  data.pro = null;
+  if (data.ranks?.events?.length && cache.fplPro?.players?.length && Date.parse(cache.fplPro.t) > now.getTime() - 3 * 86400000) {
+    try {
+      data.pro = await buildPro({ espn, api: E.API, fetchImpl, fpl: cache.fplPro, events: data.ranks.events, team, cache, now });
+      note('Deep stats (Opta via FPL, ESPN shots)', true, `${data.pro.players.length} players, ${data.pro.shotMatches} matches with shots, ${Math.round(data.pro.matchedShare * 100)}% of shots matched to players${data.pro.logsFailed ? `, ${data.pro.logsFailed} match logs missing` : ''}`);
+    } catch (err) {
+      note('Deep stats (Opta via FPL, ESPN shots)', false, err.message);
     }
   }
 

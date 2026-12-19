@@ -1,0 +1,241 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, readFile, readdir } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
+import { fplPlayers, fplLogs, compactShots, playerMatcher, shotsByPlayer, percentiles, matchOdds, teamSeasons } from '../lib/stats/pro.mjs';
+import { valueOf, fmt, percentilesAgainst, BY_POS, MEASURES, pctWords } from '../src/assets/pro-core.js';
+import { pizzaSvg, radarSvg, halfPitchSvg, matchBarsSvg, trendSvg, timeBarsSvg } from '../src/assets/pro-charts.js';
+import { profilePage, playersPage, teamPage, comparePage, playersJson, shotsJson, shortOf } from '../src/pro-templates.mjs';
+import { statsPage } from '../src/stats-templates.mjs';
+import { buildStats } from '../lib/stats/index.mjs';
+import { statsFetch, TEST_NOW, fplState } from './fixtures/stats-fixtures.mjs';
+import siteConfig from '../site.config.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const pl = (o) => ({ id: 1, pos: 'MID', mins: 900, g: 0, xg: 0, sh: 0, a: 0, xa: 0, kp: 0, cre: 0, thr: 0, tk: 0, rec: 0, cbi: 0, dc: 0, xgc: 0, cs: 0, sv: 0, gc: 0, ...o });
+
+// ---- Fantasy Premier League ------------------------------------------------------------------------
+test('pro: FPL players who have played, with the numbers the pages use', () => {
+  const j = { teams: [{ id: 1, name: 'Liverpool', short_name: 'LIV' }], events: [{ id: 1, finished: true }, { id: 2, finished: true }, { id: 3, finished: false }], elements: [
+    { id: 7, code: 1, first_name: 'Florian', second_name: 'Wirtz', web_name: 'Wirtz', team: 1, element_type: 3, minutes: 900, starts: 10, goals_scored: 3, assists: 7, expected_goals: '3.28', expected_assists: '3.73', tackles: 20, recoveries: 67, clearances_blocks_interceptions: 19, defensive_contribution: 106, creativity: '655.7', threat: '300.0' },
+    { id: 8, first_name: 'Not', second_name: 'Played', web_name: 'Played', team: 1, element_type: 2, minutes: 0 },
+  ] };
+  const f = fplPlayers(j);
+  assert.equal(f.gw, 2, 'the last finished gameweek');
+  assert.equal(f.players.length, 1);
+  assert.deepEqual([f.players[0].pos, f.players[0].xg, f.players[0].cre, f.players[0].dc], ['MID', 3.28, 655.7, 106]);
+  assert.throws(() => fplPlayers({}), /unexpected/);
+});
+
+test('pro: match logs are fetched once per gameweek', async () => {
+  let calls = 0;
+  const fetchImpl = async (url) => { calls++; return new Response(JSON.stringify({ history: [{ round: 1, minutes: 90, expected_goals: '0.4', goals_scored: 1 }] }), { status: url.includes('/9/') ? 500 : 200 }); };
+  const cache = {};
+  const a = await fplLogs(fetchImpl, [7, 8, 9], 5, cache);
+  assert.equal(calls, 3); assert.equal(a.failed, 1);
+  assert.deepEqual([a.logs[7][0].xg, a.logs[7][0].g, a.logs[7][0].m], [0.4, 1, 90]);
+  await fplLogs(fetchImpl, [7, 8, 9], 5, cache);
+  assert.equal(calls, 4, 'only the one that failed is asked again');
+  await fplLogs(fetchImpl, [7], 6, cache);
+  assert.equal(calls, 5, 'a new gameweek: fetched again');
+  assert.deepEqual(Object.keys(cache.p), ['7'], 'players no longer needed are forgotten');
+});
+
+// ---- shots and players ---------------------------------------------------------------------------------
+const sumOf = () => ({
+  header: { competitions: [{ date: '2026-12-02T20:00Z', competitors: [{ homeAway: 'home', score: '2', team: { id: '364', displayName: 'Liverpool', shortDisplayName: 'Liverpool', abbreviation: 'LIV' } }, { homeAway: 'away', score: '1', team: { id: '366', displayName: 'Sunderland', shortDisplayName: 'Sunderland', abbreviation: 'SUN' } }] }] },
+  keyEvents: [{ scoringPlay: true, type: { type: 'goal' }, clock: { displayValue: "9'" }, team: { id: '364' } }, { scoringPlay: true, type: { type: 'penalty---scored' }, clock: { displayValue: "80'" }, team: { id: '366' } }, { scoringPlay: true, type: { type: 'own-goal' }, clock: { displayValue: "90'+3'" }, team: { id: '364' } }, { type: { type: 'yellow-card' }, clock: { displayValue: "50'" }, team: { id: '364' } }],
+  commentary: [
+    { time: { value: 540, displayValue: "9'" }, text: 'Goal! Liverpool 1, Sunderland 0. Florian Wirtz (Liverpool) right footed shot from the right side of the box to the bottom left corner. Assisted by Víctor Muñoz.', play: { type: { type: 'goal' }, team: { displayName: 'Liverpool' }, fieldPositionX: 92.5, fieldPositionY: 36.4, participants: [{ athlete: { displayName: 'Florian Wirtz' } }, { athlete: { displayName: 'Víctor Muñoz' } }] } },
+    { time: { value: 1500, displayValue: "25'" }, text: 'Attempt saved. Mohamed Salah (Liverpool) left footed shot from very close range is saved.', play: { type: { type: 'shot-on-target' }, team: { displayName: 'Liverpool' }, fieldPositionX: 96, fieldPositionY: 50, participants: [{ athlete: { displayName: 'Mohamed Salah' } }] } },
+    { time: { value: 4800, displayValue: "80'" }, text: 'Goal! Liverpool 1, Sunderland 1. Wilson Isidor (Sunderland) converts the penalty with a right footed shot.', play: { type: { type: 'goal' }, team: { displayName: 'Sunderland' }, fieldPositionX: 88.5, fieldPositionY: 50, participants: [{ athlete: { displayName: 'Wilson Isidor' } }] } },
+  ],
+});
+
+test('pro: one match\u2019s shots and goals, small', () => {
+  const c = compactShots(sumOf());
+  assert.deepEqual([c.h.id, c.a.id, c.hs, c.as], ['364', '366', 2, 1]);
+  assert.equal(c.s.length, 3);
+  assert.deepEqual(c.s[0].slice(0, 8), [0, 9, 92.5, 36.4, 0.07, 'g', 'Florian Wirtz', 'Víctor Muñoz']);
+  assert.equal(c.s[2][9], 1, 'the penalty is marked');
+  assert.deepEqual(c.goals, [[0, 9], [1, 80], [0, 90.3]], 'goals with their minute, the own goal too, not the card');
+  assert.equal(compactShots({}), null);
+});
+
+const FPLX = {
+  teams: [{ id: 14, name: 'Liverpool', short: 'LIV' }, { id: 20, name: 'Sunderland', short: 'SUN' }, { id: 1, name: 'Arsenal', short: 'ARS' }],
+  players: [
+    pl({ id: 7, team: 14, first: 'Florian', second: 'Wirtz', web: 'Wirtz' }),
+    pl({ id: 8, team: 14, first: 'Mohamed', second: 'Salah', web: 'M.Salah' }),
+    pl({ id: 9, team: 14, first: 'Víctor', second: 'Muñoz', web: 'Muñoz' }),
+    pl({ id: 30, team: 20, first: 'Wilson', second: 'Isidor', web: 'Isidor' }),
+    pl({ id: 40, team: 1, first: 'Ben', second: 'Wirtz', web: 'B.Wirtz' }),
+  ],
+};
+test('pro: ESPN names are matched to FPL players by club and name', () => {
+  const find = playerMatcher(FPLX);
+  const LIV = { id: '364', name: 'Liverpool', short: 'Liverpool', abbr: 'LIV' }, ARS = { id: '359', name: 'Arsenal', short: 'Arsenal', abbr: 'ARS' };
+  assert.equal(find(LIV, 'Florian Wirtz').id, 7);
+  assert.equal(find(LIV, 'Mohamed Salah').id, 8, "FPL's short name M.Salah");
+  assert.equal(find(LIV, 'Victor Munoz').id, 9, 'accents ignored');
+  assert.equal(find(ARS, 'Florian Wirtz')?.id ?? 40, 40, 'same surname at another club is not mixed up with ours');
+  assert.equal(find(LIV, 'Somebody Else'), null);
+  const sp = shotsByPlayer(FPLX, [{ id: 'm1', ...compactShots(sumOf()) }]);
+  assert.equal(sp.matched, 3); assert.equal(sp.total, 3);
+  assert.deepEqual([sp.byId.get(7).sh, sp.byId.get(7).sot, sp.byId.get(7).box], [1, 1, 1]);
+  assert.equal(sp.byId.get(9).kp, 1, 'Muñoz set it up: a key pass');
+  assert.equal(sp.byId.get(30).bc, 0, "a penalty isn't counted as a big chance");
+});
+
+// ---- percentiles --------------------------------------------------------------------------------------
+test('pro: percentiles per 90 within a position, ties halved, lower-is-better turned round', () => {
+  const ps = [pl({ id: 1, g: 10 }), pl({ id: 2, g: 5 }), pl({ id: 3, g: 5 }), pl({ id: 4, g: 0 }), pl({ id: 5, g: 9, mins: 100 }), pl({ id: 6, pos: 'FWD', g: 50 })];
+  const P = percentilesAgainst(ps, 'MID', ['g', 'xgc']);
+  assert.equal(P.size, 4, 'only 450+ minutes and the same position count');
+  assert.equal(P.of(ps[0]).g, 88); // beats 3 of 4, ties itself: (3 + 0.5)/4
+  assert.equal(P.of(ps[1]).g, 50);
+  assert.equal(P.of(ps[3]).g, 13);
+  assert.equal(P.of(ps[4]).g, 100, 'a small-minutes player can still be placed (per 90: 8.1)');
+  const Q = percentilesAgainst([pl({ id: 1, xgc: 5 }), pl({ id: 2, xgc: 15 })], 'MID', ['xgc']);
+  assert.ok(Q.of(pl({ xgc: 5 })).xgc > Q.of(pl({ xgc: 15 })).xgc, 'fewer xG conceded is better');
+  assert.equal(valueOf('g', pl({ g: 3, mins: 0 })), null, 'no minutes, no per-90');
+  assert.equal(fmt('svp', 73.4), '73%'); assert.equal(fmt('xg', null), '–');
+  assert.equal(pctWords(95), 'elite'); assert.equal(pctWords(10), 'poor');
+  for (const keys of Object.values(BY_POS)) for (const k of keys) assert.ok(MEASURES.some((m) => m[0] === k), k);
+  const all = percentiles(ps);
+  assert.equal(all.pool.MID, 4);
+  assert.deepEqual(Object.keys(all.of(1)), BY_POS.MID);
+});
+
+// ---- expected points and team seasons ------------------------------------------------------------------------
+test('pro: match odds from the shots', () => {
+  const o = matchOdds([0.5, 0.5], [0.5, 0.5]);
+  assert.ok(Math.abs(o.w + o.d + o.l - 1) < 1e-9);
+  assert.ok(Math.abs(o.w - o.l) < 1e-9, 'level chances: level odds');
+  assert.deepEqual(matchOdds([], []), { w: 0, d: 1, l: 0 });
+  assert.ok(matchOdds([0.8, 0.6, 0.4], [0.05]).w > 0.8);
+});
+
+test('pro: team seasons: points, expected points, goals by time and time spent ahead', () => {
+  const m = { id: 'm1', ...compactShots(sumOf()) };
+  const T = teamSeasons([m]);
+  const liv = T.find((t) => t.id === '364'), sun = T.find((t) => t.id === '366');
+  assert.deepEqual([liv.pts, liv.W, sun.pts, sun.L], [3, 1, 0, 1]);
+  assert.ok(liv.xpts > 0 && liv.xpts < 3 && Math.abs(liv.xpts + sun.xpts - (3 - matchOdds([0.07, 0.35], [0.76]).d)) < 0.11);
+  assert.deepEqual(liv.gfBy, [1, 0, 0, 0, 0, 0, 1]);
+  assert.deepEqual(sun.gfBy, [0, 0, 0, 0, 0, 1, 0]);
+  const t = liv.state;
+  assert.ok(Math.abs(t.lead + t.draw + t.trail - 90) < 1e-6, 'every minute counted once');
+  assert.deepEqual([Math.round(t.draw), Math.round(t.lead)], [19, 71]); // 0–9 and 80–90 level, 9–80 ahead
+  assert.equal(liv.pos, 1); assert.equal(sun.xpos, 1, 'Sunderland had the better chances (a penalty)');
+});
+
+// ---- drawings ----------------------------------------------------------------------------------------------
+test('pro: the drawings are well formed, labelled, and escape names', () => {
+  const p = pl({ g: 3, xg: 3.2, sh: 30, a: 7, xa: 3.7, kp: 47, cre: 650, tk: 20, rec: 67, cbi: 19, dc: 106 });
+  const pct = { g: 68, xg: 72, sh: 80, a: 97, xa: 96, kp: 100, cre: 97, tk: 34, rec: 66, cbi: 30, dc: null };
+  const svgs = [
+    pizzaSvg(p, pct, BY_POS.MID, { label: '<b>mids</b>' }),
+    radarSvg(BY_POS.MID, pct, { ...pct, g: 10 }, { nameA: 'A <x>', nameB: 'B' }),
+    halfPitchSvg([[92, 36, 0.4, 'g', 0, 0, 9, 'm1'], [80, 50, 0.05, 'm', 1, 0, 30, 'm1'], [null, null, 0.1, 's', 0, 0, 40, 'm1']], { info: () => '<i>v Sunderland</i>' }),
+    matchBarsSvg([{ label: 'v SUN', opp: 'SUN', home: true, m: 90, xg: 0.4, xa: 0.2, g: 1, a: 1 }, { label: 'at ARS', opp: 'ARS', home: false, m: 0, xg: 0, xa: 0, g: 0, a: 0 }]),
+    trendSvg([{ opp: 'Sunderland', oppAbbr: 'SUN', home: true, gf: 2, ga: 1, xgf: 1.8, xga: 0.9, win: 0.6 }]),
+    timeBarsSvg([1, 0, 0, 2, 0, 1, 0], [0, 1, 0, 0, 1, 0, 0], { avgF: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.2], avgA: [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.2] }),
+  ];
+  for (const s of svgs) {
+    assert.match(s, /<svg[^>]*role="img" aria-label="[^"]+"/);
+    assert.equal((s.match(/<svg/g) || []).length, (s.match(/<\/svg>/g) || []).length);
+    assert.doesNotMatch(s, /NaN|undefined|Infinity|<b>|<x>|<i>/);
+  }
+  assert.equal((svgs[0].match(/class="pz-slice /g) || []).length, BY_POS.MID.length, 'one slice per measure');
+  assert.equal((svgs[2].match(/class="mg-shot /g) || []).length, 2, 'a shot without a position is left off the map');
+  assert.match(svgs[2], /mg-shot mg-us mg-goal/);
+  assert.equal(matchBarsSvg([]), '');
+});
+
+// ---- the stats build and the pages ---------------------------------------------------------------------------------
+const run = (cache = {}, now = TEST_NOW) => buildStats({ fetchImpl: statsFetch(), env: {}, config: siteConfig, now, cache });
+const ctxOf = (data) => ({ config: { ...siteConfig, siteUrl: 'https://koponpodcast.com' }, assets: new Proxy({}, { get: (_, k) => `/assets/${String(k)}` }), comments: { provider: 'none' }, stats: data, builtAt: TEST_NOW, features: [] });
+
+test('pro: the stats build gathers the deep stats, and remembers them', async () => {
+  const { data, cache } = await run();
+  const P = data.pro;
+  assert.ok(P, data.sources.map((s) => `${s.name}: ${s.detail}`).join('\n'));
+  assert.equal(P.gw, 8);
+  assert.ok(P.players.length >= 28);
+  const ours = P.players.filter((p) => p.team === P.lfcTeam);
+  assert.ok(ours.length >= 14 && ours.every((p) => p.slug), 'every Liverpool player gets a page');
+  assert.equal(new Set(ours.map((p) => p.slug)).size, ours.length, 'addresses are unique');
+  assert.ok(ours.some((p) => p.sh > 0), 'shots matched from the commentary');
+  assert.ok(Object.keys(P.logs).length === ours.length && Object.values(P.logs).every((l) => l.length === 8), 'eight gameweeks of logs each');
+  assert.equal(P.seasons.length, 20);
+  assert.ok(P.usFor.length > 0 && P.usAgainst.length > 0);
+  // a second build fetches no match summaries or logs again
+  const made = [];
+  const f = statsFetch();
+  await buildStats({ fetchImpl: async (u, i) => { made.push(String(u)); return f(u, i); }, env: {}, config: siteConfig, now: TEST_NOW, cache: JSON.parse(JSON.stringify(cache)) });
+  assert.equal(made.filter((u) => u.includes('element-summary')).length, 0);
+});
+
+test('pro: when FPL is down, the last numbers (up to 3 days old) are used', async () => {
+  const { cache } = await run();
+  fplState.mode = 'down';
+  try {
+    const { data } = await run(JSON.parse(JSON.stringify(cache)), new Date(TEST_NOW.getTime() + 86400000));
+    assert.ok(data.pro?.players.length, 'kept');
+    const { data: old } = await run(JSON.parse(JSON.stringify(cache)), new Date(TEST_NOW.getTime() + 4 * 86400000));
+    assert.equal(old.pro, null, 'too old: left out');
+  } finally { fplState.mode = 'ok'; }
+});
+
+test('pro: the pages', async () => {
+  const { data } = await run();
+  const ctx = ctxOf(data);
+  const P = data.pro;
+  const wirtz = P.players.find((p) => p.slug === 'florian-wirtz');
+  const keeper = P.players.find((p) => p.team === P.lfcTeam && p.pos === 'GK' && p.mins >= 450);
+  for (const [name, html] of [['profile', profilePage(ctx, wirtz)], ['keeper', profilePage(ctx, keeper)], ['players', playersPage(ctx)], ['team', teamPage(ctx)], ['compare', comparePage(ctx)], ['stats', statsPage(ctx)]]) {
+    assert.doesNotMatch(html, /undefined|NaN|\[object Object\]|Infinity/, name);
+    assert.match(html, /<nav class="pro-nav"/, name);
+  }
+  const prof = profilePage(ctx, wirtz);
+  assert.match(prof, /<link rel="canonical" href="https:\/\/koponpodcast.com\/stats\/players\/florian-wirtz\/">/);
+  assert.match(prof, /Compared with every Premier League midfielder/);
+  assert.equal((prof.match(/class="pz-slice /g) || []).length, BY_POS.MID.length);
+  assert.match(prof, /Shot map[\s\S]*Match by match/);
+  assert.match(prof, /href="\/stats\/compare\/\?a=\d+"/);
+  assert.match(profilePage(ctx, keeper), /Goals prevented/);
+  const team = teamPage(ctx);
+  assert.match(team, /The expected table/);
+  assert.equal((team.match(/<tr( class="us")?><td>\d+<\/td><th scope="row">/g) || []).length, 20, 'all 20 teams');
+  assert.equal((team.match(/<tr class="us">/g) || []).length, 1, 'Liverpool highlighted once');
+  const players = playersPage(ctx);
+  assert.match(players, /\/assets\/leaders\.js/);
+  assert.match(players, /href="\/stats\/players\/florian-wirtz\/"/);
+  assert.match(comparePage(ctx), /\/assets\/compare\.js[\s\S]*|id="cmp-data"/);
+  assert.match(statsPage(ctx), /id="deep-h"[\s\S]*href="\/stats\/team\/"/);
+  // the data files
+  const J = JSON.parse(playersJson(P));
+  assert.equal(J.rows.length, P.players.length);
+  assert.equal(J.rows[0].length, J.keys.length);
+  const S = JSON.parse(shotsJson(P));
+  assert.ok(Object.keys(S.shots).length > 0 && Object.keys(S.matches).length > 0);
+  assert.equal(shortOf({ web: 'A.Becker', name: 'Alisson Becker' }), 'Alisson', 'the known-as list in site.config.mjs');
+  assert.equal(shortOf({ web: 'M.Salah', name: 'Mohamed Salah' }), 'Salah', "FPL's initial-dot names become the surname");
+  assert.equal(shortOf({ web: 'Wirtz', name: 'Florian Wirtz' }), 'Wirtz');
+});
+
+test('pro: the built site has the pages, the data files and the sitemap entries', async () => {
+  const out = await mkdtemp(join(tmpdir(), 'kopon-pro-'));
+  execFileSync(process.execPath, [join(here, 'build-fixture-site.mjs'), '--out', out], { encoding: 'utf8', stdio: 'pipe' });
+  const dirs = await readdir(join(out, 'stats/players'));
+  assert.ok(dirs.includes('index.html') && dirs.includes('florian-wirtz'), dirs.join());
+  for (const f of ['stats/team/index.html', 'stats/compare/index.html', 'data/players.json', 'data/shots.json', 'assets/leaders.js', 'assets/compare.js', 'assets/pro-core.js', 'assets/pro-charts.js']) await readFile(join(out, f));
+  const sm = await readFile(join(out, 'sitemap.xml'), 'utf8');
+  for (const p of ['/stats/team/', '/stats/players/', '/stats/compare/', '/stats/players/florian-wirtz/']) assert.ok(sm.includes(p), p);
+  const js = await readFile(join(out, 'assets/compare.js'), 'utf8');
+  assert.match(js, /from '\/assets\/pro-charts\.js\?v=[0-9a-f]{10}'/);
+});
