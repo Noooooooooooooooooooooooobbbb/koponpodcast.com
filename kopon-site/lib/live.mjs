@@ -195,21 +195,51 @@ export function plTeamLists(fix, home, away, events = []) {
   return out;
 }
 
-/** The Premier League's line-ups for ESPN's match `ev` (null if it isn't a Premier League match or there are none yet) */
-export async function plLineups({ fetchImpl = globalThis.fetch, ev, home, away, events = [], signal = null }) {
+/** The Premier League's own record of ESPN's match `ev` (null if it isn't a Premier League match) */
+export async function plFixtureFor({ fetchImpl = globalThis.fetch, ev, home, away, signal = null }) {
   if (!/premier league/i.test(`${ev?.league || ''}`) && !/eng\.1/.test(`${ev?.leagueSlug || ''}`)) return null;
   let id = plFixture?.espnId === ev.id ? plFixture.id : null;
   if (!id) {
-    const j = await plJson(fetchImpl, `${PL_API}/fixtures?comps=1&page=0&pageSize=40&sort=asc&statuses=U,L`, signal);
     const k = Date.parse(ev.date);
-    const f = (j?.content || []).find((x) => Math.abs((x.kickoff?.millis || 0) - k) <= 3 * 3600e3
+    const hit = (j) => (j?.content || []).find((x) => Math.abs((x.kickoff?.millis || 0) - k) <= 3 * 3600e3
       && (x.teams || []).some((t) => sameClub(t.team?.name, home.name)) && (x.teams || []).some((t) => sameClub(t.team?.name, away.name)));
+    // upcoming and live matches first; a finished one is among the most recent results
+    let f = hit(await plJson(fetchImpl, `${PL_API}/fixtures?comps=1&page=0&pageSize=40&sort=asc&statuses=U,L`, signal));
+    if (!f && Date.now() > k) f = hit(await plJson(fetchImpl, `${PL_API}/fixtures?comps=1&page=0&pageSize=40&sort=desc&statuses=C`, signal));
     if (!f) return null;
     id = Math.round(f.id); plFixture = { espnId: ev.id, id };
   }
-  const fix = await plJson(fetchImpl, `${PL_API}/fixtures/${id}?altIds=true`, signal);
+  return plJson(fetchImpl, `${PL_API}/fixtures/${id}?altIds=true`, signal);
+}
+
+/** The Premier League's line-ups for ESPN's match `ev` (null if it isn't a Premier League match or there are none yet) */
+export async function plLineups({ fetchImpl = globalThis.fetch, ev, home, away, events = [], signal = null }) {
+  const fix = await plFixtureFor({ fetchImpl, ev, home, away, signal });
+  if (!fix) return null;
   const L = plTeamLists(fix, home, away, events);
   return L.home || L.away ? L : null;
+}
+
+// Each line-up player's Opta code, from the Premier League's team lists, matched by name
+// (ESPN's line-ups have no Opta codes). Opta codes open a player's full match stats.
+const foldName = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim();
+export function addOptaCodes(lineups, fix, home, away) {
+  const pl = plTeamLists(fix, home, away, []);
+  for (const side of ['home', 'away']) {
+    const ours = lineups?.[side], theirs = pl?.[side];
+    if (!ours || !theirs) continue;
+    const pool = [...theirs.xi, ...theirs.subs].filter((p) => p.opta);
+    for (const p of [...(ours.xi || []), ...(ours.subs || [])]) {
+      if (p.opta) continue;
+      const f = foldName(p.name), w = f.split(' '), last = w[w.length - 1];
+      const exact = pool.filter((q) => foldName(q.name) === f);
+      const near = exact.length ? exact : pool.filter((q) => { const k = foldName(q.name).split(' '); return k.includes(last) && k[0][0] === w[0]?.[0]; });
+      const byNum = near.length > 1 ? near.filter((q) => q.num && q.num === p.num) : near;
+      if (byNum.length === 1) p.opta = byNum[0].opta;
+      else if (!near.length && p.num) { const n = pool.filter((q) => q.num === p.num); if (n.length === 1 && foldName(n[0].name).split(' ').includes(last)) p.opta = n[0].opta; }
+    }
+  }
+  return lineups;
 }
 
 /** ESPN's match summary → what the live page shows */
@@ -306,13 +336,20 @@ export async function liveNow({ fetchImpl = globalThis.fetch, teamId = '364', no
   }
   const sum = await E.summary(espn, ev);
   const out = liveSummary(sum, ev);
-  // no line-ups from ESPN yet: try the Premier League's (a failure there never stops the live page)
-  if (out.state !== 'post' && (!out.lineups.home || !out.lineups.away)) {
-    try {
-      const pl = await plLineups({ fetchImpl, ev, home: out.home, away: out.away, events: out.events, signal });
-      if (pl) out.lineups = { home: out.lineups.home || pl.home, away: out.lineups.away || pl.away };
-    } catch { /* ESPN's answer stands */ }
-  }
+  // the Premier League's own record of the match: line-ups if ESPN has none yet, each player's
+  // Opta code, and the match's Opta number for the player pop-up (a failure here never stops the page)
+  try {
+    const fix = await plFixtureFor({ fetchImpl, ev, home: out.home, away: out.away, signal });
+    if (fix) {
+      const om = String(fix.altIds?.opta || '').replace(/^g/, '');
+      if (/^\d+$/.test(om)) out.optaMatch = om;
+      if (out.state !== 'post' && (!out.lineups.home || !out.lineups.away)) {
+        const pl = plTeamLists(fix, out.home, out.away, out.events);
+        out.lineups = { home: out.lineups.home || pl.home, away: out.lineups.away || pl.away };
+      }
+      addOptaCodes(out.lineups, fix, out.home, out.away);
+    }
+  } catch { /* ESPN's answer stands */ }
   out.updated = now.toISOString();
   // a finished match stops being "the" match after 4 hours
   if (out.state === 'post' && now.getTime() - Date.parse(ev.date) > WINDOW.after) picked = null;

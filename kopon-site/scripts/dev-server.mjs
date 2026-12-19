@@ -62,6 +62,7 @@ const editorFn = (await import(pathToFileURL(join(ROOT, 'netlify/functions/edito
 process.env.KOPON_STORE_DIR ||= join(ROOT, '.fans-store'); // votes go in a local folder, not Netlify
 const fansFn = (await import(pathToFileURL(join(ROOT, 'netlify/functions/fans.mjs')).href)).default;
 const { handleLive } = await import(pathToFileURL(join(ROOT, 'netlify/functions/live.mjs')).href);
+const { handlePlayerMatch } = await import(pathToFileURL(join(ROOT, 'netlify/functions/player-match.mjs')).href);
 // with --fixtures, the live match is a replay of a real match (test/fixtures/live-fixtures.mjs)
 const liveFixture = flag('--fixtures') ? await import(pathToFileURL(join(ROOT, 'test/fixtures/live-fixtures.mjs')).href) : null;
 const nowish = () => (process.env.KOPON_NOW ? new Date(process.env.KOPON_NOW) : new Date());
@@ -102,6 +103,10 @@ const server = createServer(async (req, res) => {
       const r = await editorFn(new Request(url, { method: req.method, headers: { 'Content-Type': 'application/json', 'x-forwarded-for': req.headers['x-forwarded-for'] || req.socket.remoteAddress || '' }, body: req.method === 'POST' ? Buffer.concat(chunks) : undefined }), null);
       res.writeHead(r.status, Object.fromEntries(r.headers));
       return res.end(await r.text());
+    }
+    if (url.pathname === '/api/player-match') {
+      const r = await handlePlayerMatch(new Request(url), liveFixture ? { fetchImpl: liveFixture.liveFetch(nowish) } : {});
+      res.writeHead(r.status, { 'content-type': 'application/json; charset=utf-8' }); res.end(await r.text()); return;
     }
     if (url.pathname === '/api/live') {
       const { _resetLiveCache } = await import(pathToFileURL(join(ROOT, 'lib/live.mjs')).href);

@@ -280,7 +280,7 @@ function plFixture() {
   const us = [p(1, 'Alisson Becker', 1, 116535), p(2, 'Conor Bradley', 12, 2), p(3, 'Ibrahima Konaté', 5, 3), p(4, 'Virgil van Dijk', 4, 4), p(5, 'Milos Kerkez', 6, 5), p(6, 'Ryan Gravenberch', 38, 6), p(7, 'Alexis Mac Allister', 10, 7), p(8, 'Mohamed Salah', 11, 8), p(9, 'Florian Wirtz', 7, 9), p(10, 'Cody Gakpo', 18, 10), p(11, 'Alexander Isak', 9, 11)];
   const them = us.map((x, i) => ({ ...x, id: 100 + i, name: { display: `Arsenal Player ${i + 1}` }, altIds: { opta: `p${900 + i}` } }));
   return {
-    id: 129001, teams: [{ team: { id: 10, name: 'Liverpool', shortName: 'Liverpool' } }, { team: { id: 1, name: 'Arsenal', shortName: 'Arsenal' } }],
+    id: 129001, altIds: { opta: 'g2645351' }, teams: [{ team: { id: 10, name: 'Liverpool', shortName: 'Liverpool' } }, { team: { id: 1, name: 'Arsenal', shortName: 'Arsenal' } }],
     teamLists: [
       // a row of the formation is listed right to left, keeper first
       { teamId: 10, lineup: us.slice().reverse(), substitutes: [p(20, 'Joe Gomez', 2, 20), p(21, 'Federico Chiesa', 14, 21)], formation: { label: '4-2-3-1', players: [[1], [2, 3, 4, 5], [6, 7], [8, 9, 10], [11]] } },
@@ -334,17 +334,21 @@ test('live: ESPN\'s line-ups win once it has them; the Premier League being down
   let f = plFetch(() => now, { espnLineups: true });
   let d = await liveNow({ fetchImpl: f, now });
   assert.ok(d.lineups.home && !d.lineups.home.from, 'from ESPN');
-  assert.equal(f.urls.filter((u) => /pulselive/.test(u)).length, 0, 'the Premier League is not asked');
+  // but each player gets his Opta code from the Premier League's team lists (by name), for his match stats
+  const code = (n) => [...d.lineups.home.xi, ...d.lineups.home.subs].find((p) => p.name === n)?.opta;
+  assert.deepEqual([code('Alisson Becker'), code('Virgil van Dijk'), code('Florian Wirtz'), code('Alexander Isak')], ['116535', '4', '9', '11']);
+  assert.equal(code('Wataru Endo'), undefined, 'nobody gets someone else\'s code');
+  assert.equal(d.optaMatch, '2645351');
   _resetLiveCache();
   f = plFetch(() => now, { pl: false });
   d = await liveNow({ fetchImpl: f, now });
   assert.equal(d.state, 'pre'); assert.deepEqual([d.lineups.home, d.lineups.away], [null, null]);
-  // after the match nobody needs the Premier League's line-ups
   _resetLiveCache();
   const late = new Date(LIVE_KICKOFF + 130 * MIN);
-  f = plFetch(() => late);
+  f = plFetch(() => late, { espnLineups: true });
   d = await liveNow({ fetchImpl: f, now: late });
-  assert.equal(d.state, 'post'); assert.equal(f.urls.filter((u) => /pulselive/.test(u)).length, 0);
+  // after the match the line-ups stay ESPN's, but the codes are still there for the player pop-up
+  assert.equal(d.state, 'post'); assert.ok(!d.lineups.home.from); assert.equal(d.optaMatch, '2645351'); assert.equal(d.lineups.home.xi.find((p) => p.name === 'Florian Wirtz').opta, '9');
 });
 
 test('live stats: xG, big chances and shots in the box from the commentary; the better side of each', () => {
@@ -391,4 +395,39 @@ test('live stats: club colours readable on the dark page and never two alike', a
   // both red and no usable second colour: a neutral blue
   const lx = teamInks({ color: '#d11317' }, { color: '#c8102e', alt: '#b00000' });
   assert.ok(!/^#[c-f]/.test(lx.away) || lx.away === '#7fb2ff', lx.away);
+});
+
+
+test('player match stats: grouped into attack, passing, defending, running with the ball (and keeping for keepers)', async () => {
+  const { groupStats, playerMatch } = await import('../lib/playermatch.mjs');
+  const { handlePlayerMatch } = await import('../netlify/functions/player-match.mjs');
+  const st = { minsPlayed: 77, goals: 0, totalScoringAtt: 4, ontargetScoringAtt: 3, attemptsIbox: 4, bigChanceMissed: 1, touchesInOppBox: 8, accuratePass: 6, totalPass: 12, totalAttAssist: 0, goalAssist: 0, expectedAssists: 0.0123, bigChanceCreated: 0, successfulFinalThirdPasses: 3, totalFinalThirdPasses: 8, wonTackle: 0, totalTackle: 0, interception: 0, totalClearance: 0, ballRecovery: 1, duelWon: 1, duelLost: 5, aerialWon: 0, aerialLost: 2, fouls: 0, touches: 21, wonContest: 1, totalContest: 2, finalThirdEntries: 1, penAreaEntries: 3, wasFouled: 1, dispossessed: 1, possLostAll: 10, hitWoodwork: 0, totalCross: 0, accurateCross: 0 };
+  const G = groupStats(st, { position: 'Forward' });
+  assert.deepEqual(G.groups.map((g) => g.key), ['attack', 'passing', 'defence', 'running']);
+  const item = (g, l) => G.groups.find((x) => x.key === g).items.find((i) => i.label === l);
+  assert.deepEqual([item('attack', 'Shots on target').v, item('attack', 'Shots on target').of, item('attack', 'Shots on target').pct], [3, 4, 75]);
+  assert.deepEqual([item('passing', 'Passes completed').v, item('passing', 'Passes completed').of, item('passing', 'Passes completed').pct], [6, 12, 50]);
+  assert.equal(item('passing', 'Expected assists (xA)').v, 0.01);
+  assert.deepEqual([item('defence', 'Duels won').v, item('defence', 'Duels won').of], [1, 6], 'duels: won out of won + lost');
+  assert.equal(item('attack', 'Hit the woodwork'), undefined, 'rare ones only when they happened');
+  assert.equal(item('passing', 'Crosses completed'), undefined);
+  assert.equal(G.mins, 77);
+  // a keeper gets goalkeeping first
+  const K = groupStats({ saves: 3, goalsConceded: 1, goodHighClaim: 2, touches: 30 }, { position: 'Goalkeeper' });
+  assert.equal(K.groups[0].key, 'keeping'); assert.ok(K.keeper);
+  // the service: only numbers, and a clear answer when there's nothing yet
+  assert.equal((await playerMatch({ m: '12; rm', p: '1' })).status, 400);
+  const calls = [];
+  const fake = async (u) => { calls.push(String(u)); return /\/players\/219168\//.test(String(u)) ? Response.json({ playerMetadata: { name: 'Alexander Isak', position: 'Forward' }, stats: st }) : new Response('{}', { status: 400 }); };
+  let r = await handlePlayerMatch(new Request('http://x/api/player-match?m=2645351&p=219168'), { fetchImpl: fake });
+  const j = await r.json();
+  assert.equal(r.status, 200); assert.equal(j.player, 'Alexander Isak'); assert.equal(j.groups.length, 4);
+  assert.match(calls[0], /^https:\/\/sdp-prem-prod\.premier-league-prod\.pulselive\.com\/api\/v1\/matches\/2645351\/players\/219168\/stats$/);
+  assert.match(r.headers.get('netlify-cdn-cache-control'), /s-maxage=30/);
+  r = await handlePlayerMatch(new Request('http://x/api/player-match?m=2645351&p=1'), { fetchImpl: fake });
+  assert.equal(r.status, 404);
+  r = await handlePlayerMatch(new Request('http://x/api/player-match?m=abc&p=1'), { fetchImpl: fake });
+  assert.equal(r.status, 400);
+  r = await handlePlayerMatch(new Request('http://x/api/player-match?m=1&p=1'), { fetchImpl: async () => { throw new Error('down'); } });
+  assert.equal(r.status, 502);
 });

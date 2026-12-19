@@ -82,6 +82,7 @@ export async function openPlayer(who, el = null) {
   const p = findPlayer(D, who);
   if (!p) {
     body.innerHTML = `${head(null)}${thisMatch(who)}<p class="fine">No Premier League numbers for ${esc(who.name)} this season${who.team === 'opp' && who.pl === false ? ': his club isn\u2019t in the Premier League' : ' (he hasn\u2019t played in the league yet)'}.</p>`;
+    fillMatch(who, body);
     return;
   }
   const opts = D.players.slice().sort((x, y) => y.mins - x.mins).map((x) => `<option value="${esc(label(x))}"></option>`).join('');
@@ -90,6 +91,7 @@ export async function openPlayer(who, el = null) {
 <div class="pc-row"><input id="pc-b" list="pc-list" placeholder="Start typing a name" enterkeyhint="go"><button type="submit" class="btn btn-sm">Compare</button></div><datalist id="pc-list">${opts}</datalist>
 <p class="fine pc-miss" id="pc-miss" hidden></p></form>
 ${p.slug ? `<p class="pc-links"><a href="/stats/players/${esc(p.slug)}/">${esc(p.name)}'s full profile →</a></p>` : ''}`;
+  fillMatch(who, body);
   const form = body.querySelector('#pc-form'), input = body.querySelector('#pc-b'), miss = body.querySelector('#pc-miss');
   const pick = (text) => {
     const t = fold(text);
@@ -110,14 +112,44 @@ ${p.slug ? `<p class="pc-links"><a href="/stats/players/${esc(p.slug)}/">${esc(p
   input.addEventListener('change', () => { if (pick(input.value) && D.players.some((x) => label(x) === input.value)) go(); });
 }
 
-// his numbers in the match being played, when there are any
-function thisMatch(who) {
-  const st = who.st;
-  if (!st) return '';
+// his numbers in the match being played: the Premier League's full set (Opta's) when we have his
+// code, grouped into attack, passing, defending and running with the ball; otherwise ESPN's basics
+const ICONS = { attack: '⚽', passing: '🎯', defence: '🛡️', running: '🏃', keeping: '🧤' };
+function basicTiles(who) {
+  const st = who.st || {};
   const two = (v) => Number(v || 0).toFixed(2);
   const items = [['Minutes', who.mins ?? '–'], ['Goals', st.g ?? 0], ['Assists', st.a ?? 0], ['Shots', `${st.sh ?? 0}/${st.sot ?? 0}`], ['xG', two(st.xg)], ['Key passes', st.kp ?? 0], ['xA', two(st.xa)], ['Fouls', `${st.fc ?? 0}/${st.fs ?? 0}`]];
   if (st.sv != null) items.push(['Saves', st.sv]);
-  return `<section class="pc-now" aria-label="This match"><h3 class="h3">This match${who.vs ? ` v ${esc(who.vs)}` : ''}</h3><div class="pc-tiles pc-tiles-now">${items.map(([l, v]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div><p class="fine">Shots: total/on target. Fouls: committed/won.</p></section><h3 class="h3 pc-season">This season</h3>`;
+  return `<div class="pc-tiles pc-tiles-now">${items.map(([l, v]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div><p class="fine">Shots: total/on target. Fouls: committed/won.</p>`;
+}
+function fullStats(who, S) {
+  const xg = who.st?.xg;
+  const groups = S.groups.map((g) => {
+    const items = g.key === 'attack' && xg != null ? [g.items[0], g.items[1], { label: 'Expected goals (xG)', v: xg, dp: 2, hint: "Kop On's own measure of how good his chances were" }, ...g.items.slice(2)] : g.items;
+    return `<section class="ms-grp ms-grp-${esc(g.key)}" aria-label="${esc(g.title)}"><h4 class="ms-gh"><span aria-hidden="true">${ICONS[g.key] || ''}</span> ${esc(g.title)}</h4><div class="ms-grid">${items.map((x) => {
+      const v = x.dp ? Number(x.v).toFixed(x.dp) : String(x.v);
+      return `<div class="ms-t" title="${esc(x.hint || '')}"><b>${esc(v)}${x.of != null ? `<small>/${esc(x.of)}</small>` : ''}</b><span>${esc(x.label)}</span>${x.pct != null && x.of ? `<span class="ms-pr"><i class="ms-pc" style="--w:${x.pct}%"></i><em>${x.pct}%</em></span>` : ''}</div>`;
+    }).join('')}</div></section>`;
+  }).join('');
+  return `<p class="fine ms-mins">${S.mins != null ? `${esc(S.mins)} minutes played` : ''}${who.live ? ' · updates as the match goes on' : ''}</p>${groups}
+<p class="fine">From the Premier League's match data (Opta), except xG. Running data (distance covered, sprints) isn't published, so "running" here is running with the ball. Hover or long-press a number to see what it means.</p>`;
+}
+function thisMatch(who) {
+  if (!who.st && !(who.optaMatch && who.opta)) return '';
+  const body = who.optaMatch && who.opta ? '<div id="pc-match"><p class="fine">Loading his match numbers…</p></div>' : basicTiles(who);
+  return `<section class="pc-now" aria-label="This match"><h3 class="h3">This match${who.vs ? ` v ${esc(who.vs)}` : ''}</h3>${body}</section><h3 class="h3 pc-season">This season</h3>`;
+}
+async function fillMatch(who, body) {
+  const box = body.querySelector('#pc-match');
+  if (!box) return;
+  try {
+    const r = await fetch(`/api/player-match?m=${encodeURIComponent(who.optaMatch)}&p=${encodeURIComponent(who.opta)}`, { headers: { Accept: 'application/json' } });
+    const S = r.ok ? await r.json() : null;
+    if (!body.isConnected || body.querySelector('#pc-match') !== box) return;
+    box.innerHTML = S?.groups?.length ? fullStats(who, S) : (who.st ? basicTiles(who) : '<p class="fine">No match numbers for him yet.</p>');
+  } catch {
+    if (body.querySelector('#pc-match') === box) box.innerHTML = who.st ? basicTiles(who) : '<p class="fine">His match numbers can’t be loaded just now.</p>';
+  }
 }
 
 function seasonWord() {

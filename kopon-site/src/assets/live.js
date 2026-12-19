@@ -153,6 +153,7 @@ ${lu.subs?.length ? `<h3 class="h3">Substitutes</h3><ul class="lv-list">${list(l
       name: p.name, opta: p.opta || '', num: p.num, abbr: club.abbr || '', club: club.short || club.name || '',
       photo: sq?.photo || '', team, pl: /premier league/i.test(m.comp || '') ? true : null,
       st: p.st || null, vs: (sd === 'home' ? m.away : m.home).short || '', mins: p.st ? minsOf(m, p, k === 'xi') : null,
+      optaMatch: m.optaMatch || '', live: m.state === 'in',
     }, el)).catch(() => {});
   }
   for (const box of [$('lv-lineups'), $('lv-players')]) {

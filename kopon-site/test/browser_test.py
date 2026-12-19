@@ -1100,6 +1100,27 @@ def main():
                 page.unroute('**/api/live')
                 setnow(130); page.clock.fast_forward('01:00'); until("document.getElementById('lv-board').innerText.toLowerCase().includes('full time')")
                 check(page.is_hidden('#lv-note') and 'Rate the players' in page.inner_text('#lv-board') and 'full time' in page.locator('.lv-ev').first.inner_text().lower(), 'live: full time, with a link to rate the players')
+                # a player's full match numbers, in groups (the Premier League's data, faked here)
+                def add_codes(route):
+                    r = route.fetch(); j = r.json(); j['optaMatch'] = '2645351'
+                    for p in j['lineups']['home']['xi']:
+                        if p['name'] == 'Florian Wirtz': p['opta'] = '424876'
+                    route.fulfill(response=r, json=j)
+                page.route('**/api/live', add_codes)
+                pm = {'mins': 81, 'keeper': False, 'player': 'Florian Wirtz', 'groups': [
+                    {'key': 'attack', 'title': 'Attack', 'items': [{'label': 'Goals', 'v': 0, 'dp': 0}, {'label': 'Shots on target', 'v': 1, 'of': 3, 'pct': 33, 'dp': 0}]},
+                    {'key': 'passing', 'title': 'Passing and creating', 'items': [{'label': 'Passes completed', 'v': 41, 'of': 48, 'pct': 85, 'dp': 0}, {'label': 'Expected assists (xA)', 'v': 0.31, 'dp': 2}]},
+                    {'key': 'defence', 'title': 'Defending', 'items': [{'label': 'Tackles won', 'v': 2, 'of': 3, 'pct': 67, 'dp': 0}]},
+                    {'key': 'running', 'title': 'Running with the ball', 'items': [{'label': 'Dribbles completed', 'v': 3, 'of': 5, 'pct': 60, 'dp': 0}]}]}
+                asked = []
+                page.route('**/api/player-match**', lambda r: (asked.append(r.request.url), r.fulfill(json=pm)))
+                page.clock.fast_forward('05:00'); until("!!document.querySelector('#lv-xi')")
+                page.click('#lv-tabs [data-side="home"]')
+                page.locator('#lv-xi .lv-tap[aria-label^="Florian Wirtz"]').click(); page.wait_for_selector('.pc-dlg .ms-grp', timeout=8000)
+                heads = [' '.join(h.inner_text().split()).upper() for h in page.locator('.ms-gh').all()]
+                check(heads == ['⚽ ATTACK', '🎯 PASSING AND CREATING', '🛡️ DEFENDING', '🏃 RUNNING WITH THE BALL'] and 'm=2645351&p=424876' in (asked[0] if asked else ''), f'live: a player\'s match numbers in groups: attack, passing, defending, running ({heads})')
+                check(page.locator('.ms-t', has_text='Passes completed').inner_text().replace('\n', ' ').startswith('41/48') and '85%' in page.inner_text('.ms-grp-passing') and 'Expected goals (xG)' in page.inner_text('.ms-grp-attack'), 'live: with completed/attempted, percentages, and our xG alongside')
+                page.keyboard.press('Escape'); page.unroute('**/api/live'); page.unroute('**/api/player-match**')
                 check(not errs, 'live: no JavaScript errors', str(errs[:2]))
                 ctx.close()
                 # the LIVE strip on other pages, only around kick-off
