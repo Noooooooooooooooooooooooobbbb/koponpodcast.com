@@ -30,6 +30,8 @@ if (D) {
   const byId = new Map(D.players.map((p) => [p.id, p]));
   const KEY = `kopon:rate:${D.matchId}`;
   const isOpen = () => Date.now() < Date.parse(D.closes);
+  // on a match page the section already has its own heading
+  const embedded = !!app?.closest?.('.rate-embed');
   let saved = store.get(KEY); // { vote, at }
   if (!(saved && saved.vote && typeof saved.vote.r === 'object' && saved.vote.r)) saved = null;
   let data = null; // { agg, official }
@@ -118,7 +120,7 @@ ${chip(has ? v : null)}
     if (!tabs.some(([k]) => k === view)) view = 'fans';
     let body = '';
     if (view === 'fans') {
-      body = A.n ? `<div class="r-cards">${M ? motmCard(M.id, `${M.pct}% of fans’ votes`) : ''}${avgCard(fans, `${A.n.toLocaleString('en-GB')} fan${A.n > 1 ? 's' : ''} rated this match`)}</div>${resultsTable(fans, { showVotes: true })}` : '<p class="fine">Nobody has rated this match yet. Be the first!</p>';
+      body = A.n ? `<div class="r-cards">${M ? motmCard(M.id, `${M.pct}% of fans’ votes`) : ''}${avgCard(fans, `${A.n.toLocaleString('en-GB')} fan${A.n > 1 ? 's' : ''} rated this match`)}</div>${resultsTable(fans, { showVotes: true })}` : (isOpen() ? '<p class="fine">Nobody has rated this match yet. Be the first!</p>' : '<p class="fine">Nobody rated this match before voting closed.</p>');
     } else if (view === 'kopon') {
       const list = fromVote(off);
       body = `<div class="r-cards">${off.motm ? motmCard(off.motm, 'Kop On’s pick') : ''}${avgCard(list, 'Kop On’s ratings')}</div>${off.note ? `<blockquote class="r-note">${esc(off.note)}</blockquote>` : ''}${resultsTable(list)}`;
@@ -128,7 +130,7 @@ ${chip(has ? v : null)}
     } else {
       body = `<p class="fine">Worked out automatically from each player’s numbers (goals, assists, shots, saves, clean sheet, result and cards), the same way Flappy Jim does.</p>${resultsTable(stats)}`;
     }
-    app.innerHTML = `<div class="r-head"><h2 class="h2">Player ratings</h2>${isOpen() ? `<button type="button" class="btn btn-sm" id="r-edit">${saved ? 'Change my ratings' : 'Rate the players'}</button>` : '<span class="fine">Voting has closed.</span>'}</div>
+    app.innerHTML = `<div class="r-head">${embedded ? '' : '<h2 class="h2">Player ratings</h2>'}${isOpen() ? `<button type="button" class="btn btn-sm" id="r-edit">${saved ? 'Change my ratings' : 'Rate the players'}</button>` : (embedded ? '' : '<span class="fine">Voting has closed.</span>')}</div>
 <div class="chips r-tabs" role="tablist" aria-label="Whose ratings">${tabs.map(([k, label]) => `<button type="button" class="chip" role="tab" data-view="${k}" aria-selected="${k === view}" aria-pressed="${k === view}">${esc(label)}</button>`).join('')}</div>
 <div class="r-body" role="tabpanel">${body}</div>`;
     animate = false;
