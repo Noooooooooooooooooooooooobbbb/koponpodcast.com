@@ -16,11 +16,10 @@ if (app) {
   // ---- faces: Liverpool's squad photos from the fan zone ----------------------------------
   const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim();
   let photos = new Map();
-  fetch('/data/fans.json').then((r) => (r.ok ? r.json() : null)).then((j) => {
-    const squad = j?.lineup?.squad || [];
-    photos = new Map(squad.filter((p) => p.photo).map((p) => [fold(p.name), p]));
-    if (data) render(data);
-  }).catch(() => {});
+  try {
+    const squad = JSON.parse(document.getElementById('lv-squad')?.textContent || '[]');
+    photos = new Map(squad.filter((p) => p && p.photo && p.name).map((p) => [fold(p.name), p]));
+  } catch { photos = new Map(); }
   const squadOf = (name) => {
     const f = fold(name);
     if (photos.has(f)) return photos.get(f);

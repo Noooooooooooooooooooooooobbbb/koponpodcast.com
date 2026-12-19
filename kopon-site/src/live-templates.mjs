@@ -10,6 +10,12 @@ const ukWhen = (iso, tbc) => {
   return tbc ? `${day} (kick-off time to be confirmed)` : `${day} at ${new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' }).format(d)} UK time`;
 };
 
+// Liverpool's squad with their photos, for the faces on the line-ups
+export function squadJson(ctx) {
+  const squad = (ctx.stats?.fans?.squad || []).filter((p) => p.name).map((p) => ({ name: p.name, short: p.short || '', photo: p.photo || '' }));
+  return JSON.stringify(squad).replace(/</g, '\\u003c');
+}
+
 export function livePage(ctx) {
   const { config } = ctx;
   const next = ctx.stats?.next?.[0];
@@ -21,6 +27,7 @@ export function livePage(ctx) {
 <p class="lede">Every Liverpool match as it happens: the score, goals, cards and substitutions, live stats and the line-ups. It updates by itself, so there's no need to refresh.</p>
 </div>
 <div class="wrap live" id="live-app" data-team="${esc(String(config.stats?.espnTeamId || '364'))}">
+<script type="application/json" id="lv-squad">${squadJson(ctx)}</script>
 <div id="lv-board">${nextLine ? `<div class="lv-board lv-quiet">${nextLine}<noscript><p class="fine">Turn on JavaScript to follow matches live.</p></noscript></div>` : ''}</div>
 <p class="lv-note" id="lv-note" role="status" hidden></p>
 <p class="visually-hidden" id="lv-live" aria-live="polite"></p>
