@@ -1339,3 +1339,10 @@ html.pc-open { overflow: hidden; }
 .sb-scorers .lv-scorers { list-style: none; margin: 0; padding: 0; font-size: 15px; color: var(--fg-2); line-height: 1.6; }
 .sb-meta { text-align: center; }
 @media (max-width: 600px) { .sb-scorers .lv-scorers { font-size: 14px; } .sb-name { font-size: 26px; } }
+/* share any page: a button in the header, and the share block at the bottom of the page */
+.hdr-share { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--bg-3); color: var(--fg); font: 600 15px/1 var(--sans); cursor: pointer; }
+.hdr-share:hover, .hdr-share:focus-visible { color: #fff; border-color: #4a4a58; }
+.hdr-share svg { width: 18px; height: 18px; }
+@media (max-width: 900px) { .hdr-share { position: absolute; top: 22px; right: 24px; } .brand-wrap { padding-right: 104px; } }
+@media (max-width: 380px) { .hdr-share span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .hdr-share { padding: 0 11px; } .brand-wrap { padding-right: 56px; } }
+.page-share { margin-top: 48px; padding-top: 28px; border-top: 1px solid var(--line); }

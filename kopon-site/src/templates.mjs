@@ -1,5 +1,6 @@
 // HTML templates for every page. Everything from the feed is escaped with esc().
 import { esc, jsonForScript, clock } from '../lib/text.mjs';
+import { shareBlock, SHARE_ICON } from './share-templates.mjs';
 import { renderNewsGrid, renderNewsPage, renderTopStories, pickDiverse } from './assets/news-render.js';
 import { fansBand } from './fans-templates.mjs';
 import { articlesBand } from './article-templates.mjs';
@@ -153,6 +154,11 @@ export const publisherLd = (config, assets) => ({
 function layoutInner(ctx, page, content) {
   const { config, assets } = ctx;
   const url = config.siteUrl + page.path;
+  // every public page can be shared: a share block at the bottom (unless the page has its own),
+  // and a share button in the header that opens the phone's share sheet from anywhere on the page
+  const shareable = !page.noindex && !page.noShare;
+  const shareTitle = page.title || config.title;
+  if (shareable && !content.includes('data-share')) content += `\n<div class="wrap page-share">${shareBlock(url, shareTitle, { heading: 'Share this page' })}</div>`;
   const suffix = config.titleSuffix || config.shortTitle;
   // long titles get the short suffix, so the episode name isn't cut off in search results
   const title = page.title ? `${page.title} | ${page.title.length + suffix.length > 60 ? config.shortTitle : suffix}` : config.title;
@@ -227,7 +233,7 @@ ${scripts}
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header wrap">
 <div class="brand-wrap"><a class="brand" href="/news/"><img src="${assets['logo-96.jpg']}" alt="" width="44" height="44">${esc(config.welcome)}</a></div>
-<nav class="site-nav" aria-label="Main">${nav.map(([label, href]) => `<a href="${href}"${page.active === href ? ' aria-current="page"' : ''}>${label}</a>`).join('')}<a class="nav-patreon" href="${esc(config.patreon)}" rel="me noopener">Patreon</a></nav>
+<nav class="site-nav" aria-label="Main">${nav.map(([label, href]) => `<a href="${href}"${page.active === href ? ' aria-current="page"' : ''}>${label}</a>`).join('')}<a class="nav-patreon" href="${esc(config.patreon)}" rel="me noopener">Patreon</a></nav>${shareable ? `<button type="button" class="hdr-share" data-share-now data-url="${esc(url)}" data-title="${esc(shareTitle)}" title="Share this page">${SHARE_ICON}<span>Share</span></button>` : ''}
 </header>
 <main id="main">
 ${content}

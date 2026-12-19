@@ -161,7 +161,13 @@ test('articles: the built site has the article, the hidden draft, and keeps the 
   assert.doesNotMatch(draft, /data-share|share\.js|share-jump/, 'a draft has no share buttons');
   // the promise, at the bottom of every page (not in the header)
   for (const html of [page, home, draft]) { assert.doesNotMatch(html, /promise-tag/); assert.match(html, /<p class="promise">No ads, no bulls\*\*t\.<\/p>/); }
-  assert.doesNotMatch(home, /share\.js/, 'share.js only loads where there are share buttons');
+  // every public page can be shared: a header button and a share block at the bottom
+  assert.match(home, /share\.js/); assert.match(home, /class="hdr-share" data-share-now data-url="https:\/\/koponpodcast\.com\/home\/"/);
+  assert.match(home, /<div class="wrap page-share"><div class="share" data-share data-url="https:\/\/koponpodcast\.com\/home\/"[^>]*>\s*<p class="share-h">Share this page<\/p>/);
+  assert.equal((page.match(/data-share /g) || []).length, 1, 'an article keeps its own share block, not a second one');
+  assert.doesNotMatch(draft, /data-share-now/, 'a private draft has no header share button either');
+  const ed = await readFile(join(out, 'editor/index.html'), 'utf8');
+  assert.doesNotMatch(ed, /data-share/, 'nor the editor');
   for (const f of ['index.html', 'articles/index.html', 'sitemap.xml']) assert.doesNotMatch(await readFile(join(out, f), 'utf8'), /fedcba9876543210/, `${f} must not reveal the draft`);
   // the Publish button: only on the draft's private page
   assert.match(draft, /<form id="art-publish" class="art-publish" data-file="2026-10-23-team-news-and-what-it-means\.md" data-preview="fedcba9876543210" hidden>/);

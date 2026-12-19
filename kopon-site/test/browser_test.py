@@ -1179,6 +1179,40 @@ def main():
             nd = get('/episodes/no-date-no-audio/')[1]
             check("isn't available here" in nd, 'episode without audio degrades gracefully')
             page.close()
+            # ---- every page can be shared
+            sc = browser.new_context(viewport={'width': 390, 'height': 844})
+            sc.grant_permissions(['clipboard-read', 'clipboard-write'])
+            sp = sc.new_page(); serr = []; sp.on('pageerror', lambda e: serr.append(str(e)))
+            bad = []
+            for u in ['/home/', '/news/', '/episodes/', '/live/', '/stats/', '/stats/team/', '/fans/', '/fans/lineup/', '/articles/', '/community/']:
+                sp.goto(BASE + u, wait_until='domcontentloaded')
+                hb = sp.locator('.hdr-share'); blk = sp.locator('[data-share]')
+                if hb.count() != 1 or blk.count() != 1 or not hb.is_visible() or hb.get_attribute('data-url') != 'https://koponpodcast.com' + u: bad.append(u)
+            check(not bad, 'every page: a Share button in the header and share links at the bottom', str(bad))
+            # a phone: straight to the share menu, with the page's own title and address
+            sp.goto(BASE + '/stats/team/', wait_until='domcontentloaded')
+            sp.evaluate("window.__shared = null; navigator.share = (d) => { window.__shared = d; return Promise.resolve(); }")
+            sp.reload(wait_until='domcontentloaded')
+            sp.evaluate("navigator.share = (d) => { window.__shared = d; return Promise.resolve(); }")
+            sp.add_init_script("navigator.share = (d) => { window.__shared = d; return Promise.resolve(); }")
+            sp.goto(BASE + '/stats/team/', wait_until='domcontentloaded')
+            sp.click('.hdr-share'); sp.wait_for_timeout(150)
+            got = sp.evaluate('window.__shared')
+            check(got and got.get('url') == 'https://koponpodcast.com/stats/team/' and 'Liverpool' in (got.get('title') or ''), 'on a phone the header button opens the share menu with the page title and address', str(got))
+            check(sp.is_visible('.page-share .share-btn'), 'and the share links offer the phone\'s own Share button too')
+            sc.close()
+            dc = browser.new_context(viewport={'width': 1280, 'height': 900}); dc.grant_permissions(['clipboard-read', 'clipboard-write'])
+            dp = dc.new_page(); dp.on('pageerror', lambda e: serr.append(str(e)))
+            dp.goto(BASE + '/stats/', wait_until='domcontentloaded')
+            dp.evaluate('window.scrollTo(0, 0)'); dp.click('.hdr-share'); dp.wait_for_timeout(900)
+            clip = dp.evaluate('navigator.clipboard.readText()')
+            top = dp.evaluate("document.querySelector('.page-share').getBoundingClientRect().top")
+            check(clip == 'https://koponpodcast.com/stats/' and 0 <= top < 900 and 'Link copied' in dp.inner_text('.page-share .share-status'), 'on a computer it copies the link and brings up the share links', f'{clip} top={top}')
+            draft = get('/articles/preview/fedcba9876543210/')[1] if get('/articles/preview/fedcba9876543210/')[0] == 200 else ''
+            ed = get('/editor/')[1]
+            check('data-share' not in ed and (not draft or 'data-share' not in draft), 'private pages (the editor, draft previews) have no share buttons')
+            check(not serr, 'share: no JavaScript errors', str(serr[:2]))
+            dc.close()
             build()
             browser.close()
     finally:

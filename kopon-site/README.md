@@ -164,6 +164,13 @@ To check the sources, open the latest deploy log in Netlify (**Deploys** → the
 
 The xG (expected goals) figures are Kop On's own estimate, worked out from where each shot was taken, using ESPN's match commentary. They're good for comparing teams, but they won't match Opta's numbers exactly.
 
+## Sharing any page
+
+Every public page can be shared:
+- **Header:** a **Share** button sits in the header. On phones it opens the phone's own share menu (WhatsApp, Messages, Instagram and so on) with the page's title and address. On a computer it copies the link and scrolls down to the share links.
+- **Share this page:** every page ends with a block of buttons: the phone's Share button where there is one, Copy link, WhatsApp, X, Facebook, Bluesky, Reddit and Email. Articles keep their own "Share this article" block instead.
+- **Private pages:** draft article previews, the editor and the "page not found" page have no share buttons.
+
 ## Changing things
 
 Almost everything you'd want to change is in **`site.config.mjs`**:

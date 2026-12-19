@@ -63,6 +63,27 @@
     }
   });
 
+  // The Share button in the header, on every page: the share sheet where there is one,
+  // otherwise down to the page's share links (and the link is copied too)
+  Array.prototype.forEach.call(document.querySelectorAll('[data-share-now]'), function (b) {
+    b.addEventListener('click', function () {
+      var box = first || b;
+      if (canShare) {
+        navigator.share({ title: b.getAttribute('data-title'), url: b.getAttribute('data-url') }).catch(function (err) {
+          if (err && err.name === 'AbortError') return;
+          if (first) { first.scrollIntoView({ behavior: 'smooth', block: 'center' }); copy(first); }
+        });
+        return;
+      }
+      if (first) {
+        first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        copy(first);
+        var fb = first.querySelector('.share-copy:not([hidden]), .share-link');
+        if (fb) setTimeout(function () { try { fb.focus({ preventScroll: true }); } catch (e) { fb.focus(); } }, 400);
+      }
+    });
+  });
+
   // The small "Share" under the headline: straight to the share sheet where there is one,
   // otherwise it scrolls down to the share buttons (its plain link does that without this script)
   var first = boxes[0];
