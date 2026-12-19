@@ -107,14 +107,32 @@ ${m.state === 'post' && !m.postponed ? '<p class="lv-after"><a href="/fans/">Rat
       const slots = formationSlots(lu.formation);
       pitch = `<div class="pitch pitch-mini lv-pitch" role="img" aria-label="${esc((s === 'home' ? m.home : m.away).short)} line-up, ${esc(lu.formation)}">${PITCH_LINES}<ol class="spots">${lu.xi.map((p, i) => {
         const q = person(p);
-        return `<li class="spot spot-ro${p.off ? ' lv-was' : ''}" style="${pitchPos(slots[i])}">${face(q, { size: 'sm', team })}${p.num ? `<span class="spot-num" aria-hidden="true">${esc(p.num)}</span>` : ''}<span class="spot-name">${esc(q.short)}</span>${marks(p)}</li>`;
+        return `<li class="spot spot-ro lv-tap${p.off ? ' lv-was' : ''}" style="${pitchPos(slots[i])}" data-pk="${s}:xi:${i}" tabindex="0" role="button" aria-label="${esc(p.name)}: season stats">${face(q, { size: 'sm', team })}${p.num ? `<span class="spot-num" aria-hidden="true">${esc(p.num)}</span>` : ''}<span class="spot-name">${esc(q.short)}</span>${marks(p)}</li>`;
       }).join('')}</ol></div>`;
     }
-    const list = (arr) => arr.map((p) => `<li>${face(person(p), { size: 'xs', team })}<span class="lv-pn">${p.num ? `<b>${esc(p.num)}</b> ` : ''}${esc(p.name)}</span><span class="lv-pd">${esc(said(p))}</span></li>`).join('');
-    return `<p class="lv-form">${esc(lu.formation || '')}</p>${pitch}${pitch ? '' : `<h3 class="h3">Starting XI</h3><ul class="lv-list">${list(lu.xi)}</ul>`}
+    const list = (arr, k) => arr.map((p, i) => `<li class="lv-tap" data-pk="${s}:${k}:${i}" tabindex="0" role="button" aria-label="${esc(p.name)}: season stats">${face(person(p), { size: 'xs', team })}<span class="lv-pn">${p.num ? `<b>${esc(p.num)}</b> ` : ''}${esc(p.name)}</span><span class="lv-pd">${esc(said(p))}</span></li>`).join('');
+    return `<p class="lv-form">${esc(lu.formation || '')}</p>${pitch}${pitch ? '' : `<h3 class="h3">Starting XI</h3><ul class="lv-list">${list(lu.xi, 'xi')}</ul>`}
 <p class="visually-hidden">Starting eleven: ${esc(lu.xi.map((p) => `${p.name}${said(p) ? ` (${said(p)})` : ''}`).join('; '))}.</p>
-${lu.subs?.length ? `<h3 class="h3">Substitutes</h3><ul class="lv-list">${list(lu.subs)}</ul>` : ''}`;
+${lu.subs?.length ? `<h3 class="h3">Substitutes</h3><ul class="lv-list">${list(lu.subs, 'subs')}</ul>` : ''}
+<p class="fine lv-tip">Tap a player for his season stats wheel, and to compare him with anyone in the Premier League.</p>`;
   }
+
+  // ---- tap a player: his stats wheel, and compare -------------------------------------------------
+  function tapped(el) {
+    const [sd, k, i] = String(el.dataset.pk || '').split(':');
+    const m = data, lu = m?.lineups?.[sd], p = lu?.[k]?.[+i];
+    if (!p) return;
+    const club = sd === 'home' ? m.home : m.away;
+    const team = club.id === TEAM ? 'us' : 'opp';
+    const sq = team === 'us' ? squadOf(p.name) : null;
+    import('./player-card.js').then(({ openPlayer }) => openPlayer({
+      name: p.name, opta: p.opta || '', num: p.num, abbr: club.abbr || '', club: club.short || club.name || '',
+      photo: sq?.photo || '', team, pl: /premier league/i.test(m.comp || '') ? true : null,
+    }, el)).catch(() => {});
+  }
+  const lus = $('lv-lineups');
+  lus?.addEventListener('click', (e) => { const el = e.target.closest?.('[data-pk]'); if (el) tapped(el); });
+  lus?.addEventListener('keydown', (e) => { if (e.key !== 'Enter' && e.key !== ' ') return; const el = e.target.closest?.('[data-pk]'); if (el) { e.preventDefault(); tapped(el); } });
 
   // ---- drawing it all ------------------------------------------------------------------------------
   const live = $('lv-live');

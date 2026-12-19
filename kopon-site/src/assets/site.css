@@ -1239,3 +1239,40 @@ body.opp-open .opp-tab { visibility: hidden; }
 .rate-embed { padding-top: 4px; }
 #ratings { scroll-margin-top: 80px; }
 @media (max-width: 760px) { .mp-table th[scope="row"] .muted { display: block; font-size: 12px; line-height: 1.2; } }
+/* live centre: tap a player for his stats wheel */
+.lv-tap { cursor: pointer; }
+.lv-tap:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 10px; }
+.lv-list .lv-tap:hover { background: rgba(255, 255, 255, 0.04); }
+.spot.lv-tap:hover .face { box-shadow: 0 0 0 2px var(--gold); }
+.lv-tip { margin-top: 10px; }
+html.pc-open { overflow: hidden; }
+.pc-dlg { width: min(940px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 1px solid var(--line-2); border-radius: 18px; background: var(--bg-2, #15151c); color: inherit; overflow: auto; overscroll-behavior: contain; }
+.pc-dlg::backdrop { background: rgba(5, 5, 8, 0.72); }
+.pc-in { position: relative; padding: 22px 22px 18px; }
+.pc-x { position: sticky; top: 0; float: right; z-index: 2; width: 40px; height: 40px; margin: -8px -8px 0 8px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.1); color: #fff; font-size: 26px; line-height: 1; cursor: pointer; }
+.pc-x:hover, .pc-x:focus-visible { background: rgba(255, 255, 255, 0.2); }
+.pc-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+.pc-head .h2 { margin: 2px 0 0; }
+.pc-head .kicker { margin: 0; }
+.pc-tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 6px 0 14px; }
+.pc-tiles div { padding: 8px 6px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); text-align: center; }
+.pc-tiles b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.pc-tiles span { font-size: 12px; color: var(--fg-2); }
+.pc-two { display: grid; gap: 14px; align-items: start; }
+@media (min-width: 760px) { .pc-two { grid-template-columns: 1.15fr 1fr; } }
+.pc-wheel .pz svg, .pc-wheel .rd svg { max-width: 460px; }
+.pc-table { width: 100%; }
+.pc-table td, .pc-table th { padding: 6px 8px; }
+.pc-bar { display: inline-block; width: 46px; height: 6px; margin-right: 6px; border-radius: 3px; vertical-align: middle; background: linear-gradient(90deg, var(--gold) var(--w), rgba(255, 255, 255, 0.12) var(--w)); }
+.pc-cmp { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line-2); }
+.pc-cmp label { display: block; font-weight: 600; margin-bottom: 6px; }
+.pc-row { display: flex; gap: 8px; }
+.pc-row input { flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-2); background: rgba(255, 255, 255, 0.06); color: inherit; font: inherit; }
+.pc-vs { margin-top: 4px; }
+.pc-links { margin: 12px 0 0; }
+@media (max-width: 600px) {
+  .pc-dlg { width: calc(100vw - 12px); max-height: calc(100dvh - 12px); border-radius: 14px; }
+  .pc-in { padding: 16px 14px 14px; }
+  .pc-tiles { grid-template-columns: repeat(3, 1fr); }
+}
+.pc-table .pc-sep th { padding: 12px 8px 4px; text-align: center; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-2); }

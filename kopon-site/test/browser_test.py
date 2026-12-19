@@ -1038,6 +1038,22 @@ def main():
                 page.click('#lv-tabs [data-side="away"]')
                 check('RAYA' in page.inner_text('#lv-xi').upper() and page.get_attribute('#lv-tabs [data-side="away"]', 'aria-pressed') == 'true', "live: switch to Arsenal's line-up")
                 page.click('#lv-tabs [data-side="home"]')
+                # tap a player: his stats wheel, and compare him with anyone
+                wz = page.locator('#lv-xi .lv-tap[aria-label^="Florian Wirtz"]')
+                if wz.count():
+                    wz.click(); page.wait_for_selector('.pc-dlg[open] .pz svg', timeout=8000)
+                    check(page.inner_text('#pc-h').lower() == 'florian wirtz' and page.locator('.pc-tiles div').count() == 6 and 'Small sample' in page.inner_text('#pc-body'), 'live: tap a player for his stats wheel (with a small-sample warning under 450 minutes)')
+                    page.fill('#pc-b', 'Welbeck'); page.click('#pc-form button[type=submit]'); page.wait_for_selector('.pc-dlg .rd svg', timeout=5000)
+                    check('danny welbeck' in page.inner_text('.pc-vs').lower() and page.locator('.pc-table .pc-sep').count() == 2, 'live: compare him with any Premier League player')
+                    page.click('#pc-back'); check(page.locator('.pc-dlg .pz svg').count() == 1, 'live: and back to him alone')
+                    page.keyboard.press('Escape'); page.wait_for_timeout(150)
+                    check(not page.evaluate("document.querySelector('.pc-dlg').open") and 'Florian Wirtz' in (page.evaluate("document.activeElement.getAttribute('aria-label')") or ''), 'live: Escape closes it and goes back to the player')
+                else:
+                    check(False, 'live: Florian Wirtz is in the replayed line-up to tap')
+                page.click('#lv-tabs [data-side="away"]')
+                page.locator('#lv-xi .lv-tap[aria-label^="David Raya"]').click(); page.wait_for_selector('.pc-dlg[open]'); page.wait_for_function("!document.getElementById('pc-body').textContent.includes('Loading')")
+                check('No Premier League numbers for David Raya' in page.inner_text('#pc-body'), 'live: a player with no numbers says so')
+                page.keyboard.press('Escape'); page.click('#lv-tabs [data-side="home"]')
                 check(page.title() == "Liverpool 0–1 Arsenal (21') | Kop On! live", f'live: the score in the browser tab ({page.title()})')
                 # the page checks again by itself: half-time
                 setnow(55); page.clock.fast_forward('00:31'); until("document.getElementById('lv-board').innerText.toLowerCase().includes('half-time')")

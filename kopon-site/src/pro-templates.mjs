@@ -122,8 +122,8 @@ export function playersJson(P) {
   const teams = Object.fromEntries((P.teams || []).map((t) => [t.id, t.short]));
   return JSON.stringify({
     gw: P.gw, lfc: P.lfcTeam, teams,
-    keys: ['id', 'name', 'web', 'team', 'pos', 'mins', 'starts', 'g', 'xg', 'sh', 'sot', 'a', 'xa', 'kp', 'cre', 'thr', 'tk', 'rec', 'cbi', 'dc', 'xgc', 'gc', 'cs', 'sv', 'bc', 'box', 'slug'],
-    rows: P.players.map((p) => [p.id, p.name, p.web, p.team, p.pos, p.mins, p.starts, p.g, p.xg, p.sh, p.sot, p.a, p.xa, p.kp, p.cre, p.thr, p.tk, p.rec, p.cbi, p.dc, p.xgc, p.gc, p.cs, p.sv, p.bc, p.box, p.slug || '']),
+    keys: ['id', 'name', 'web', 'team', 'pos', 'mins', 'starts', 'g', 'xg', 'sh', 'sot', 'a', 'xa', 'kp', 'cre', 'thr', 'tk', 'rec', 'cbi', 'dc', 'xgc', 'gc', 'cs', 'sv', 'bc', 'box', 'slug', 'code'],
+    rows: P.players.map((p) => [p.id, p.name, p.web, p.team, p.pos, p.mins, p.starts, p.g, p.xg, p.sh, p.sot, p.a, p.xa, p.kp, p.cre, p.thr, p.tk, p.rec, p.cbi, p.dc, p.xgc, p.gc, p.cs, p.sv, p.bc, p.box, p.slug || '', p.code ?? null]),
   });
 }
 export const shotsJson = (P) => JSON.stringify({ shots: P.shots || {}, matches: P.matchInfo || {} });
