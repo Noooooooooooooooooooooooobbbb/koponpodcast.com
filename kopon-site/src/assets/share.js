@@ -15,6 +15,9 @@
     s._t = setTimeout(function () { s.textContent = ''; }, 4000);
   }
 
+  // the page's title, a blank line, then its address on a line of its own
+  function shareText(title, url) { return (title ? title + '\n\n' : '') + url; }
+
   function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
     return new Promise(function (resolve, reject) {
@@ -34,7 +37,7 @@
 
   function share(box) {
     var url = box.getAttribute('data-url'), title = box.getAttribute('data-title');
-    return navigator.share({ title: title, url: url }).catch(function (err) {
+    return navigator.share({ title: title, text: shareText(title, url) }).catch(function (err) {
       // closing the share sheet is not an error
       if (err && err.name === 'AbortError') return;
       copy(box);
@@ -69,7 +72,7 @@
     b.addEventListener('click', function () {
       var box = first || b;
       if (canShare) {
-        navigator.share({ title: b.getAttribute('data-title'), url: b.getAttribute('data-url') }).catch(function (err) {
+        navigator.share({ title: b.getAttribute('data-title'), text: shareText(b.getAttribute('data-title'), b.getAttribute('data-url')) }).catch(function (err) {
           if (err && err.name === 'AbortError') return;
           if (first) { first.scrollIntoView({ behavior: 'smooth', block: 'center' }); copy(first); }
         });

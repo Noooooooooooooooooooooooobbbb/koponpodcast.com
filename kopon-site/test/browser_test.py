@@ -802,7 +802,7 @@ def main():
             check(clip.startswith('My Liverpool XI for Liverpool v Brighton (4-2-3-1):') and '(c)' in clip and 'Pick yours on Kop On!' in clip and clip.rstrip().endswith('/fans/lineup/') and len(clip.split('\n')) >= 6, 'Share my XI shares your team, captain and a link', clip[:200])
             check('copied' in page.inner_text('#xi-status'), 'and says it was copied')
             shared = page.evaluate("""(async () => { let got = null; navigator.share = async (d) => { got = d; }; document.getElementById('xi-save').click(); await new Promise(r => setTimeout(r, 50)); return got; })()""")
-            check(shared and 'Liverpool v Brighton' in shared['text'] and shared['url'].endswith('/fans/lineup/'), 'on phones it opens the share sheet', str(shared)[:200])
+            check(shared and 'Liverpool v Brighton' in shared['text'] and shared['text'].rstrip().split('\n')[-1].endswith('/fans/lineup/') and '\n\nPick yours on Kop On!\n' in shared['text'], 'on phones it opens the share sheet, a line for each bit and the link on its own line', str(shared)[:200])
             rows = clip.split('\n')[1:6]
             check([len(r.split(', ')) for r in rows] == [1, 4, 2, 3, 1], 'the text follows the formation row by row (4-2-3-1, not 4-5-1)', str(rows))
             pic = page.evaluate("""(async () => {
@@ -942,7 +942,7 @@ def main():
             with page.expect_download(timeout=10000) as dl:
                 page.click('#r-share')
             clip = page.evaluate("navigator.clipboard.readText()")
-            check(dl.value.suggested_filename == 'my-kop-on-ratings.png' and clip.startswith('My Liverpool player ratings for ') and 'Ngumoha 9.5' in clip and '★ Player of the match: ' in clip and 'Rate them yourself on Kop On!' in clip and clip.rstrip().endswith('/fans/ratings/2026-10-21-villarreal/'), 'on a computer: the picture downloads and the ratings are copied, with the link', clip[:220])
+            check(dl.value.suggested_filename == 'my-kop-on-ratings.png' and clip.startswith('My Liverpool player ratings for ') and 'Ngumoha 9.5' in clip and '★ Player of the match: ' in clip and 'Rate them yourself on Kop On!' in clip and clip.rstrip().endswith('/fans/ratings/2026-10-21-villarreal/') and '\nhttp' in clip, 'on a computer: the picture downloads and the ratings are copied, with the link on its own line', clip[:220])
             check('copied' in page.inner_text('#r-share-status'), 'and it says so')
             rp = page.evaluate("""(async () => {
               let got = null; navigator.canShare = (d) => !!(d && d.files); navigator.share = async (d) => { got = d; };
@@ -959,7 +959,7 @@ def main():
             if rp.get('png'):
                 import base64; (SHOTS / 'ratings-share-card.png').write_bytes(base64.b64decode(rp['png']))
             check(rp.get('type') == 'image/png' and rp.get('w') == 1080 and rp.get('h') == 1350 and rp.get('logoLit', 0) > 500 and rp.get('gold', 0) > 300, 'on phones: a 1080×1350 picture of your ratings, with the badge and the player of the match', str({k: v for k, v in rp.items() if k != 'png'})[:300])
-            check('Rate them yourself on Kop On!' in (rp.get('text') or '') and (rp.get('text') or '').rstrip().endswith('/fans/ratings/2026-10-21-villarreal/'), 'with a one-line caption and the link')
+            check((rp.get('text') or '').startswith('My Liverpool player ratings for ') and '\n\nRate them yourself on Kop On!\nhttp' in (rp.get('text') or '') and (rp.get('text') or '').rstrip().endswith('/fans/ratings/2026-10-21-villarreal/'), 'with a caption on separate lines and the link on its own line', repr(rp.get('text'))[:200])
             page.click('.chip[data-view="stats"]')
             check(A("document.querySelectorAll('.rr-list .rr').length") == 13, '“From the stats” tab shows the automatic ratings')
             me = ctx.storage_state()
@@ -1189,6 +1189,8 @@ def main():
                 hb = sp.locator('.hdr-share'); blk = sp.locator('[data-share]')
                 if hb.count() != 1 or blk.count() != 1 or not hb.is_visible() or hb.get_attribute('data-url') != 'https://koponpodcast.com' + u: bad.append(u)
             check(not bad, 'every page: a Share button in the header and share links at the bottom', str(bad))
+            wa = sp.get_attribute('.page-share .share-link[href^="https://wa.me/"]', 'href')
+            check(wa and '%0A%0Ahttps%3A%2F%2Fkoponpodcast.com%2Fcommunity%2F' in wa, 'the WhatsApp link puts the address on its own line too', str(wa))
             # a phone: straight to the share menu, with the page's own title and address
             sp.goto(BASE + '/stats/team/', wait_until='domcontentloaded')
             sp.evaluate("window.__shared = null; navigator.share = (d) => { window.__shared = d; return Promise.resolve(); }")
@@ -1198,7 +1200,7 @@ def main():
             sp.goto(BASE + '/stats/team/', wait_until='domcontentloaded')
             sp.click('.hdr-share'); sp.wait_for_timeout(150)
             got = sp.evaluate('window.__shared')
-            check(got and got.get('url') == 'https://koponpodcast.com/stats/team/' and 'Liverpool' in (got.get('title') or ''), 'on a phone the header button opens the share menu with the page title and address', str(got))
+            check(got and (got.get('text') or '').endswith('\n\nhttps://koponpodcast.com/stats/team/') and 'Liverpool' in (got.get('title') or ''), 'on a phone the header button opens the share menu: the page title, a blank line, then the address', str(got))
             check(sp.is_visible('.page-share .share-btn'), 'and the share links offer the phone\'s own Share button too')
             sc.close()
             dc = browser.new_context(viewport={'width': 1280, 'height': 900}); dc.grant_permissions(['clipboard-read', 'clipboard-write'])

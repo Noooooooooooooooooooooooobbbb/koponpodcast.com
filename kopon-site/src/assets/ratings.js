@@ -222,7 +222,7 @@ ${chip(has ? v : null)}
     if (!file) { shareStatus('Making your picture…'); file = await withTimeout(c.promise, 8000); shareStatus(''); }
     // phones: the picture, with a one-line caption and the link
     if (file && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: document.title, text: `My ${D.team || 'Liverpool'} player ratings for ${D.title}. Rate them yourself on Kop On! ${url}` }); return; }
+      try { await navigator.share({ files: [file], title: document.title, text: `My ${D.team || 'Liverpool'} player ratings for ${D.title}\n\nRate them yourself on Kop On!\n${url}` }); return; }
       catch (err) {
         if (err && err.name === 'AbortError') return; // closed the share menu
         if (err && err.name === 'NotAllowedError') { shareStatus('Your picture is ready. Tap Share my ratings again to send it.', 'ok'); return; }
@@ -230,12 +230,12 @@ ${chip(has ? v : null)}
     }
     // can't share pictures here: share the ratings as text
     if (typeof navigator.share === 'function') {
-      try { await navigator.share({ title: document.title, text, url }); return; }
+      try { await navigator.share({ title: document.title, text: `${text}\n${url}` }); return; }
       catch (err) { if (err && err.name === 'AbortError') return; }
     }
     // computers: save the picture and copy the ratings
     if (file) download(file);
-    try { await copyText(`${text} ${url}`); shareStatus(file ? 'Your ratings picture is downloaded and your ratings are copied. Paste them anywhere to share.' : 'Your ratings are copied. Paste them anywhere to share.', 'ok'); }
+    try { await copyText(`${text}\n${url}`); shareStatus(file ? 'Your ratings picture is downloaded and your ratings are copied. Paste them anywhere to share.' : 'Your ratings are copied. Paste them anywhere to share.', 'ok'); }
     catch { shareStatus(file ? `Your ratings picture is downloaded. Share it with this link: ${url}` : `Couldn’t copy automatically. Share this link: ${url}`, file ? 'ok' : 'error'); }
   }
   if (saved) cardFor(saved.vote);

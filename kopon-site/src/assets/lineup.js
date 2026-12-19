@@ -223,7 +223,7 @@ if (D) {
     if (!file) { status('Making your picture…'); file = await withTimeout(c.promise, 8000); status(''); }
     // phones: the picture, with a one-line caption and the link
     if (file && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: document.title, text: `My ${D.team || 'Liverpool'} XI for ${fixtureName()} (${v.formation}). Pick yours on Kop On! ${url}` }); return; }
+      try { await navigator.share({ files: [file], title: document.title, text: `My ${D.team || 'Liverpool'} XI for ${fixtureName()} (${v.formation})\n\nPick yours on Kop On!\n${url}` }); return; }
       catch (err) {
         if (err && err.name === 'AbortError') return; // closed the share menu
         if (err && err.name === 'NotAllowedError') { status('Your picture is ready. Tap Share my XI again to send it.', 'ok'); return; }
@@ -231,12 +231,12 @@ if (D) {
     }
     // can't share pictures here: share the team as text
     if (typeof navigator.share === 'function') {
-      try { await navigator.share({ title: document.title, text: shareText(v), url }); return; }
+      try { await navigator.share({ title: document.title, text: `${shareText(v)}\n${url}` }); return; }
       catch (err) { if (err && err.name === 'AbortError') return; }
     }
     // computers: save the picture and copy the team
     if (file) download(file);
-    try { await copyText(`${shareText(v)} ${url}`); status(file ? 'Your XI picture is downloaded and the team is copied. Paste it anywhere to share it.' : 'Your XI is copied. Paste it anywhere to share it.', 'ok'); }
+    try { await copyText(`${shareText(v)}\n${url}`); status(file ? 'Your XI picture is downloaded and the team is copied. Paste it anywhere to share it.' : 'Your XI is copied. Paste it anywhere to share it.', 'ok'); }
     catch { status(file ? `Your XI picture is downloaded. Share it with this link: ${url}` : `Couldn’t copy automatically. Share this link: ${url}`, file ? 'ok' : 'error'); }
   }
 
