@@ -232,6 +232,14 @@ test('pages: the match page, the preview line-ups and Pick your team, and the pl
   for (const bit of ['Key numbers', 'Match graphics', 'Shot map', 'Chance quality (xG)', 'Momentum', 'Key moments', 'Line-ups', '"@type":"SportsEvent"']) assert.ok(html.includes(bit), bit);
   assert.match(html, new RegExp(`<link rel="canonical" href="https://koponpodcast.com/stats/matches/${r.slug}/">`));
   assert.doesNotMatch(html, /undefined|NaN|\[object Object\]/);
+  // key numbers: number, label, number with a split bar, the better side in its club colour
+  const kn = html.slice(html.indexOf('id="nums-h"'), html.indexOf('</section>', html.indexOf('id="nums-h"')));
+  assert.match(kn, /<div class="ms" style="--ms-h:#[0-9a-f]{6};--ms-a:#[0-9a-f]{6}">/);
+  assert.ok((kn.match(/class="ms-row"/g) || []).length >= 10 && /ms-best/.test(kn) && /class="ms-bar"/.test(kn));
+  assert.doesNotMatch(kn, /<table class="duel/);
+  // with ESPN's list of club colours, an older match without its own colours gets them
+  const html2 = matchPage({ ...ctx, stats: { ...data, colours: { [r.home.id]: { color: '#123456', alt: '' }, [r.away.id]: { color: '#ffffff', alt: '' } } } }, { ...r, home: { ...r.home, color: '' }, away: { ...r.away, color: '' } });
+  assert.match(html2, /--ms-a:#ffffff/);
   // the moments are in match order, kick-off first
   const mins = [...html.matchAll(/<span class="lv-min">(\d+)/g)].map((m) => +m[1]);
   assert.deepEqual(mins, [...mins].sort((a, b) => a - b));

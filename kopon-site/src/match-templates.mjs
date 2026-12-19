@@ -6,7 +6,7 @@ import { layout } from './templates.mjs';
 import { compName } from './stats-templates.mjs';
 import { face } from './assets/fans-ui.js';
 import { formationSlots, pitchPos, PITCH_LINES } from './assets/fans-core.js';
-import { feedHtml, withHalfTimeScore } from './assets/live-core.js';
+import { feedHtml, withHalfTimeScore, statsRowsHtml } from './assets/live-core.js';
 import { matchGraphics } from './assets/match-graphics.js';
 import { ratingsBlock } from './fans-templates.mjs';
 
@@ -87,21 +87,20 @@ export function pickTeamSection(ctx, p) {
 }
 
 // ---- match pages ------------------------------------------------------------------------------
-function keyNumbers(r) {
+function keyNumbers(r, colours = {}) {
   const T = r.totals || {}, S = Object.fromEntries((r.stats || []).map((s) => [s.key, s]));
   const rows = [];
-  const add = (label, h, a, unit = '', fmt = (v) => v) => { if (h != null && a != null) rows.push([label, h, a, unit, fmt]); };
-  add('Possession', S.possessionPct?.home, S.possessionPct?.away, '%');
-  if (T.home?.shots) add('Chance quality (xG)', T.home.xg, T.away.xg, '', (v) => (+v).toFixed(2));
-  add('Shots', S.totalShots?.home, S.totalShots?.away);
-  add('Shots on target', S.shotsOnTarget?.home, S.shotsOnTarget?.away);
-  if (T.home?.shots) add('Big chances', T.home.big, T.away.big);
-  for (const k of ['wonCorners', 'passPct', 'totalPasses', 'totalTackles', 'saves', 'foulsCommitted', 'offsides', 'yellowCards', 'redCards']) if (S[k]) add(S[k].label, S[k].home, S[k].away, S[k].unit);
+  const add = (key, label, h, a, unit = '', dp = 0) => { if (h != null && a != null) rows.push({ key, label, home: h, away: a, unit, dp }); };
+  add('possessionPct', 'Possession', S.possessionPct?.home, S.possessionPct?.away, '%');
+  if (T.home?.shots) add('xg', 'Chance quality (xG)', T.home.xg, T.away.xg, '', 2);
+  add('totalShots', 'Shots', S.totalShots?.home, S.totalShots?.away);
+  add('shotsOnTarget', 'Shots on target', S.shotsOnTarget?.home, S.shotsOnTarget?.away);
+  if (T.home?.shots) add('big', 'Big chances', T.home.big, T.away.big);
+  for (const k of ['wonCorners', 'passPct', 'totalPasses', 'totalTackles', 'saves', 'foulsCommitted', 'offsides', 'yellowCards', 'redCards']) if (S[k]) add(k, S[k].label, S[k].home, S[k].away, S[k].unit);
   if (!rows.length) return '';
-  return `<table class="duel${r.ours === 'away' ? ' us-away' : ''}"><thead><tr><th scope="col">${esc(r.home.short)}</th><th scope="col"><span class="visually-hidden">Stat</span></th><th scope="col">${esc(r.away.short)}</th></tr></thead><tbody>${rows.map(([l, h, a, unit, fmt]) => {
-    const pct = l === 'Possession', t = (+h || 0) + (+a || 0) || 1, hw = pct ? h : (h / t) * 100, aw = pct ? a : (a / t) * 100;
-    return `<tr><td class="d-h"><span class="d-v">${esc(fmt(h))}${esc(unit)}</span><span class="d-bar"><span style="width:${Math.round(hw)}%"></span></span></td><th scope="row">${esc(l)}</th><td class="d-a"><span class="d-bar"><span style="width:${Math.round(aw)}%"></span></span><span class="d-v">${esc(fmt(a))}${esc(unit)}</span></td></tr>`;
-  }).join('')}</tbody></table>`;
+  // the clubs' colours: from the match itself, or ESPN's list of every club's colours
+  const club = (t) => ({ ...t, color: t.color || colours[t.id]?.color || '', alt: t.alt || colours[t.id]?.alt || '' });
+  return statsRowsHtml({ home: club(r.home), away: club(r.away), stats: rows });
 }
 
 const goalsFor = (r, side) => (r.events || []).filter((e) => ['goal', 'pen-goal', 'own-goal'].includes(e.kind) && (e.for || e.team) === side);
@@ -176,7 +175,7 @@ export function matchPage(ctx, r) {
 </div>
 <div class="wrap preview">
 ${rate ? `<p class="fz-band fz-inline"><span class="kicker">Fan zone</span><a href="#ratings">${rateOpen ? `Rate the players from this ${esc(verdict)}` : 'Player ratings'} ↓</a></p>` : ''}
-<section class="block first" aria-labelledby="nums-h"><h2 class="h2" id="nums-h">Key numbers</h2>${keyNumbers(r)}</section>
+<section class="block first" aria-labelledby="nums-h"><h2 class="h2" id="nums-h">Key numbers</h2>${keyNumbers(r, ctx.stats?.colours || {})}</section>
 ${(r.shots?.length || r.momentum) ? `<section class="block" aria-labelledby="g-h"><h2 class="h2" id="g-h">Match graphics</h2>${matchGraphics({ home: r.home, away: r.away }, { ours: r.ours, shots: r.shots || [], momentum: r.momentum })}</section>` : ''}
 <section class="block" aria-labelledby="mo-h"><h2 class="h2" id="mo-h">Key moments</h2>${moments}</section>
 ${r.lineups?.home || r.lineups?.away ? `<section class="block" aria-labelledby="lu-h"><h2 class="h2" id="lu-h">Line-ups</h2><div class="two">${['home', 'away'].map((s) => { const lu = r.lineups[s], t = r[s]; return `<div><h3 class="h3">${esc(t.short)} <span class="muted">${esc(lu?.formation || '')}</span></h3>${lu ? `${xiPitch(lu, { team: s === r.ours ? 'us' : 'opp', label: `${t.short} starting line-up`, photo })}${subsList(lu)}` : '<p class="fine">Not available.</p>'}</div>`; }).join('')}</div></section>` : ''}

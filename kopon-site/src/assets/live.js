@@ -3,7 +3,7 @@
 // answer between everyone, so this stays cheap however many people are watching.
 import { formationSlots, pitchPos, PITCH_LINES } from './fans-core.js';
 import { face, esc } from './fans-ui.js';
-import { feedHtml, withHalfTimeScore, pollSeconds, clockLabel, clockWords, describe, teamInks } from './live-core.js';
+import { feedHtml, withHalfTimeScore, pollSeconds, clockLabel, clockWords, describe, teamInks, statsRowsHtml } from './live-core.js';
 import { matchGraphics } from './match-graphics.js';
 
 const app = document.getElementById('live-app');
@@ -79,16 +79,7 @@ ${m.state === 'post' && !m.postponed ? '<p class="lv-after"><a href="/fans/">Rat
   // ---- stats -------------------------------------------------------------------------------
   function statsHtml(m) {
     if (!m.stats?.length) return `<p class="fine">${m.state === 'pre' ? 'Stats appear once the match starts.' : 'No stats yet.'}</p>`;
-    const ink = teamInks(m.home, m.away);
-    const show = (r, s) => { const v = r[s], of = r[`${s}Of`]; const t = r.dp ? Number(v).toFixed(r.dp) : String(v); return of != null ? `${t}<small>/${of}</small>` : `${t}${r.unit}`; };
-    const rows = m.stats.map((r) => {
-      const h = +r.home || 0, a = +r.away || 0, t = h + a;
-      const hw = r.key === 'possessionPct' ? h : t ? (h / t) * 100 : 50;
-      const said = `${r.label}: ${m.home.short} ${show(r, 'home').replace(/<[^>]+>/g, '')}, ${m.away.short} ${show(r, 'away').replace(/<[^>]+>/g, '')}${r.better ? ` (better: ${(r.better === 'home' ? m.home : m.away).short})` : ''}`;
-      return `<li class="ms-row" aria-label="${esc(said)}"><span class="ms-v ms-h${r.better === 'home' ? ' ms-best' : ''}" aria-hidden="true">${show(r, 'home')}</span><span class="ms-l" aria-hidden="true">${esc(r.label)}</span><span class="ms-v ms-a${r.better === 'away' ? ' ms-best' : ''}" aria-hidden="true">${show(r, 'away')}</span>${t ? `<span class="ms-bar" aria-hidden="true"><i style="width:${hw.toFixed(1)}%"></i><i style="width:${(100 - hw).toFixed(1)}%"></i></span>` : '<span class="ms-bar ms-none" aria-hidden="true"></span>'}</li>`;
-    }).join('');
-    return `<div class="ms" style="--ms-h:${ink.home};--ms-a:${ink.away}"><div class="ms-top"><span>${esc(m.home.short)}</span><span>${esc(m.away.short)}</span></div><ul class="ms-list">${rows}</ul>
-<p class="fine ms-note">The better side in each is in its club colour. xG, big chances (a shot worth 0.3 xG or more) and shots in the box are Kop On's own, from ESPN's commentary.</p></div>`;
+    return statsRowsHtml(m);
   }
 
   // ---- every player's numbers in this match --------------------------------------------------

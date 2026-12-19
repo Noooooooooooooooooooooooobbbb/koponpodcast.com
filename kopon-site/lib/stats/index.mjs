@@ -79,6 +79,19 @@ export async function buildStats({ fetchImpl, env = {}, config, now = new Date()
   const team = { id: String(sc.espnTeamId || '364'), name: sc.teamName || 'Liverpool' };
   const data = { updated: now.toISOString(), team, next: [], previews: [], results: [], season: null, seasonLeague: null, tables: {}, scorers: [], ranks: null, players: [], playersSource: null, sources, nextKickoff: null, inPlay: null, afUsage: null };
 
+  // 0. Every club's colours (ESPN's), for the match stats; kept from earlier builds if ESPN is down
+  data.colours = { ...(cache.colours || {}) };
+  await Promise.all(['eng.1', 'uefa.champions', 'eng.2'].map(async (lg) => {
+    try {
+      const j = await espn.get(`https://site.api.espn.com/apis/site/v2/sports/soccer/${lg}/teams`);
+      for (const x of j?.sports?.[0]?.leagues?.[0]?.teams || []) {
+        const t = x.team || {}, hex = (v) => (/^[0-9a-f]{6}$/i.test(String(v || '')) ? `#${String(v).toLowerCase()}` : '');
+        if (t.id && hex(t.color)) data.colours[String(t.id)] = { color: hex(t.color), alt: hex(t.alternateColor) };
+      }
+    } catch { /* the colours from before, or the defaults */ }
+  }));
+  cache.colours = data.colours;
+
   // 1. Liverpool's fixtures and results (everything else hangs off these)
   let mine;
   try {

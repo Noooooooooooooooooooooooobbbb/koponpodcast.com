@@ -132,3 +132,30 @@ export function teamInks(home = {}, away = {}) {
   if (apart(h, a) < 110) a = away.alt && apart(h, readable(away.alt)) >= 110 ? readable(away.alt) : (apart(h, '#7fb2ff') >= 110 ? '#7fb2ff' : '#d8d8e0');
   return { home: h, away: a };
 }
+
+
+// ---- the match stats rows, shared by the live centre and the match pages ----------------------
+// Which side's number is better: more (1), fewer (-1), or neither (0)
+export const STAT_DIR = {
+  possessionPct: 1, xg: 1, totalShots: 1, shotsOnTarget: 1, big: 1, box: 1, blockedShots: 0, wonCorners: 1, totalPasses: 1, passPct: 1,
+  crosses: 1, longBalls: 0, totalTackles: 1, interceptions: 1, totalClearance: 0, saves: 0, foulsCommitted: -1, offsides: -1, yellowCards: -1, redCards: -1,
+};
+export function betterOf(key, h, a) {
+  const d = STAT_DIR[key] || 0, x = +h, y = +a;
+  if (!d || !Number.isFinite(x) || !Number.isFinite(y) || x === y) return '';
+  return (d > 0 ? x > y : x < y) ? 'home' : 'away';
+}
+/** m: { home, away (each { short, color, alt }), stats: [{ key, label, unit, home, away, homeOf?, awayOf?, dp?, better? }] } */
+export function statsRowsHtml(m, { note = "The better side in each is in its club colour. xG, big chances (a shot worth 0.3 xG or more) and shots in the box are Kop On's own, from ESPN's commentary." } = {}) {
+  const ink = teamInks(m.home, m.away);
+  const show = (r, s) => { const v = r[s], of = r[`${s}Of`]; const t = r.dp ? Number(v).toFixed(r.dp) : String(v); return of != null ? `${esc(t)}<small>/${esc(of)}</small>` : `${esc(t)}${esc(r.unit || '')}`; };
+  const rows = m.stats.map((r) => {
+    const better = r.better ?? betterOf(r.key, r.home, r.away);
+    const h = +r.home || 0, a = +r.away || 0, t = h + a;
+    const hw = r.key === 'possessionPct' ? h : t ? (h / t) * 100 : 50;
+    const said = `${r.label}: ${m.home.short} ${show(r, 'home').replace(/<[^>]+>/g, '')}, ${m.away.short} ${show(r, 'away').replace(/<[^>]+>/g, '')}${better ? ` (better: ${(better === 'home' ? m.home : m.away).short})` : ''}`;
+    return `<li class="ms-row" aria-label="${esc(said)}"><span class="ms-v ms-h${better === 'home' ? ' ms-best' : ''}" aria-hidden="true">${show(r, 'home')}</span><span class="ms-l" aria-hidden="true">${esc(r.label)}</span><span class="ms-v ms-a${better === 'away' ? ' ms-best' : ''}" aria-hidden="true">${show(r, 'away')}</span>${t ? `<span class="ms-bar" aria-hidden="true"><i style="width:${hw.toFixed(1)}%"></i><i style="width:${(100 - hw).toFixed(1)}%"></i></span>` : '<span class="ms-bar ms-none" aria-hidden="true"></span>'}</li>`;
+  }).join('');
+  return `<div class="ms" style="--ms-h:${ink.home};--ms-a:${ink.away}"><div class="ms-top"><span>${esc(m.home.short)}</span><span>${esc(m.away.short)}</span></div><ul class="ms-list">${rows}</ul>
+${note ? `<p class="fine ms-note">${esc(note)}</p>` : ''}</div>`;
+}
