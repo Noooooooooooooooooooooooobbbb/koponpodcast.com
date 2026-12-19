@@ -935,6 +935,31 @@ def main():
             body = page.inner_text('#rate-app')
             check('Fans (1)' in body and 'RIO NGUMOHA' in body.upper() and '100% of fans' in body, 'saved: fans’ results with you counted, player of the match card')
             check(A("document.querySelectorAll('.rr-list .rr').length") == 5 and page.inner_text('.rr-list .rr:first-child .rchip') == '9.5', 'results sorted best first (Ngumoha 9.5)')
+            # share your ratings, once they're saved
+            check(page.is_visible('#r-share') and 'Share my ratings' in page.inner_text('#r-share-status'), 'saved: a Share my ratings button, and a nudge to use it')
+            ctx.grant_permissions(['clipboard-read', 'clipboard-write'])
+            page.evaluate("navigator.share = undefined")
+            with page.expect_download(timeout=10000) as dl:
+                page.click('#r-share')
+            clip = page.evaluate("navigator.clipboard.readText()")
+            check(dl.value.suggested_filename == 'my-kop-on-ratings.png' and clip.startswith('My Liverpool player ratings for ') and 'Ngumoha 9.5' in clip and '★ Player of the match: ' in clip and 'Rate them yourself on Kop On!' in clip and clip.rstrip().endswith('/fans/ratings/2026-10-21-villarreal/'), 'on a computer: the picture downloads and the ratings are copied, with the link', clip[:220])
+            check('copied' in page.inner_text('#r-share-status'), 'and it says so')
+            rp = page.evaluate("""(async () => {
+              let got = null; navigator.canShare = (d) => !!(d && d.files); navigator.share = async (d) => { got = d; };
+              document.getElementById('r-share').click();
+              for (let i = 0; i < 100 && !got; i++) await new Promise(r => setTimeout(r, 100));
+              if (!got || !got.files) return { got: got && Object.keys(got) };
+              const f = got.files[0], bmp = await createImageBitmap(f);
+              const cv = new OffscreenCanvas(bmp.width, bmp.height), c = cv.getContext('2d'); c.drawImage(bmp, 0, 0);
+              const b = new Uint8Array(await f.arrayBuffer()); let bin = ''; for (const x of b) bin += String.fromCharCode(x);
+              const logo = c.getImageData(40, 38, 120, 120).data; let lit = 0; for (let i = 0; i < logo.length; i += 4) if (logo[i] > 120) lit++;
+              const gold = c.getImageData(40, 196, 1000, 150).data; let g = 0; for (let i = 0; i < gold.length; i += 4) if (gold[i] > 230 && gold[i + 1] > 150 && gold[i + 1] < 200 && gold[i + 2] < 110) g++;
+              return { name: f.name, type: f.type, w: bmp.width, h: bmp.height, text: got.text, logoLit: lit, gold: g, png: btoa(bin) };
+            })()""")
+            if rp.get('png'):
+                import base64; (SHOTS / 'ratings-share-card.png').write_bytes(base64.b64decode(rp['png']))
+            check(rp.get('type') == 'image/png' and rp.get('w') == 1080 and rp.get('h') == 1350 and rp.get('logoLit', 0) > 500 and rp.get('gold', 0) > 300, 'on phones: a 1080×1350 picture of your ratings, with the badge and the player of the match', str({k: v for k, v in rp.items() if k != 'png'})[:300])
+            check('Rate them yourself on Kop On!' in (rp.get('text') or '') and (rp.get('text') or '').rstrip().endswith('/fans/ratings/2026-10-21-villarreal/'), 'with a one-line caption and the link')
             page.click('.chip[data-view="stats"]')
             check(A("document.querySelectorAll('.rr-list .rr').length") == 13, '“From the stats” tab shows the automatic ratings')
             me = ctx.storage_state()

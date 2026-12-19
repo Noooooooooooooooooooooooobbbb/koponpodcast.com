@@ -120,6 +120,7 @@ There's nothing to set up: fans' picks and ratings are saved in **Netlify Blobs*
 
 - **Pick your XI** (`/fans/lineup/`) is always for Liverpool's next match and closes at kick-off. After the match the site moves on to the following one by itself.
 - **Player ratings** open for each of the last five matches and close 7 days after the match. The results stay up.
+- **Share my ratings:** once a fan has saved their ratings, a Share my ratings button appears. On phones it sends a picture of their ratings (the Kop On! badge, the match, their player of the match, every mark in its colour and their team average) with a link back to the page. On a computer the picture downloads and the ratings are copied as text, ready to paste.
 - **Your official ratings:** open any ratings page, scroll to **Kop On's official ratings**, and unlock it with your editor password (`EDITOR_PASSWORD`, the same one as the top-stories editor). Rate the players, add a note if you like, and publish. They appear on a "Kop On" tab for everyone. Once unlocked, that browser tab stays signed in for 12 hours; the page keeps a time-limited pass, never your password.
 - **Fair play:** picks are anonymous. Each browser gets one vote per match and can change it until voting closes. No more than six different people can vote from the same internet connection in a day (enough for a house or a pub), and the connection is only stored in scrambled form. Wrong manager passwords lock that connection out for an hour after 8 tries.
 

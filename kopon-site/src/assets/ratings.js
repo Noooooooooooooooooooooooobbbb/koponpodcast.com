@@ -4,6 +4,7 @@
 // Kop On's official ratings with the editor password.
 import { emptyRatingsAgg, ratingsTable, motmWinner, fansXI, ratingColor } from './fans-core.js';
 import { face, chip, bar, esc, matchLine } from './fans-ui.js';
+import { ratingsCard, ratingsText } from './ratings-card.js';
 
 const D = JSON.parse(document.getElementById('ratings-data')?.textContent || 'null');
 const store = {
@@ -130,10 +131,13 @@ ${chip(has ? v : null)}
     } else {
       body = `<p class="fine">Worked out automatically from each player’s numbers (goals, assists, shots, saves, clean sheet, result and cards), the same way Flappy Jim does.</p>${resultsTable(stats)}`;
     }
-    app.innerHTML = `<div class="r-head">${embedded ? '' : '<h2 class="h2">Player ratings</h2>'}${isOpen() ? `<button type="button" class="btn btn-sm" id="r-edit">${saved ? 'Change my ratings' : 'Rate the players'}</button>` : (embedded ? '' : '<span class="fine">Voting has closed.</span>')}</div>
+    const shareBtn = saved ? '<button type="button" class="btn btn-sm btn-primary r-share" id="r-share">Share my ratings</button>' : '';
+    app.innerHTML = `<div class="r-head">${embedded ? '' : '<h2 class="h2">Player ratings</h2>'}<span class="r-acts">${shareBtn}${isOpen() ? `<button type="button" class="btn btn-sm" id="r-edit">${saved ? 'Change my ratings' : 'Rate the players'}</button>` : (embedded || saved ? '' : '<span class="fine">Voting has closed.</span>')}</span></div>
+<p class="xi-status r-share-status" id="r-share-status" role="status"></p>
 <div class="chips r-tabs" role="tablist" aria-label="Whose ratings">${tabs.map(([k, label]) => `<button type="button" class="chip" role="tab" data-view="${k}" aria-selected="${k === view}" aria-pressed="${k === view}">${esc(label)}</button>`).join('')}</div>
 <div class="r-body" role="tabpanel">${body}</div>`;
     animate = false;
+    if (justSaved) { justSaved = false; shareStatus('Saved! Tap Share my ratings to show your mates.', 'ok'); }
   }
 
   function renderForm() {
@@ -163,7 +167,8 @@ ${chip(has ? v : null)}
       if (!res.ok) throw new Error(j.error || 'Sorry, that didn’t save. Please try again.');
       saved = { vote: j.saved, at: Date.now() };
       store.set(KEY, saved);
-      editing = false; view = 'fans'; animate = true;
+      cardFor(saved.vote);
+      editing = false; view = 'fans'; animate = true; justSaved = true;
       if (j.agg) { data = { ...(data || {}), agg: j.agg }; renderResults(); } else await load();
       app.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' });
       app.querySelector('.chip[aria-selected="true"]')?.focus();
@@ -174,9 +179,71 @@ ${chip(has ? v : null)}
 
   function render() { if (editing && isOpen()) renderForm(); else renderResults(); }
 
+  // ---- sharing your saved ratings --------------------------------------------------------------
+  // the picture is made as soon as your ratings are saved, so it's ready the moment you tap Share
+  let justSaved = false;
+  let card = { key: '', promise: null, file: null };
+  function cardFor(v) {
+    const key = JSON.stringify(v);
+    if (card.key !== key) {
+      card = { key, promise: null, file: null };
+      const mine = card;
+      mine.promise = ratingsCard(v, D.players, { title: D.title, comp: D.comp, logo: D.logo })
+        .then((blob) => { mine.file = new File([blob], 'my-kop-on-ratings.png', { type: 'image/png' }); return mine.file; })
+        .catch(() => null);
+    }
+    return card;
+  }
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
+  const shareStatus = (text, kind = '') => { const st = $('r-share-status'); if (st) { st.textContent = text; st.className = `xi-status r-share-status${kind ? ` is-${kind}` : ''}`; } };
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise((resolve, reject) => {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch { ok = false; }
+      ta.remove();
+      if (ok) resolve(); else reject(new Error('copy failed'));
+    });
+  }
+  function download(file) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file); a.download = file.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+  async function shareRatings() {
+    const v = saved?.vote; if (!v) return;
+    const url = location.origin + location.pathname;
+    const text = ratingsText(v, D.players, { title: D.title, team: D.team || 'Liverpool' });
+    const c = cardFor(v);
+    let file = c.file;
+    if (!file) { shareStatus('Making your picture…'); file = await withTimeout(c.promise, 8000); shareStatus(''); }
+    // phones: the picture, with a one-line caption and the link
+    if (file && typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: document.title, text: `My ${D.team || 'Liverpool'} player ratings for ${D.title}. Rate them yourself on Kop On! ${url}` }); return; }
+      catch (err) {
+        if (err && err.name === 'AbortError') return; // closed the share menu
+        if (err && err.name === 'NotAllowedError') { shareStatus('Your picture is ready. Tap Share my ratings again to send it.', 'ok'); return; }
+      }
+    }
+    // can't share pictures here: share the ratings as text
+    if (typeof navigator.share === 'function') {
+      try { await navigator.share({ title: document.title, text, url }); return; }
+      catch (err) { if (err && err.name === 'AbortError') return; }
+    }
+    // computers: save the picture and copy the ratings
+    if (file) download(file);
+    try { await copyText(`${text} ${url}`); shareStatus(file ? 'Your ratings picture is downloaded and your ratings are copied. Paste them anywhere to share.' : 'Your ratings are copied. Paste them anywhere to share.', 'ok'); }
+    catch { shareStatus(file ? `Your ratings picture is downloaded. Share it with this link: ${url}` : `Couldn’t copy automatically. Share this link: ${url}`, file ? 'ok' : 'error'); }
+  }
+  if (saved) cardFor(saved.vote);
+
   app.addEventListener('click', (e) => {
     const t = e.target.closest('.chip[data-view]');
     if (t) { view = t.dataset.view; animate = true; renderResults(); app.querySelector(`.chip[data-view="${view}"]`)?.focus(); return; }
+    if (e.target.closest('#r-share')) { shareRatings(); return; }
     if (e.target.closest('#r-edit')) { editing = true; draft = { r: { ...(saved?.vote?.r || {}) }, motm: saved?.vote?.motm || null }; render(); app.querySelector('input[type=range]')?.focus(); }
   });
 

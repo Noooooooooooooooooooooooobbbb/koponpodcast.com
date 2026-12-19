@@ -79,7 +79,7 @@ async function buildAssets(outDir, config) {
     assets[name] = `/assets/${name}?v=${hash(buf)}`;
   }
   // modules before the files that import them (their addresses carry a version)
-  for (const name of ['site.css', 'player.js', 'search.js', 'comments.js', 'editor.js', 'publish.js', 'share.js', 'stats.js', 'news-render.js', 'news.js', 'fans-core.js', 'fans-ui.js', 'xi-card.js', 'lineup.js', 'ratings.js', 'live-core.js', 'match-graphics.js', 'pro-core.js', 'pro-charts.js', 'leaders.js', 'compare.js', 'team.js', 'preview.js', 'player-find.js', 'player-card.js', 'live.js', 'live-strip.js']) {
+  for (const name of ['site.css', 'player.js', 'search.js', 'comments.js', 'editor.js', 'publish.js', 'share.js', 'stats.js', 'news-render.js', 'news.js', 'fans-core.js', 'fans-ui.js', 'xi-card.js', 'lineup.js', 'ratings-card.js', 'ratings.js', 'live-core.js', 'match-graphics.js', 'pro-core.js', 'pro-charts.js', 'leaders.js', 'compare.js', 'team.js', 'preview.js', 'player-find.js', 'player-card.js', 'live.js', 'live-strip.js']) {
     let text = await readFile(join(srcDir, name), 'utf8');
     text = text.replace(/from '\.\/([\w-]+\.js)'/g, (m, dep) => (assets[dep] ? `from '${assets[dep]}'` : m));
     text = text.replace(/import\('\.\/([\w-]+\.js)'\)/g, (m, dep) => (assets[dep] ? `import('${assets[dep]}')` : m));

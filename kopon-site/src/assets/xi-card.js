@@ -19,7 +19,7 @@ export function viaSite(url, size) {
   return `/.netlify/images?url=${encodeURIComponent(u)}&w=${size}&h=${size}&fit=cover&q=85`;
 }
 
-function loadImage(src, ms = 5000) {
+export function loadImage(src, ms = 5000) {
   return new Promise((resolve) => {
     if (!src) return resolve(null);
     const img = new Image();
@@ -30,18 +30,18 @@ function loadImage(src, ms = 5000) {
   });
 }
 
-function initials(name) {
+export function initials(name) {
   return String(name || '?').replace(/[^\p{L}\s.'-]/gu, '').split(/\s+/).filter(Boolean).map((w) => w[0]).slice(-2).join('').toUpperCase() || '?';
 }
 
-function roundRect(c, x, y, w, h, r) {
+export function roundRect(c, x, y, w, h, r) {
   c.beginPath();
   c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r);
   c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath();
 }
 
 // a font size that makes `text` fit in `max` pixels (never smaller than `min`)
-function fit(c, text, font, size, max, min = 14) {
+export function fit(c, text, font, size, max, min = 14) {
   let s = size;
   for (; s > min; s -= 1) { c.font = font(s); if (c.measureText(text).width <= max) break; }
   c.font = font(s);

@@ -98,7 +98,7 @@ export function ratingsBlock(ctx, m, { embed = false } = {}) {
   const team = ctx.stats.team?.name || 'Liverpool';
   const title = scoreLine(m, team);
   const data = {
-    matchId: m.matchId, closes: m.closes, title,
+    matchId: m.matchId, closes: m.closes, title, comp: compName(m.comp), team, logo: ctx.assets?.['logo.jpg'] || '/assets/logo.jpg',
     names: Object.fromEntries((fansOf(ctx)?.squad || []).map((p) => [p.id, p.name])),
     players: m.players.map((p) => ({ id: p.id, name: p.name, short: p.short, num: p.num, letter: p.letter, starter: p.starter, mins: p.mins, g: p.g, a: p.a, y: p.y, r: p.r, stat: p.stat, photo: p.photo })),
   };
