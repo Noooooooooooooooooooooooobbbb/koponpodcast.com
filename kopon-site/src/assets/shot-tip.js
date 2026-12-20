@@ -8,7 +8,7 @@ function close({ focus = false } = {}) {
   const g = picked;
   picked?.classList.remove('is-picked');
   tip = null; picked = null;
-  if (focus && g?.isConnected) g.focus();
+  if (focus && g?.isConnected) g.focus({ preventScroll: true });
 }
 
 const parse = (g) => { try { return JSON.parse(g.getAttribute('data-shot') || 'null'); } catch { return null; } };
