@@ -229,7 +229,8 @@ test('pages: the match page, the preview line-ups and Pick your team, and the pl
   const ctx = { config: { ...siteConfig, siteUrl: 'https://koponpodcast.com' }, assets, comments: { provider: 'none' }, stats: data, builtAt: TEST_NOW };
   const r = data.reports[0];
   const html = matchPage(ctx, r);
-  for (const bit of ['Key numbers', 'Match graphics', 'Shot map', 'Chance quality (xG)', 'Momentum', 'Key moments', 'Line-ups', '"@type":"SportsEvent"']) assert.ok(html.includes(bit), bit);
+  for (const bit of ['Key numbers', 'Match graphics', 'Shot map', 'Chance quality (xG)', 'Momentum', 'Line-ups', '"@type":"SportsEvent"']) assert.ok(html.includes(bit), bit);
+  assert.doesNotMatch(html, /Key moments|id="mo-h"/, 'no key moments section');
   assert.match(html, new RegExp(`<link rel="canonical" href="https://koponpodcast.com/stats/matches/${r.slug}/">`));
   assert.doesNotMatch(html, /undefined|NaN|\[object Object\]/);
   // key numbers: number, label, number with a split bar, the better side in its club colour

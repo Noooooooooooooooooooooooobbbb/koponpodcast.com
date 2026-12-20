@@ -6,7 +6,7 @@ import { layout } from './templates.mjs';
 import { compName } from './stats-templates.mjs';
 import { face } from './assets/fans-ui.js';
 import { formationSlots, pitchPos, PITCH_LINES } from './assets/fans-core.js';
-import { feedHtml, withHalfTimeScore, statsRowsHtml } from './assets/live-core.js';
+import { statsRowsHtml } from './assets/live-core.js';
 import { matchGraphics } from './assets/match-graphics.js';
 import { ratingsBlock } from './fans-templates.mjs';
 
@@ -193,9 +193,6 @@ export function matchPage(ctx, r) {
   const verdict = { W: 'win', L: 'defeat', D: 'draw' }[r.r] || 'result';
   const xgLine = r.totals?.home?.shots ? ` Chance quality (xG): ${r.home.short} ${(+r.totals.home.xg).toFixed(2)}, ${r.away.short} ${(+r.totals.away.xg).toFixed(2)}.` : '';
   const desc = `${title} (${compName(r.comp)}, ${fmtDay(r.date)}): shot map, chance quality, momentum, stats and line-ups.${xgLine}`;
-  const m = withHalfTimeScore({ ...r, events: (r.events || []).map((e) => ({ ...e })), state: 'post' });
-  // the key moments, in order (feedHtml lists newest first, so it gets them reversed)
-  const moments = feedHtml({ ...m, events: [...m.events].reverse() }, { ours: r.ours });
   const photo = photoFinder(ctx);
   const rate = (ctx.stats?.fans?.rate || []).find((x) => String(x.matchId) === String(r.id));
   const rateOpen = !!rate && Date.parse(rate.closes) > new Date(ctx.builtAt || Date.now()).getTime();
@@ -213,7 +210,6 @@ export function matchPage(ctx, r) {
 ${rate ? `<p class="fz-band fz-inline"><span class="kicker">Fan zone</span><a href="#ratings">${rateOpen ? `Rate the players from this ${esc(verdict)}` : 'Player ratings'} ↓</a></p>` : ''}
 <section class="block first" aria-labelledby="nums-h"><h2 class="h2" id="nums-h">Key numbers</h2>${keyNumbers(r, ctx.stats?.colours || {})}</section>
 ${(r.shots?.length || r.momentum) ? `<section class="block" aria-labelledby="g-h"><h2 class="h2" id="g-h">Match graphics</h2>${matchGraphics({ home: r.home, away: r.away }, { ours: r.ours, shots: r.shots || [], momentum: r.momentum })}</section>` : ''}
-<section class="block" aria-labelledby="mo-h"><h2 class="h2" id="mo-h">Key moments</h2>${moments}</section>
 ${r.lineups?.home || r.lineups?.away ? `<section class="block" aria-labelledby="lu-h"><h2 class="h2" id="lu-h">Line-ups</h2><div class="two">${['home', 'away'].map((s) => { const lu = r.lineups[s], t = r[s]; return `<div><h3 class="h3">${esc(t.short)} <span class="muted">${esc(lu?.formation || '')}</span></h3>${lu ? (() => { const tm = s === r.ours ? 'us' : 'opp', o = r[s === 'home' ? 'away' : 'home']; withLines(lu, r.players?.[s]); const tap = tapContext({ club: t.short, abbr: t.abbr || '', team: tm, vs: o.short, optaMatch: r.optaMatch || '', pl: /premier league/i.test(r.comp || '') }); return `${xiPitch(lu, { team: tm, label: `${t.short} starting line-up`, photo, tap })}${subsList(lu, tap, photo, tm)}`; })() : '<p class="fine">Not available.</p>'}</div>`; }).join('')}</div></section>` : ''}
 ${playerStatsSection(r, { squad: ctx.stats?.fans?.squad || [] })}
 ${rate ? `<section class="block" id="ratings" aria-labelledby="rate-h"><h2 class="h2" id="rate-h">${rateOpen ? 'Rate the players' : 'Player ratings'}</h2><p class="fine">${rateOpen ? `Give every Liverpool player a mark out of 10 and pick your player of the match, then see what the other fans think. Ratings close ${esc(fmtLong(rate.closes))}.` : "Ratings for this match have closed. Here's what the fans thought."} Your ratings also count on the <a href="/fans/ratings/${esc(rate.slug)}/">fan zone ratings page</a>.</p>${ratingsBlock(ctx, rate, { embed: true })}</section>` : ''}

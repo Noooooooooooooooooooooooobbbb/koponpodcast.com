@@ -645,8 +645,7 @@ def main():
             page.click('.mg-table summary')
             n_listed = int(re.search(r'\d+', page.inner_text('.mg-table summary')).group())
             check(page.is_visible('.mg-table tbody tr >> nth=0') and page.locator('.mg-table tbody tr').count() == n_listed == n_shots, f'the shot list opens, one row per shot ({n_listed})')
-            mins = [int(re.match(r'\d+', t).group()) for t in page.eval_on_selector_all('.lv-min', 'e => e.map(x => x.textContent)') if re.match(r'\d+', t)]
-            check(mins == sorted(mins) and len(mins) == 7, f'key moments in match order ({mins})')
+            check(page.locator('#mo-h').count() == 0 and 'Key moments' not in page.inner_text('main'), 'no key moments section on the match page')
             check(page.locator('.pitch-mini .spot').count() == 11, "Liverpool's line-up on a pitch (Villarreal's isn't in the test data)")
             page.focus('.mg-map .mg-shot >> nth=0')
             check(page.evaluate("document.activeElement.querySelector('title').textContent.includes('Chance quality')"), 'each shot can be reached with the keyboard and says what happened')
@@ -944,11 +943,15 @@ def main():
             txt = page.inner_text('.pc-dlg')
             check('Virgil van Dijk' in txt and 'this match v villarreal' in txt.lower() and 'minutes' in txt.lower() and page.locator('.pc-dlg .pz svg').count() == 1, "tapping him opens his stats from this match and his stat wheel", txt[:160])
             page.keyboard.press('Escape'); page.wait_for_function("!document.querySelector('.pc-dlg').open")
+            try: page.wait_for_function("document.activeElement?.closest?.('.rf-row')?.dataset.id === 'virgil-van-dijk'", timeout=5000)
+            except Exception: pass
             check(A("document.activeElement.closest('.rf-row')?.dataset.id") == 'virgil-van-dijk' and page.is_disabled('#rf-save') and 'is-rated' not in (page.get_attribute(row, 'class') or ''), 'closing it goes back to him in the form, with nothing rated by accident')
             page.focus('.rf-row[data-id="hugo-ekitike"] .rr-who'); page.keyboard.press('Enter'); page.wait_for_selector('.pc-dlg[open]')
-            check('Ekitik' in page.inner_text('.pc-dlg'), 'it opens from the keyboard too'); page.keyboard.press('Escape'); page.wait_for_function("!document.querySelector('.pc-dlg').open")
+            check('Ekitik' in page.inner_text('.pc-dlg'), 'it opens from the keyboard too'); page.keyboard.press('Escape')
+            # focus goes back to him once the pop-up has finished closing
+            page.wait_for_function("document.activeElement?.closest?.('.rf-row')?.dataset.id === 'hugo-ekitike'", timeout=5000)
             page.focus(f'{row} input'); [page.keyboard.press('ArrowRight') for _ in range(4)]
-            check(page.inner_text(f'{row} .rchip') == '8.0' and page.get_attribute(f'{row} input', 'aria-valuetext') == '8 out of 10' and not page.is_disabled('#rf-save'), 'keyboard: arrows set a rating in halves (6 → 8.0)')
+            check(page.inner_text(f'{row} .rchip') == '8.0' and page.get_attribute(f'{row} input', 'aria-valuetext') == '8 out of 10' and not page.is_disabled('#rf-save'), 'keyboard: arrows set a rating in halves (6 → 8.0)', f"chip={page.inner_text(f'{row} .rchip')!r} vt={page.get_attribute(f'{row} input', 'aria-valuetext')} val={page.input_value(f'{row} input')} active={page.evaluate('document.activeElement.outerHTML.slice(0,90)')} saveDisabled={page.is_disabled('#rf-save')}")
             check(page.evaluate(f"getComputedStyle(document.querySelector('{row} .rchip')).backgroundColor") == 'rgb(22, 163, 74)', "Flappy Jim's green for 8+")
             page.click(f'{row} .rf-clear')
             check(page.inner_text(f'{row} .rchip') == '–' and page.is_disabled('#rf-save'), 'a rating can be cleared again')
