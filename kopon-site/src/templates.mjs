@@ -189,6 +189,7 @@ function layoutInner(ctx, page, content) {
     page.pro && assets[page.pro] ? `<script type="module" src="${assets[page.pro]}"></script>` : '',
     (content.includes('data-pl=') || content.includes('data-ratings')) && assets['pitch-tap.js'] ? `<script type="module" src="${assets['pitch-tap.js']}"></script>` : '',
     content.includes('data-comp-tabs') && assets['comp-tabs.js'] ? `<script src="${assets['comp-tabs.js']}" defer></script>` : '',
+    (content.includes('mg-shot') || content.includes('id="lv-g"') || content.includes('id="cmp-out"')) && assets['shot-tip.js'] ? `<script src="${assets['shot-tip.js']}" defer></script>` : '',
     content.includes('data-share') && assets['share.js'] ? `<script src="${assets['share.js']}" defer></script>` : '',
     !page.live && kickoffs && assets['live-strip.js'] ? `<script type="module" src="${assets['live-strip.js']}"></script>` : '',
   ].join('');

@@ -67,15 +67,17 @@ const HALF = `<rect class="mg-grass" x="0" y="0" width="68" height="52.5"/>
  * A season's shots on half a pitch (goal at the top). Each shot: [x, y, xG, outcome, header, penalty, minute, match].
  * `info(shot)` can add words to each shot's description (who it was against).
  */
-export function halfPitchSvg(shots, { cls = 'mg-us', label = 'Shots', info = () => '' } = {}) {
+export function halfPitchSvg(shots, { cls = 'mg-us', label = 'Shots', info = () => '', who = () => '' } = {}) {
   const placed = (shots || []).filter((s) => s[0] != null && s[1] != null).sort((a, b) => (a[3] === 'g') - (b[3] === 'g'));
   const marks = placed.map((s) => {
     const [x, y, xg, o, head, pen, min] = s;
     const X = r1(((100 - y) / 100) * 68), Y = r1(Math.min(52, Math.max(0.5, ((100 - x) / 100) * 105)));
     const r = r1(0.8 + Math.sqrt(xg) * 3.4);
-    const t = `<title>${esc(`${OUTWORD[o] || o}${pen ? ' (penalty)' : head ? ' (header)' : ''}, xG ${(+xg).toFixed(2)}${min != null ? `, ${Math.floor(min)}'` : ''}${info(s) ? `, ${info(s)}` : ''}`)}</title>`;
+    const t = `<title>${esc(`${who(s) ? `${who(s)}: ` : ''}${OUTWORD[o] || o}${pen ? ' (penalty)' : head ? ' (header)' : ''}, xG ${(+xg).toFixed(2)}${min != null ? `, ${Math.floor(min)}'` : ''}${info(s) ? `, ${info(s)}` : ''}`)}</title>`;
     const o2 = { g: 'goal', s: 'saved', m: 'missed', b: 'blocked', p: 'post' }[o] || 'missed';
-    return `<g class="mg-shot ${cls} mg-${o2}">${t}<circle cx="${X}" cy="${Y}" r="${o === 'g' ? r1(r + 0.5) : r}"/>${o === 'g' ? `<circle class="mg-dot" cx="${X}" cy="${Y}" r="0.6"/>` : ''}</g>`;
+    // tap or press Enter on a shot for who took it and when (shot-tip.js)
+    const d = esc(JSON.stringify({ who: who(s) || '', min: min != null ? `${Math.floor(min)}'` : '', what: `${OUTWORD[o] || o}${pen ? ' (penalty)' : head ? ' (header)' : ''}`, xg: (+xg).toFixed(2), extra: info(s) || '' }));
+    return `<g class="mg-shot ${cls} mg-${o2}" data-shot="${d}" tabindex="0" role="button">${t}<circle cx="${X}" cy="${Y}" r="${o === 'g' ? r1(r + 0.5) : r}"/>${o === 'g' ? `<circle class="mg-dot" cx="${X}" cy="${Y}" r="0.6"/>` : ''}<circle class="mg-hit" cx="${X}" cy="${Y}" r="${r1(Math.max(r + 0.5, 2.4))}"/></g>`;
   }).join('');
   const goals = placed.filter((s) => s[3] === 'g').length;
   return `<figure class="mg hp"><svg viewBox="-1 -2 70 55.5" role="img" aria-label="${esc(`${label}: ${placed.length} shots, ${goals} goals`)}">${HALF}${marks}</svg>

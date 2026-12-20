@@ -33,9 +33,12 @@ export function shotMapSvg(m, shots, { ours = 'home' } = {}) {
     const r = r1(0.9 + Math.sqrt(s.xg) * 3.2);
     const c = `mg-shot ${cls(s.side, ours)} mg-${s.o}`;
     const t = `<title>${esc(shotLabel(s, m))}</title>`;
-    if (s.o === 'goal') return `<g class="${c}" tabindex="0">${t}<circle cx="${x}" cy="${y}" r="${r1(r + 0.6)}"/><circle class="mg-dot" cx="${x}" cy="${y}" r="0.7"/></g>`;
-    if (s.o === 'blocked') return `<g class="${c}" tabindex="0">${t}<circle cx="${x}" cy="${y}" r="${r}"/><path d="M${r1(x - r * 0.6)} ${r1(y - r * 0.6)}l${r1(r * 1.2)} ${r1(r * 1.2)}m0 ${r1(-r * 1.2)}l${r1(-r * 1.2)} ${r1(r * 1.2)}"/></g>`;
-    return `<g class="${c}" tabindex="0">${t}<circle cx="${x}" cy="${y}" r="${r}"/></g>`;
+    // tap or press Enter on a shot for who took it and when (shot-tip.js)
+    const d = `data-shot="${esc(JSON.stringify({ who: s.player || nm(m, s.side), team: s.player ? nm(m, s.side) : '', min: s.min || '', what: `${OUTCOME[s.o] || s.o}${s.pen ? ' (penalty)' : s.head ? ' (header)' : ''}`, xg: fmtXg(s.xg), by: s.assist || '' }))}" tabindex="0" role="button"`;
+    const hit = `<circle class="mg-hit" cx="${x}" cy="${y}" r="${r1(Math.max(r + 0.6, 2.8))}"/>`;
+    if (s.o === 'goal') return `<g class="${c}" ${d}>${t}<circle cx="${x}" cy="${y}" r="${r1(r + 0.6)}"/><circle class="mg-dot" cx="${x}" cy="${y}" r="0.7"/>${hit}</g>`;
+    if (s.o === 'blocked') return `<g class="${c}" ${d}>${t}<circle cx="${x}" cy="${y}" r="${r}"/><path d="M${r1(x - r * 0.6)} ${r1(y - r * 0.6)}l${r1(r * 1.2)} ${r1(r * 1.2)}m0 ${r1(-r * 1.2)}l${r1(-r * 1.2)} ${r1(r * 1.2)}"/>${hit}</g>`;
+    return `<g class="${c}" ${d}>${t}<circle cx="${x}" cy="${y}" r="${r}"/>${hit}</g>`;
   }).join('');
   const label = `Shot map: ${nm(m, 'home')} shooting right, ${nm(m, 'away')} shooting left. ${placed.length} shots shown.`;
   return `<figure class="mg mg-map"><svg viewBox="-2 -1 109 70" role="img" aria-label="${esc(label)}" preserveAspectRatio="xMidYMid meet">${PITCH}

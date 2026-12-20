@@ -154,6 +154,11 @@ test('pro: the drawings are well formed, labelled, and escape names', () => {
   assert.equal((svgs[0].match(/class="pz-slice /g) || []).length, BY_POS.MID.length, 'one slice per measure');
   assert.equal((svgs[2].match(/class="mg-shot /g) || []).length, 2, 'a shot without a position is left off the map');
   assert.match(svgs[2], /mg-shot mg-us mg-goal/);
+  const hp = halfPitchSvg([[92, 36, 0.4, 'g', 1, 0, 9.4, 'm1']], { info: () => 'v Sunderland', who: () => 'Hugo Ekitiké' });
+  const d = JSON.parse(hp.match(/data-shot="([^"]*)"/)[1].replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
+  assert.deepEqual(d, { who: 'Hugo Ekitiké', min: "9'", what: 'Goal (header)', xg: '0.40', extra: 'v Sunderland' });
+  assert.match(hp, /<title>Hugo Ekitiké: Goal \(header\)/);
+  assert.match(hp, /tabindex="0" role="button"/);
   assert.equal(matchBarsSvg([]), '');
 });
 

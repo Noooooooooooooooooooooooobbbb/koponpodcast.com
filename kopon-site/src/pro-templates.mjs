@@ -111,7 +111,7 @@ export function otherBody(line, p, key, compName) {
 <p class="fine">${esc(compName)} this season, from ESPN's line-ups, match stats and commentary. xG, xA and key passes are Kop On's own estimates from where each shot was taken and who set it up, and the rating is Kop On's own (goals, assists, shots, saves, clean sheets, results and cards). Minutes are estimated from substitution times. The percentile comparison is Premier League only: see the Premier League tab.</p>
 ${heatSection(line, p, key, compName)}
 ${shots.length ? `<section class="block" aria-labelledby="sm-h-${key}"><h2 class="h2" id="sm-h-${key}">Shot map</h2>
-<div class="pro-two"><div>${halfPitchSvg(shots, { cls: 'mg-us', label: `${p.name}'s ${compName} shots`, info: (s) => (byId.get(s[7]) ? label(byId.get(s[7])) : '') })}</div>
+<div class="pro-two"><div>${halfPitchSvg(shots, { cls: 'mg-us', label: `${p.name}'s ${compName} shots`, info: (s) => (byId.get(s[7]) ? label(byId.get(s[7])) : ''), who: () => p.name })}</div>
 <div><table class="duel kv"><tbody>${[['Shots', shots.length], ['On target', shots.filter((s) => s[3] === 'g' || s[3] === 's').length], ['Goals', shots.filter((s) => s[3] === 'g').length], ['Headers', shots.filter((s) => s[4]).length], ['Big chances (0.3 xG+)', shots.filter((s) => s[2] >= 0.3 && !s[5]).length], ['Chance quality (xG)', n2(sxg)]].map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>
 <p class="fine">Every ${esc(compName)} shot this season that ESPN's commentary placed on the pitch.</p></div></div></section>` : ''}
 ${games.length ? `<section class="block" aria-labelledby="mm-h-${key}"><h2 class="h2" id="mm-h-${key}">Match by match</h2>
@@ -170,7 +170,7 @@ ${p.mins < 180 ? `<p class="fine">He hasn't played enough Premier League minutes
 <p><a href="/stats/compare/?a=${esc(p.id)}">Compare ${esc(shortOf(p))} with any Premier League player →</a></p></section>
 ${plHeat}
 ${shots.length ? `<section class="block" aria-labelledby="sm-h"><h2 class="h2" id="sm-h">Shot map</h2>
-<div class="pro-two"><div>${halfPitchSvg(shots, { cls: 'mg-us', label: `${p.name}'s Premier League shots`, info: shotInfo })}</div>
+<div class="pro-two"><div>${halfPitchSvg(shots, { cls: 'mg-us', label: `${p.name}'s Premier League shots`, info: shotInfo, who: () => p.name })}</div>
 <div><table class="duel kv"><tbody>${shotList.map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>
 <p class="fine">Every Premier League shot this season. Chance quality for each shot is Kop On's estimate (total ${n2(sxg)}); the season xG in the tiles above is Opta's.</p></div></div></section>` : ''}
 ${games.length ? `<section class="block" aria-labelledby="mm-h"><h2 class="h2" id="mm-h">Match by match</h2>
@@ -309,7 +309,8 @@ export function teamPage(ctx) {
     return [['Shots per match', (list.length / us.P).toFixed(1)], ['xG per match (Kop On)', (sum(list.map((s) => s[2])) / us.P).toFixed(2)], ['Average chance (xG per shot)', np.length ? (sum(np.map((s) => s[2])) / np.length).toFixed(2) : '–'], ['From inside the box', list.length ? `${Math.round((list.filter((s) => s[0] != null && s[0] >= 83 && s[1] >= 21 && s[1] <= 79).length / list.length) * 100)}%` : '–'], ['Headers', list.filter((s) => s[4]).length]];
   };
   const mi = P.matchInfo || {};
-  const info = (s) => { const m = mi[s[7]]; return m ? `${s[8] ? `${s[8]}, ` : ''}${m.h} ${m.hs}–${m.as} ${m.a}` : (s[8] || ''); };
+  const info = (s) => { const m = mi[s[7]]; return m ? `${m.h} ${m.hs}–${m.as} ${m.a}, ${m.d}` : ''; };
+  const who = (s) => s[8] || '';
   const st = us.state, stTot = st.lead + st.draw + st.trail || 1;
   const lgSt = { lead: lg((t) => t.state.lead / Math.max(1, t.P)), draw: lg((t) => t.state.draw / Math.max(1, t.P)), trail: lg((t) => t.state.trail / Math.max(1, t.P)) };
   const stateBar = (s, tot) => `<div class="state-bar" role="img" aria-label="${esc(`Winning ${Math.round((s.lead / tot) * 100)}%, drawing ${Math.round((s.draw / tot) * 100)}%, losing ${Math.round((s.trail / tot) * 100)}% of the time`)}">${[['lead', 'Winning'], ['draw', 'Drawing'], ['trail', 'Losing']].map(([k, l]) => `<span class="s-${k}" style="width:${((s[k] / tot) * 100).toFixed(1)}%" title="${l} ${Math.round((s[k] / tot) * 100)}%">${s[k] / tot > 0.12 ? `${l} ${Math.round((s[k] / tot) * 100)}%` : ''}</span>`).join('')}</div>`;
@@ -339,8 +340,8 @@ ${compareTeamsSection(ctx)}
 <section class="block${ctx.stats?.compare?.pl ? '' : ' first'}" aria-labelledby="tr-h"><h2 class="h2" id="tr-h">Match by match</h2>${trendSvg(games)}
 <p class="fine">Hover over (or tap) a match for the details, including Liverpool's chance of winning it from the quality of the shots on both sides.</p></section>
 <section class="block" aria-labelledby="sh-h"><h2 class="h2" id="sh-h">Where the shots come from</h2>
-<div class="two"><div><h3 class="h3">Liverpool's shots</h3>${halfPitchSvg(P.usFor, { cls: 'mg-us', label: "Liverpool's Premier League shots", info })}<table class="duel kv"><tbody>${shotStats(P.usFor).map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div>
-<div><h3 class="h3">Shots against Liverpool</h3>${halfPitchSvg(P.usAgainst, { cls: 'mg-them', label: 'Premier League shots against Liverpool', info })}<table class="duel kv"><tbody>${shotStats(P.usAgainst).map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div></div></section>
+<div class="two"><div><h3 class="h3">Liverpool's shots</h3>${halfPitchSvg(P.usFor, { cls: 'mg-us', label: "Liverpool's Premier League shots", info, who })}<table class="duel kv"><tbody>${shotStats(P.usFor).map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div>
+<div><h3 class="h3">Shots against Liverpool</h3>${halfPitchSvg(P.usAgainst, { cls: 'mg-them', label: 'Premier League shots against Liverpool', info, who })}<table class="duel kv"><tbody>${shotStats(P.usAgainst).map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div></div></section>
 <section class="block" aria-labelledby="tb-h"><h2 class="h2" id="tb-h">When the goals come</h2>${timeBarsSvg(us.gfBy, us.gaBy, { avgF, avgA })}</section>
 <section class="block" aria-labelledby="gs-h"><h2 class="h2" id="gs-h">Winning, drawing, losing</h2>
 <p class="fine">How much of each match Liverpool spend ahead, level and behind.</p>

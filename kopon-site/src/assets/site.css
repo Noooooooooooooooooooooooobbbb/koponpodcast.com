@@ -1412,3 +1412,20 @@ i.hm-1 { box-shadow: inset 0 0 0 20px rgba(255, 179, 71, 0.22); } i.hm-2 { box-s
 .rr-face { position: relative; flex: none; display: inline-flex; }
 .rr-i { position: absolute; right: -3px; bottom: -3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; color: #0b0b0f; font: 700 italic 12px/18px Georgia, serif; text-align: center; box-shadow: 0 0 0 2px var(--bg, #0b0b0f); }
 @media (max-width: 600px) { .rr-who { gap: 12px; } .rf-row .rr-who { flex-basis: 100%; } .rr .rr-who { flex: 1 1 0; } }
+/* tap a shot on a shot map: who, when, what happened */
+.mg-map, .mg.hp { position: relative; }
+.mg-shot[data-shot] { cursor: pointer; }
+.mg-shot circle.mg-hit { fill: transparent !important; stroke: none !important; pointer-events: all; }
+.mg-shot[data-shot]:focus { outline: none; }
+.mg-shot.is-picked circle:not(.mg-hit):not(.mg-dot) { stroke: var(--gold) !important; stroke-width: 0.9 !important; }
+.shot-tip { position: absolute; z-index: 6; width: max-content; max-width: min(260px, 100%); padding: 10px 44px 10px 12px; border-radius: 12px; background: #fff; color: #0b0b0f; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); font-size: 14px; line-height: 1.35; text-align: left; }
+.shot-tip p { margin: 0; }
+.shot-tip .st-who b { font-size: 15px; }
+.shot-tip .st-min { font-weight: 700; color: #b3121b; margin-left: 4px; }
+.shot-tip .st-what { margin-top: 2px; font-weight: 600; }
+.shot-tip .st-sub { color: #4a4a55; font-size: 13px; }
+.shot-tip .st-x { position: absolute; top: 2px; right: 2px; width: 40px; height: 40px; border: 0; border-radius: 10px; background: none; color: #0b0b0f; font-size: 22px; line-height: 1; cursor: pointer; }
+.shot-tip .st-x:focus-visible { outline: 2px solid #b3121b; }
+.shot-tip .st-n { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #4a4a55; margin-bottom: 4px; }
+.shot-tip .st-one + .st-one { margin-top: 6px; padding-top: 6px; border-top: 1px solid #e3e3e8; }
+.shot-tip .st-list { max-height: min(46vh, 320px); overflow-y: auto; overscroll-behavior: contain; }

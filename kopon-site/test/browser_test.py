@@ -18,6 +18,16 @@ results = []
 FAN_NOW = '2026-10-24T12:00:00Z'  # the pretend "now" for the fan zone: picks for Brighton open, Villarreal ratings open
 STORE = Path(tempfile.gettempdir()) / 'kopon-fans-test-store'
 FACES = sorted((ROOT / 'test/fixtures/faces').glob('*.png'))
+def tap_shot(page, sel):
+    """Click a shot's own spot on a shot map; returns (its details, the card's text or None)."""
+    g = page.locator(sel).first
+    g.scroll_into_view_if_needed()
+    d = json.loads(g.get_attribute('data-shot'))
+    bb = g.locator('.mg-hit').bounding_box()
+    page.mouse.click(bb['x'] + bb['width'] / 2, bb['y'] + bb['height'] / 2)
+    tip = page.locator('.shot-tip')
+    return d, (tip.inner_text() if tip.count() == 1 else None)
+
 def fan_context(browser, w=1280, h=900, ip='10.1.1.1', when=FAN_NOW, broken_face=None, state=None):
     ctx = browser.new_context(viewport={'width': w, 'height': h}, extra_http_headers={'x-forwarded-for': ip}, storage_state=state)
     def face(route):
@@ -649,6 +659,15 @@ def main():
             check(page.locator('.pitch-mini .spot').count() == 11, "Liverpool's line-up on a pitch (Villarreal's isn't in the test data)")
             page.focus('.mg-map .mg-shot >> nth=0')
             check(page.evaluate("document.activeElement.querySelector('title').textContent.includes('Chance quality')"), 'each shot can be reached with the keyboard and says what happened')
+            # tap a shot: who took it, in which minute, what happened
+            d, t = tap_shot(page, '.mg-map .mg-shot.mg-goal')
+            check(t is not None and d['who'] in t and d['min'] in t and 'Goal' in t and 'xG' in t, 'match page: tap a shot to see who took it and in which minute', f'{d} {t!r}'[:200])
+            page.keyboard.press('Escape')
+            check(page.locator('.shot-tip').count() == 0 and 'mg-shot' in (page.evaluate("document.activeElement.getAttribute('class')") or ''), 'Escape closes it and goes back to the shot')
+            page.focus('.mg-map .mg-shot >> nth=2'); page.keyboard.press('Enter')
+            check(page.locator('.shot-tip').count() == 1, 'it opens from the keyboard too')
+            page.mouse.click(5, 5)
+            check(page.locator('.shot-tip').count() == 0, 'tapping elsewhere closes it')
             lay = page.evaluate(LAYOUT_JS)
             check(lay['sw'] <= lay['cw'] and not errs, '@390 match page: no sideways scrolling or errors', str(lay['wide']) + str(errs[:2]))
             page.close()
@@ -696,6 +715,9 @@ def main():
             page.focus('.pz-slice >> nth=0')
             check(page.evaluate("document.activeElement.querySelector('title').textContent.includes('per 90 minutes')"), 'each slice can be reached with the keyboard and says what it means')
             check(page.locator('.hp .mg-shot').count() > 0 and page.locator('.mb-chart .mb').count() == 8, 'profile: shot map and eight gameweeks match by match')
+            d, t = tap_shot(page, '#comp-pl .hp .mg-shot')
+            check(t is not None and 'Florian Wirtz' in t and d['min'] in t and 'xG' in t, "profile: tap a shot on his shot map for the minute and the match", f'{d} {t!r}'[:200])
+            page.keyboard.press('Escape')
             page.click('#mm-h ~ details summary')
             check(page.locator('#mm-h ~ details tbody tr').count() == 8, 'the match list opens')
             # the season heatmap and a choice of competition
@@ -1126,6 +1148,9 @@ def main():
                 page.click('#lv-ptabs [data-side="away"]'); hv = page.locator('#lv-pl tbody tr', has_text='Kai Havertz'); check(hv.count() == 1 and hv.locator('td').nth(1).inner_text() == '1', 'live: and Arsenal\'s, with Havertz\'s goal'); page.click('#lv-ptabs [data-side="home"]')
                 shots21 = page.locator('#lv-g .mg-map .mg-shot').count()
                 check(page.is_visible('#lv-graphics') and shots21 > 0 and page.locator('#lv-g .mg-map .mg-shot.mg-goal.mg-them').count() == 1 and page.locator('#lv-g .mg-mom').count() == 1, f"live: match graphics with the shots so far ({shots21}), Arsenal's goal in their colour")
+                d, t = tap_shot(page, '#lv-g .mg-map .mg-shot.mg-goal.mg-them')
+                check(t is not None and 'Havertz' in t and d['min'] in t and 'Goal' in t, "live: tap Arsenal's goal on the shot map: Havertz, and the minute", f'{d} {t!r}'[:200])
+                page.keyboard.press('Escape')
                 page.click('#lv-g .mg-table summary')
                 check(page.locator('#lv-xi .spot').count() == 11 and 'ISAK' in page.inner_text('#lv-xi').upper(), "live: Liverpool's line-up on the pitch")
                 page.click('#lv-tabs [data-side="away"]')

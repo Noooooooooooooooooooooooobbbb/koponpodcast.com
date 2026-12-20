@@ -112,6 +112,11 @@ test('graphics: SVGs are well formed, labelled, Liverpool always red, and names 
   // Liverpool away: the away side gets the Liverpool colour
   const map = shotMapSvg({ home: { short: 'Everton' }, away: { short: 'Liverpool' } }, [{ side: 'away', x: 90, y: 50, o: 'goal', xg: 0.3, min: "5'", n: 5, player: 'Salah' }], { ours: 'away' });
   assert.match(map, /mg-shot mg-us mg-goal/);
+  // tap a shot: who, when, what happened, who set it up
+  const d = JSON.parse(map.match(/data-shot="([^"]*)"/)[1].replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&'));
+  assert.deepEqual(d, { who: 'Salah', team: 'Liverpool', min: "5'", what: 'Goal', xg: '0.30', by: '' });
+  assert.match(map, /data-shot="[^"]*" tabindex="0" role="button"/);
+  assert.match(map, /<circle class="mg-hit"/);
   // only shots with a position are drawn; a shot without one still counts for xG
   assert.equal((shotMapSvg(evil, shots).match(/class="mg-shot /g) || []).length, shots.filter((s) => s.x != null).length);
   assert.match(xgRaceSvg(evil, []), /0\.00/);
