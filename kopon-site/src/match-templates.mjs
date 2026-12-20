@@ -41,13 +41,14 @@ const minsOf = (p, starter) => {
   if (starter) return p.off ? Math.min(90, at(p.off)) : 90;
   return p.on ? Math.max(1, (p.off ? at(p.off) : 90) - at(p.on)) : 0;
 };
-export function tapData(p, { starter = true, photo = '', withMatch = true } = {}) {
+export function tapObj(p, { starter = true, photo = '', withMatch = true } = {}) {
   const d = { name: p.name, num: p.num || '', opta: p.opta || '', photo: photo || '' };
   if (withMatch && p.st) { d.st = p.st; d.mins = p.stMins ?? minsOf(p, starter); }
-  return esc(JSON.stringify(d));
+  return d;
 }
+export function tapData(p, opts = {}) { return esc(JSON.stringify(tapObj(p, opts))); }
 // matches saved before each player's line was kept: take it from the match's player stats table
-function withLines(lu, rows) {
+export function withLines(lu, rows) {
   if (!rows?.length) return;
   const by = new Map(rows.map((x) => [x.n, x]));
   for (const p of [...(lu.xi || []), ...(lu.subs || [])]) {

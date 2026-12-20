@@ -41,15 +41,19 @@ if (D) {
   let draft = { r: { ...(saved?.vote?.r || {}) }, motm: saved?.vote?.motm || null };
   let animate = true;
 
+  // ---- each player's face, number and name: tap for his stats from the match (pitch-tap.js opens the pop-up) ----
+  function who(p, extra) {
+    const tap = p.tap || { name: p.name, num: p.num || '', photo: p.photo || '' };
+    return `<button type="button" class="rr-who" data-pl="${esc(JSON.stringify(tap))}" aria-label="${esc(p.name)}: stats from this match"><span class="rr-face">${face(p, { size: 'md' })}<span class="rr-i" aria-hidden="true">i</span></span><span class="rr-num">${esc(p.num || '')}</span><span class="rr-name"><b>${esc(p.name)}</b><small>${esc(matchLine(p))}${extra}</small></span></button>`;
+  }
+
   // ---- the rating form (used by fans and, below, by the manager) --------------------------
   function formRows(prefix, values) {
     return D.players.map((p) => {
       const v = values.r[p.id];
       const has = v != null;
       return `<li class="rf-row${has ? ' is-rated' : ''}" data-id="${esc(p.id)}">
-${face(p, { size: 'md' })}
-<span class="rr-num">${esc(p.num || '')}</span>
-<span class="rr-name"><b>${esc(p.name)}</b><small>${esc(matchLine(p))}</small></span>
+${who(p, '')}
 <span class="rf-ctl">
 <input type="range" min="1" max="10" step="0.5" value="${has ? v : 6}" id="${prefix}-${esc(p.id)}" aria-label="Rating for ${esc(p.name)}" aria-valuetext="${has ? `${v} out of 10` : 'Not rated'}">
 ${chip(has ? v : null)}
@@ -97,7 +101,7 @@ ${chip(has ? v : null)}
     if (!list.length) return '<p class="fine">No ratings here yet.</p>';
     return `<ol class="rr-list${animate && !reduced() ? ' is-revealing' : ''}">${list.map((x, i) => {
       const p = byId.get(x.id); if (!p) return '';
-      return `<li class="rr" style="--i:${i}">${face(p, { size: 'md' })}<span class="rr-num">${esc(p.num || '')}</span><span class="rr-name"><b>${esc(p.name)}</b><small>${esc(matchLine(p))}${showVotes && x.votes ? ` · ${x.votes} vote${x.votes > 1 ? 's' : ''}` : ''}</small></span>${bar(x.avg)}${chip(x.avg, { label: `${p.name}: ${x.avg} out of 10` })}</li>`;
+      return `<li class="rr" style="--i:${i}">${who(p, showVotes && x.votes ? ` · ${x.votes} vote${x.votes > 1 ? 's' : ''}` : '')}${bar(x.avg)}${chip(x.avg, { label: `${p.name}: ${x.avg} out of 10` })}</li>`;
     }).join('')}</ol>`;
   }
   function motmCard(id, sub) {
@@ -143,7 +147,7 @@ ${chip(has ? v : null)}
   function renderForm() {
     const n = () => Object.keys(draft.r).length;
     app.innerHTML = `<div class="r-head"><h2 class="h2">Your ratings</h2><span class="fine" id="rf-count"></span></div>
-<p class="fine">Slide to give each player a mark out of 10 (skip anyone you didn’t see), and tap ★ for your player of the match.</p>
+<p class="fine">Slide to give each player a mark out of 10 (skip anyone you didn’t see), and tap ★ for your player of the match. Tap a player’s face or name to see his stats from the match first.</p>
 <ol class="rf-list" id="rf-list">${formRows('rf', draft)}</ol>
 <div class="xi-actions"><button type="button" class="btn btn-primary" id="rf-save">Save my ratings</button>${saved ? '<button type="button" class="btn" id="rf-cancel">Cancel</button>' : '<button type="button" class="btn" id="rf-peek">Just show me the results</button>'}</div>
 <p class="xi-status" id="rf-status" role="status"></p>`;

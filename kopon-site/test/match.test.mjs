@@ -335,4 +335,14 @@ test('match pages: the player stats tables and the ratings block (only when the 
   const { ratingsPage } = await import('../src/fans-templates.mjs');
   const m = data.fans.rate.find((x) => String(x.matchId) === String(rated.id));
   assert.match(ratingsPage(ctx, m), new RegExp(`href="/stats/matches/${rated.slug}/"`));
+  // each rated player carries his numbers from this match, for his pop-up
+  const rp = ratingsPage(ctx, m);
+  const D = JSON.parse(rp.match(/<script type="application\/json" id="ratings-data">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(D.players.length, m.players.length);
+  assert.ok(D.players.every((p) => p.tap && p.tap.name === p.name), 'every player can be tapped');
+  assert.ok(D.players.filter((p) => p.tap.st && p.tap.mins > 0).length >= 11, `match numbers: ${D.players.filter((p) => p.tap.st).length}`);
+  const c = JSON.parse(rp.match(/data-ratings data-pl-ctx="([^"]*)"/)[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
+  assert.equal(c.team, 'us');
+  assert.equal(c.vs, rated[rated.ours === 'home' ? 'away' : 'home'].short);
+  assert.match(rp, /\/assets\/pitch-tap[.\w-]*\.js/);
 });

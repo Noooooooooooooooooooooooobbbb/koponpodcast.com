@@ -938,6 +938,15 @@ def main():
             A = lambda js: page.evaluate(js)
             check(A("document.querySelectorAll('.rf-row').length") == 13 and page.is_disabled('#rf-save'), '13 players who played (11 starters + 2 subs), Save disabled until a rating')
             row = '.rf-row[data-id="virgil-van-dijk"]'
+            # tap a player for his stats from the match, close it, then rate him
+            check(A("document.querySelectorAll('.rf-row .rr-who[data-pl]').length") == 13, 'every player in the form can be tapped for his stats')
+            page.click(f'{row} .rr-who'); page.wait_for_selector('.pc-dlg[open]'); page.wait_for_function("!document.getElementById('pc-body').textContent.includes('Loading')", timeout=10000)
+            txt = page.inner_text('.pc-dlg')
+            check('Virgil van Dijk' in txt and 'this match v villarreal' in txt.lower() and 'minutes' in txt.lower() and page.locator('.pc-dlg .pz svg').count() == 1, "tapping him opens his stats from this match and his stat wheel", txt[:160])
+            page.keyboard.press('Escape'); page.wait_for_function("!document.querySelector('.pc-dlg').open")
+            check(A("document.activeElement.closest('.rf-row')?.dataset.id") == 'virgil-van-dijk' and page.is_disabled('#rf-save') and 'is-rated' not in (page.get_attribute(row, 'class') or ''), 'closing it goes back to him in the form, with nothing rated by accident')
+            page.focus('.rf-row[data-id="hugo-ekitike"] .rr-who'); page.keyboard.press('Enter'); page.wait_for_selector('.pc-dlg[open]')
+            check('Ekitik' in page.inner_text('.pc-dlg'), 'it opens from the keyboard too'); page.keyboard.press('Escape'); page.wait_for_function("!document.querySelector('.pc-dlg').open")
             page.focus(f'{row} input'); [page.keyboard.press('ArrowRight') for _ in range(4)]
             check(page.inner_text(f'{row} .rchip') == '8.0' and page.get_attribute(f'{row} input', 'aria-valuetext') == '8 out of 10' and not page.is_disabled('#rf-save'), 'keyboard: arrows set a rating in halves (6 → 8.0)')
             check(page.evaluate(f"getComputedStyle(document.querySelector('{row} .rchip')).backgroundColor") == 'rgb(22, 163, 74)', "Flappy Jim's green for 8+")

@@ -4,7 +4,8 @@ import { esc, jsonForScript } from '../lib/text.mjs';
 import { layout } from './templates.mjs';
 import { scoutSection } from './scout-templates.mjs';
 import { compName } from './stats-templates.mjs';
-import { tapData, tapContext } from './match-templates.mjs';
+import { tapData, tapContext, tapObj, withLines } from './match-templates.mjs';
+import { sameName } from '../lib/stats/espn.mjs';
 import { face, chip, matchLine } from './assets/fans-ui.js';
 import { formationSlots, FORMATION_NAMES, pitchPos, PITCH_LINES } from './assets/fans-core.js';
 
@@ -98,13 +99,21 @@ ${oppDrawer(L)}
 export function ratingsBlock(ctx, m, { embed = false } = {}) {
   const team = ctx.stats.team?.name || 'Liverpool';
   const title = scoreLine(m, team);
+  // tap a player for his pop-up: his numbers in this match (from the match page's line-ups), stats wheel and season
+  const rep = (ctx.stats?.reports || []).find((r) => String(r.id) === String(m.matchId));
+  const side = rep?.ours, lu = side ? rep.lineups?.[side] : null;
+  if (lu) withLines(lu, rep.players?.[side]);
+  const sheet = lu ? [...(lu.xi || []).map((q) => [q, true]), ...(lu.subs || []).map((q) => [q, false])] : [];
+  const lineOf = (name) => sheet.find(([q]) => q.name === name) || sheet.find(([q]) => sameName(q.name, name));
+  const tapOf = (p) => { const f = lineOf(p.name); return f ? { ...tapObj(f[0], { starter: f[1], photo: p.photo || '' }), name: p.name, num: p.num || f[0].num || '' } : { name: p.name, num: p.num || '', opta: '', photo: p.photo || '' }; };
+  const tapCtx = rep ? { club: rep[side]?.short || team, abbr: rep[side]?.abbr || '', team: 'us', vs: rep[side === 'home' ? 'away' : 'home']?.short || '', optaMatch: rep.optaMatch || '', pl: /premier league/i.test(rep.comp || '') } : { club: team, abbr: '', team: 'us', vs: '', optaMatch: '', pl: null };
   const data = {
     matchId: m.matchId, closes: m.closes, title, comp: compName(m.comp), team, logo: ctx.assets?.['logo.jpg'] || '/assets/logo.jpg',
     names: Object.fromEntries((fansOf(ctx)?.squad || []).map((p) => [p.id, p.name])),
-    players: m.players.map((p) => ({ id: p.id, name: p.name, short: p.short, num: p.num, letter: p.letter, starter: p.starter, mins: p.mins, g: p.g, a: p.a, y: p.y, r: p.r, stat: p.stat, photo: p.photo })),
+    players: m.players.map((p) => ({ id: p.id, name: p.name, short: p.short, num: p.num, letter: p.letter, starter: p.starter, mins: p.mins, g: p.g, a: p.a, y: p.y, r: p.r, stat: p.stat, photo: p.photo, tap: tapOf(p) })),
   };
   const rows = m.players.map((p) => `<li class="rr" data-id="${esc(p.id)}">${face(p, { size: 'md' })}<span class="rr-num">${esc(p.num)}</span><span class="rr-name"><b>${esc(p.name)}</b><small>${esc(matchLine(p))}</small></span>${chip(p.stat, { label: `Stats rating ${p.stat ?? 'none'}` })}</li>`).join('');
-  return `<div class="${embed ? 'rate-embed' : 'wrap rate-wrap'}" data-ratings>
+  return `<div class="${embed ? 'rate-embed' : 'wrap rate-wrap'}" data-ratings data-pl-ctx="${esc(JSON.stringify(tapCtx))}">
 <noscript><p class="stats-empty">Rating players needs JavaScript switched on. Here are the automatic ratings worked out from the match stats.</p><ol class="rr-list">${rows}</ol></noscript>
 <div id="rate-app"></div>
 <section class="block xi-vs" id="xi-vs" hidden></section>
@@ -126,7 +135,7 @@ export function ratingsPage(ctx, m) {
 <p class="crumbs"><a href="/home/">Home</a> / <a href="/fans/">Fan zone</a> / Ratings</p>
 <p class="kicker">${esc(compName(m.comp))} · ${esc(fmtLong(m.date))}</p>
 <h1 class="page-title match-title"><span class="res res-${m.r.toLowerCase()}" aria-hidden="true">${m.r}</span> ${esc(title)}</h1>
-<p class="lede">Give every player a mark out of 10 and pick your player of the match. Then see what the other fans think, and how Kop On rated them.</p>
+<p class="lede">Give every player a mark out of 10 and pick your player of the match. Tap a player's face or name to see his stats from the match first. Then see what the other fans think, and how Kop On rated them.</p>
 ${report ? `<p class="fz-band fz-inline"><span class="kicker">Stats</span><a href="/stats/matches/${esc(report.slug)}/">Shot map and player stats for this match →</a></p>` : ''}
 </div>
 ${ratingsBlock(ctx, m)}`;

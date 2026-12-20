@@ -1405,3 +1405,10 @@ i.hm-1 { box-shadow: inset 0 0 0 20px rgba(255, 179, 71, 0.22); } i.hm-2 { box-s
 .comp-panel[hidden] { display: none; }
 .comp-tabs .chip[aria-selected="true"] { background: #fff; border-color: #fff; color: #0b0b0f; font-weight: 600; }
 @media (max-width: 480px) { .comp-tabs .chip { padding: 0 14px; } .comp-tabs .chip small { display: none; } }
+/* ratings: tap a player's face or name for his stats from the match */
+.rr-who { display: flex; align-items: center; gap: 14px; flex: 1 1 220px; min-width: 0; padding: 4px; margin: -4px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rr-who:hover .rr-name b, .rr-who:focus-visible .rr-name b { text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 3px; }
+.rr-who:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.rr-face { position: relative; flex: none; display: inline-flex; }
+.rr-i { position: absolute; right: -3px; bottom: -3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; color: #0b0b0f; font: 700 italic 12px/18px Georgia, serif; text-align: center; box-shadow: 0 0 0 2px var(--bg, #0b0b0f); }
+@media (max-width: 600px) { .rr-who { gap: 12px; } .rf-row .rr-who { flex-basis: 100%; } .rr .rr-who { flex: 1 1 0; } }
