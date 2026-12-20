@@ -1,6 +1,6 @@
 // ESPN's free public football data (no key). Ported from Flappy Jim
 // (public/js/espn.js, lib/teamstats.js, lib/espndays.js) to run at build time.
-import { shotList } from '../match.mjs';
+import { shotList, sideOfPlay } from '../match.mjs';
 
 export const API = 'https://site.api.espn.com/apis/site/v2/sports/soccer/';
 export const STANDINGS_API = 'https://site.api.espn.com/apis/v2/sports/soccer/';
@@ -460,6 +460,8 @@ export function playerLines(sum, teamId) {
   const mySide = String(H?.team?.id ?? H?.id ?? '') === String(teamId) ? 'home' : String(A?.team?.id ?? A?.id ?? '') === String(teamId) ? 'away' : null;
   const shots = mySide && H && A ? shotList(sum, team(H), team(A)).filter((s) => s.side === mySide) : [];
   const by = (name, key) => shots.filter((s) => s[key] && sameName(s[key], name));
+  const spots = mySide && H && A ? actionSpots(sum, team(H), team(A), r, mySide) : new Map();
+  const OUTC = { goal: 'g', saved: 's', missed: 'm', blocked: 'b', post: 'p' };
   const out = [];
   for (const p of r.roster || []) {
     const played = p.starter || p.subbedIn || pstat(p, 'subIns', 'SUB') > 0 || pstat(p, 'appearances', 'APP') > 0;
@@ -471,9 +473,54 @@ export function playerLines(sum, teamId) {
       sv: pstat(p, 'saves', 'SV'), fd: pstat(p, 'foulsSuffered', 'FA'), fc: pstat(p, 'foulsCommitted', 'FC'), y: pstat(p, 'yellowCards', 'YC'), r: pstat(p, 'redCards', 'RC'), og: pstat(p, 'ownGoals', 'OG'), of: pstat(p, 'offsides', 'OF'), on: p.starter ? null : (m ?? null), off: p.starter && p.subbedOut ? (m ?? null) : null });
     const me = out[out.length - 1], name = me.n, mine = by(name, 'player'), made = by(name, 'assist');
     if (shots.length) Object.assign(me, { xg: r2(mine.reduce((a, s) => a + s.xg, 0)), xa: r2(made.reduce((a, s) => a + s.xg, 0)), kp: made.length, bc: mine.filter((s) => s.xg >= 0.3).length });
+    // where on the pitch he did things (his team attacking left to right), and his shots for the shot map
+    const hx = spots.get(p.athlete?.displayName || '');
+    if (hx?.length) me.hx = hx;
+    if (mine.length) me.shx = mine.map((s) => [s.x, s.y, s.xg, OUTC[s.o] || 'm', s.head ? 1 : 0, s.pen ? 1 : 0, s.n]);
   }
   return out.filter((x) => x.n);
 }
+/**
+ * Every place on the pitch ESPN's commentary puts one of this team's players: shots, fouls he
+ * committed or won, offsides and handballs. Returns player name (as on the team sheet) → [[x, y, kind], …] with x 0–100 from
+ * his own goal to the other one and y 0–100 from right to left, as he faces the other goal (as ESPN
+ * gives them). kind: s shot, f foul, w foul won, o offside, h handball.
+ */
+export function actionSpots(sum, home, away, roster, side0 = null) {
+  const names = (roster?.roster || []).map((p) => p.athlete?.displayName || '').filter(Boolean);
+  const mySide = side0 || String(roster?.homeAway || '') || null;
+  const memo = new Map();
+  const who = (n) => { if (!n) return null; if (!memo.has(n)) memo.set(n, names.find((m) => m === n) || names.find((m) => sameName(m, n)) || null); return memo.get(n); };
+  const out = new Map();
+  const put = (n, x, y, k) => { const id = who(n); if (!id || x == null || y == null) return; if (!out.has(id)) out.set(id, []); out.get(id).push([Math.round(x), Math.round(y), k]); };
+  const c01 = (v) => { const n = parseFloat(v); return Number.isFinite(n) && n >= 0 && n <= 100 ? n : null; };
+  const seen = new Set();
+  for (const c of sum?.commentary || []) {
+    const pl = c.play; if (!pl) continue;
+    // the same play can appear twice in the commentary (e.g. "Foul by …" and "… wins a free kick")
+    const pid = pl.id || `${pl.type?.type}|${pl.clock?.value}|${pl.fieldPositionX}|${pl.fieldPositionY}`;
+    if (seen.has(pid)) continue;
+    seen.add(pid);
+    const type = pl.type?.type || '', text = String(c.text || pl.text || '');
+    const x = c01(pl.fieldPositionX), y = c01(pl.fieldPositionY);
+    if (x == null || y == null || (x === 0 && y === 0)) continue;
+    const ps = (pl.participants || []).map((q) => q.athlete?.displayName || '');
+    // no names on the play: the shooter is in the text ("Attempt missed. Mohamed Salah (Liverpool) …")
+    if (!ps[0]) ps[0] = (text.match(/\.\s([^.()]+?)\s\(/) || [])[1] || '';
+    if (!ps[0]) continue;
+    const side = sideOfPlay(c, home, away);
+    // ESPN gives the spot as the side named on the play sees it: flip it for the other side's players
+    const ours = mySide ? side === mySide : true;
+    const flip = (k, id) => (ours ? put(id, x, y, k) : put(id, 100 - x, 100 - y, k));
+    const isShot = /^(shot-|goal)/.test(type) || /^(Attempt|Goal!|Penalty (saved|missed))/.test(text);
+    if (isShot) { if (!/own goal/i.test(text)) flip('s', ps[0]); }
+    else if (type === 'foul') { flip('f', ps[0]); if (ps[1]) flip('w', ps[1]); }
+    else if (type === 'offside') { const x2 = c01(pl.fieldPosition2X), y2 = c01(pl.fieldPosition2Y); if (x2 != null && y2 != null && (x2 || y2)) { if (ours) put(ps[0], x2, y2, 'o'); else put(ps[0], 100 - x2, 100 - y2, 'o'); } else flip('o', ps[0]); }
+    else if (type === 'handball') flip('h', ps[0]);
+  }
+  return out;
+}
+
 // Flappy Jim's match rating: 6.0 to start, then goals, assists, shots, saves, clean sheets, result, cards
 export function flappyRating(x, gf, ga) {
   const def = x.pos === 'Goalkeeper' || x.pos === 'Defender';
@@ -483,12 +530,12 @@ export function flappyRating(x, gf, ga) {
   if (!x.st) v = 6 + (v - 6) * 0.6;
   return Math.max(3, Math.min(10, v));
 }
-const PLAYER_CACHE = 2; // bump when playerLines changes, so old matches are read again
+const PLAYER_CACHE = 3; // bump when playerLines changes, so old matches are read again
 export async function espnPlayerSeason(espn, fixtures, teamId, now, cache, { maxNew = 40 } = {}) {
   if (cache.v !== PLAYER_CACHE) { cache.ev = {}; cache.v = PLAYER_CACHE; }
   cache.ev ||= {};
   const start = seasonStart(now).getTime();
-  const games = fixtures.past.filter((e) => e.done && e.hs != null && Date.parse(e.date) >= start);
+  const games = fixtures.past.filter((e) => e.done && e.hs != null && Date.parse(e.date) >= start && !isFriendly(e.league));
   const keep = new Set(games.map((e) => e.id));
   for (const id of Object.keys(cache.ev)) if (!keep.has(id)) delete cache.ev[id];
   const todo = games.filter((e) => !cache.ev[e.id]).slice(0, maxNew);
@@ -497,9 +544,16 @@ export async function espnPlayerSeason(espn, fixtures, teamId, now, cache, { max
   }));
   const all = new Map(), byComp = new Map();
   let counted = 0;
-  const add = (P, x, gf, ga) => {
+  const add = (P, x, gf, ga, e, detail) => {
     let p = P.get(x.n);
-    if (!p) P.set(x.n, (p = { id: x.n, name: x.n, photo: '', age: null, pos: x.pos, apps: 0, starts: 0, mins: 0, goals: 0, assists: 0, shots: 0, shotsOn: 0, saves: 0, fouled: 0, fouls: 0, yellow: 0, red: 0, rw: 0, xg: null, xa: null, kp: null, bc: null }));
+    if (!p) P.set(x.n, (p = { id: x.n, name: x.n, photo: '', age: null, pos: x.pos, apps: 0, starts: 0, mins: 0, goals: 0, assists: 0, shots: 0, shotsOn: 0, saves: 0, fouled: 0, fouls: 0, yellow: 0, red: 0, rw: 0, xg: null, xa: null, kp: null, bc: null, ...(detail ? { hx: [], shx: [], games: [] } : {}) }));
+    if (detail) {
+      // his spots and shots, each with the match they came from; and a line for the match list
+      for (const h of x.hx || []) p.hx.push(h);
+      for (const sh of x.shx || []) p.shx.push([...sh, e.id]);
+      const home = e.home.id === String(teamId), opp = home ? e.away : e.home;
+      p.games.push({ id: e.id, d: String(e.date).slice(0, 10), opp: opp.shortName || opp.name, oppAbbr: opp.short || '', home, gf, ga, comp: e.league || '', st: x.st, m: x.m, g: x.g, a: x.a, sh: x.sh, so: x.so, xg: x.xg ?? null, xa: x.xa ?? null, kp: x.kp ?? null, sv: x.sv, y: x.y, r: x.r, rt: Math.round(flappyRating(x, gf, ga) * 10) / 10 });
+    }
     p.pos ||= x.pos; p.apps++; p.starts += x.st; p.mins += x.m;
     p.goals += x.g; p.assists += x.a; p.shots += x.sh; p.shotsOn += x.so; p.saves += x.sv; p.fouled += x.fd; p.fouls += x.fc; p.yellow += x.y; p.red += x.r;
     // xG and friends only from matches with commentary
@@ -513,10 +567,10 @@ export async function espnPlayerSeason(espn, fixtures, teamId, now, cache, { max
     const comp = String(e.league || 'Other').replace(/^(English|UEFA|Spanish)\s+/i, '').trim() || 'Other';
     if (!byComp.has(comp)) byComp.set(comp, { n: 0, P: new Map() });
     byComp.get(comp).n++;
-    for (const x of lines) { add(all, x, gf, ga); add(byComp.get(comp).P, x, gf, ga); }
+    for (const x of lines) { add(all, x, gf, ga, e, false); add(byComp.get(comp).P, x, gf, ga, e, true); }
   }
   const finish = (P) => [...P.values()].map(({ rw, kp, ...p }) => ({ ...p, xg: p.xg == null ? null : r2(p.xg), xa: p.xa == null ? null : r2(p.xa), keyPasses: kp, passes: null, passPct: null, dribbles: null, dribblesTried: null, tackles: null, ints: null, blocks: null, duelsWonPct: null, conceded: null, rating: p.apps ? r2(rw / p.apps) : null })).sort((a, b) => b.mins - a.mins);
   // competitions with the most matches first
   const comps = [...byComp.entries()].sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0])).map(([name, c]) => ({ name, matches: c.n, players: finish(c.P) }));
-  return { players: finish(all), comps: comps.length > 1 ? comps : [], counted, matches: games.length };
+  return { players: finish(all), comps, counted, matches: games.length };
 }

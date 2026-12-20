@@ -167,7 +167,7 @@ function playersSection(ctx) {
   };
   const cols = PLAYER_COLS.filter(([k]) => ps.some((p) => p[k] != null));
   const espn = ctx.stats.playersSource === 'ESPN';
-  const comps = espn ? (ctx.stats.playerComps || []).filter((c) => c.players?.length) : [];
+  const comps0 = espn ? (ctx.stats.playerComps || []).filter((c) => c.players?.length) : [], comps = comps0.length > 1 ? comps0 : [];
   const per90 = (p, k) => (p.mins ? (p[k] / p.mins) * 90 : 0);
   const cell = (p, [k, , , p90]) => {
     let v = p[k], txt = v == null ? '–' : String(v);

@@ -180,13 +180,13 @@ export async function buildStats({ fetchImpl, env = {}, config, now = new Date()
 
   // 4b. No player stats from API-Football: work them out from ESPN's line-ups instead
   data.playersSource = data.players.length ? 'API-Football' : null;
-  if (!data.players.length && mine) {
+  // (always worked out: the player pages use it for each competition, the heatmaps and the shot maps)
+  if (mine) {
     try {
       cache.players ||= {};
       const r = await E.espnPlayerSeason(espn, mine, team.id, now, cache.players);
-      data.players = r.players;
       data.playerComps = r.comps;
-      if (r.players.length) data.playersSource = 'ESPN';
+      if (!data.players.length) { data.players = r.players; if (r.players.length) data.playersSource = 'ESPN'; }
       note('Player stats (ESPN line-ups)', r.players.length > 0, `${r.counted} of ${r.matches} matches`);
     } catch (err) {
       note('Player stats (ESPN line-ups)', false, err.message);

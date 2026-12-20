@@ -7,8 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { fplPlayers, fplLogs, compactShots, playerMatcher, shotsByPlayer, percentiles, matchOdds, teamSeasons } from '../lib/stats/pro.mjs';
 import { valueOf, fmt, percentilesAgainst, BY_POS, MEASURES, pctWords } from '../src/assets/pro-core.js';
-import { pizzaSvg, radarSvg, halfPitchSvg, matchBarsSvg, trendSvg, timeBarsSvg } from '../src/assets/pro-charts.js';
-import { profilePage, playersPage, teamPage, comparePage, playersJson, shotsJson, shortOf } from '../src/pro-templates.mjs';
+import { pizzaSvg, radarSvg, halfPitchSvg, matchBarsSvg, trendSvg, timeBarsSvg, heatmapSvg, heatZones } from '../src/assets/pro-charts.js';
+import { actionSpots, playerLines } from '../lib/stats/espn.mjs';
+import { profilePage, playersPage, teamPage, comparePage, playersJson, shotsJson, shortOf, compsFor } from '../src/pro-templates.mjs';
 import { statsPage } from '../src/stats-templates.mjs';
 import { buildStats } from '../lib/stats/index.mjs';
 import { statsFetch, TEST_NOW, fplState } from './fixtures/stats-fixtures.mjs';
@@ -244,4 +245,77 @@ test('pro: the built site has the pages, the data files and the sitemap entries'
   for (const p of ['/stats/team/', '/stats/players/', '/stats/compare/', '/stats/players/florian-wirtz/']) assert.ok(sm.includes(p), p);
   const js = await readFile(join(out, 'assets/compare.js'), 'utf8');
   assert.match(js, /from '\/assets\/pro-charts\.js\?v=[0-9a-f]{10}'/);
+});
+
+// ---- season heatmaps and competitions ------------------------------------------------------------------
+test('heatmap: where each player did things, as he faces the other goal, each play once', () => {
+  const home = { name: 'Liverpool', short: 'Liverpool', abbr: 'LIV' }, away = { name: 'Tottenham Hotspur', short: 'Spurs', abbr: 'TOT' };
+  const roster = { homeAway: 'home', roster: [{ athlete: { displayName: 'Milos Kerkez' } }, { athlete: { displayName: 'Mohamed Salah' } }, { athlete: { displayName: 'Cody Gakpo' } }] };
+  const foul = { id: 'p1', type: { type: 'foul' }, team: { displayName: 'Tottenham Hotspur' }, participants: [{ athlete: { displayName: 'Mateus Fernandes' } }, { athlete: { displayName: 'Milos Kerkez' } }], fieldPositionX: 30.8, fieldPositionY: 25.4 };
+  const sum = { commentary: [
+    { text: 'Foul by Mateus Fernandes (Tottenham Hotspur).', play: foul },
+    { text: 'Milos Kerkez (Liverpool) wins a free kick in the attacking half.', play: foul }, // the same play again
+    { text: 'Attempt missed. Mohamed Salah (Liverpool) left footed shot.', play: { id: 'p2', type: { type: 'shot-off-target' }, team: { displayName: 'Liverpool' }, fieldPositionX: 88, fieldPositionY: 30 } },
+    { text: 'Offside, Liverpool. Kerkez tries a through ball, but Cody Gakpo is caught offside.', play: { id: 'p3', type: { type: 'offside' }, team: { displayName: 'Liverpool' }, participants: [{ athlete: { displayName: 'Cody Gakpo' } }], fieldPositionX: 60, fieldPositionY: 70, fieldPosition2X: 85, fieldPosition2Y: 75 } },
+    { text: 'Foul by Milos Kerkez (Liverpool).', play: { id: 'p4', type: { type: 'foul' }, team: { displayName: 'Liverpool' }, participants: [{ athlete: { displayName: 'M. Kerkez' } }, { athlete: { displayName: 'Pedro Porro' } }], fieldPositionX: 40, fieldPositionY: 80 } },
+    { text: 'Substitution', play: { id: 'p5', type: { type: 'substitution' }, participants: [{ athlete: { displayName: 'Cody Gakpo' } }] } },
+  ] };
+  const S = actionSpots(sum, home, away, roster);
+  // fouled by a Spurs player: flipped to Liverpool's view (attacking half, left side); counted once
+  assert.deepEqual(S.get('Milos Kerkez'), [[69, 75, 'w'], [40, 80, 'f']]);
+  assert.deepEqual(S.get('Mohamed Salah'), [[88, 30, 's']], 'shooter from the text when the play has no names');
+  assert.deepEqual(S.get('Cody Gakpo'), [[85, 75, 'o']], 'offside: where he was, not where the pass came from');
+  assert.equal(S.has('Mateus Fernandes'), false, 'only this team');
+  // seen from the away side, the same foul is Spurs' view
+  const S2 = actionSpots(sum, home, away, { homeAway: 'away', roster: [{ athlete: { displayName: 'Mateus Fernandes' } }] });
+  assert.deepEqual(S2.get('Mateus Fernandes'), [[31, 25, 'f']]);
+});
+
+test('heatmap: zones, the drawing and its words', () => {
+  const spots = [[90, 90, 's'], [80, 80, 'w'], [70, 85, 'f'], [50, 50, 'w'], [10, 10, 'f']];
+  const Z = heatZones(spots);
+  assert.equal(Z.n, 5);
+  assert.deepEqual(Z.third, [1, 1, 3]);
+  assert.deepEqual(Z.lane, [1, 1, 3], 'right, centre, left');
+  const svg = heatmapSvg(spots, { label: 'A <b> heatmap', id: 'hm-x' });
+  assert.match(svg, /role="img" aria-label="A &lt;b&gt; heatmap: 5 moments\. Defensive third 20%, Middle third 20%, Attacking third 60%\."/);
+  assert.equal((svg.match(/class="hm-zone"/g) || []).length, 9, 'nine areas to hover');
+  assert.match(svg, /Attacking third, left: 3 of 5 \(60%\)/);
+  assert.match(svg, /class="hm-5"/, 'the busiest area is the strongest colour');
+  assert.match(svg, /filter="url\(#hm-x-blur\)"/);
+  // his left wing is drawn at the top: a spot at y 90 (left) is in the top third of the drawing
+  const top = [...svg.matchAll(/<rect class="hm-5" x="([\d.]+)" y="([\d.]+)"/g)].map((m) => +m[2]);
+  assert.ok(top.every((y) => y < 68 / 2), String(top));
+  assert.doesNotMatch(heatmapSvg([]), /NaN|undefined/);
+});
+
+test('player pages: Premier League, Champions League and cups, each with a heatmap', async () => {
+  const { data } = await run();
+  const ctx = ctxOf(data);
+  const P = data.pro;
+  const wirtz = P.players.find((p) => p.slug === 'florian-wirtz');
+  const C = compsFor(ctx, wirtz);
+  assert.ok(C.pl && C.cl, 'he has played in both');
+  assert.ok(C.pl.hx.length >= 3 && C.cl.hx.length >= 1, `spots: ${C.pl.hx.length}, ${C.cl.hx?.length}`);
+  assert.ok(C.pl.games.every((g) => g.opp && g.d && g.m > 0));
+  const html = profilePage(ctx, wirtz);
+  assert.doesNotMatch(html, /undefined|NaN|\[object Object\]|Infinity/);
+  assert.match(html, /<div class="comp-tabs" role="tablist" aria-label="Competition" data-comp-tabs>/);
+  assert.match(html, /id="tab-pl"[^>]*aria-selected="true"[\s\S]*id="tab-cl"[^>]*aria-selected="false"/);
+  assert.match(html, /id="tab-cups"[^>]*aria-disabled="true"/, 'no cup games in the test data');
+  assert.match(html, /<div class="comp-panel" role="tabpanel" id="comp-pl"[^>]*data-comp-panel="pl">/);
+  assert.match(html, /<div class="comp-panel" role="tabpanel" id="comp-cl"[^>]*hidden>/);
+  assert.match(html, /\/assets\/comp-tabs[.\w-]*\.js/);
+  const pl = html.slice(html.indexOf('id="comp-pl"'), html.indexOf('id="comp-cl"'));
+  const cl = html.slice(html.indexOf('id="comp-cl"'), html.indexOf('id="comp-cups"'));
+  assert.match(pl, /Compared with every Premier League midfielder[\s\S]*Season heatmap[\s\S]*Shot map[\s\S]*Match by match/);
+  assert.match(pl, /class="mg hm"/);
+  assert.match(cl, /Season heatmap/);
+  assert.match(cl, /Match by match[\s\S]*<tbody><tr/);
+  assert.doesNotMatch(cl, /Compared with every Premier League/);
+  // ids are unique across the panels
+  const ids = [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]);
+  assert.equal(new Set(ids).size, ids.length, ids.filter((x, i) => ids.indexOf(x) !== i).join(','));
+  // the stats page keeps its competition filter
+  assert.match(statsPage(ctx), /aria-label="Competition"/);
 });

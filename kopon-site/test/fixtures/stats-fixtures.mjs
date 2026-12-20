@@ -97,6 +97,14 @@ function boxscore(e) {
       c.play.type = { type: { missed: 'shot-off-target', saved: 'shot-on-target', blocked: 'shot-blocked' }[what] };
       commentary.push({ ...c, text: `Attempt ${what}. ${pick(who)} (${nm}) ${rnd() < 0.2 ? 'header' : 'left footed shot'} ${pick(SPOTS)}${rnd() < 0.2 ? ' following a corner' : ''} misses to the left.` });
     }
+    // fouls, each listed twice like ESPN does ("Foul by …" and "… wins a free kick"), placed as the fouling side sees it
+    const oppSquad = opp.team.id === '364' ? LIV_SQUAD : opp.team.id === '331' ? BHA_SQUAD : [];
+    if (squad.length && oppSquad.length) for (let k = 0; k < 6; k++) {
+      const by = squad[(k * 5 + kind * 3) % 11][0], on = oppSquad[(k * 3 + 2) % 11][0], min = 5 + ((k * 23 + kind * 9) % 80);
+      const play = { id: `f${e.id}-${kind}-${k}`, type: { type: 'foul', text: 'Foul' }, team: { displayName: nm }, participants: [{ athlete: { displayName: by } }, { athlete: { displayName: on } }], fieldPositionX: 15 + ((k * 17 + kind * 11) % 70), fieldPositionY: 10 + ((k * 31 + kind * 13) % 80) };
+      commentary.push({ time: { value: min * 60, displayValue: `${min}'` }, text: `Foul by ${by} (${nm}).`, play });
+      commentary.push({ time: { value: min * 60, displayValue: `${min}'` }, text: `${on} wins a free kick.`, play });
+    }
   }
   commentary.sort((a, b) => a.time.value - b.time.value);
   keyEvents.sort((a, b) => parseInt(a.clock.displayValue, 10) - parseInt(b.clock.displayValue, 10));

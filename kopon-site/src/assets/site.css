@@ -1379,3 +1379,29 @@ html.pc-open { overflow: hidden; }
 .pitch-tap .spot.lv-tap:focus-visible { outline: none; }
 .pl-link { display: inline; padding: 0; border: 0; background: none; color: var(--fg); font: inherit; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.35); text-underline-offset: 3px; cursor: pointer; }
 .pl-link:hover, .pl-link:focus-visible { color: #fff; text-decoration-color: var(--gold); }
+/* season heatmap: one hue (amber), stronger where he's busier */
+.hm svg { max-width: 640px; }
+.hm-1 { fill: rgba(255, 179, 71, 0.22); }
+.hm-2 { fill: rgba(255, 179, 71, 0.40); }
+.hm-3 { fill: rgba(255, 179, 71, 0.58); }
+.hm-4 { fill: rgba(255, 179, 71, 0.78); }
+.hm-5 { fill: rgba(255, 200, 120, 0.95); }
+.mg .hm-t { font: 500 3.8px var(--sans); fill: var(--muted); }
+.hm-key { align-items: center; gap: 0 !important; }
+.hm-key span { margin: 0 8px; }
+.hm-sw { display: inline-block; width: 22px; height: 12px; background: #12301c; }
+i.hm-1 { box-shadow: inset 0 0 0 20px rgba(255, 179, 71, 0.22); } i.hm-2 { box-shadow: inset 0 0 0 20px rgba(255, 179, 71, 0.40); } i.hm-3 { box-shadow: inset 0 0 0 20px rgba(255, 179, 71, 0.58); } i.hm-4 { box-shadow: inset 0 0 0 20px rgba(255, 179, 71, 0.78); } i.hm-5 { box-shadow: inset 0 0 0 20px rgba(255, 200, 120, 0.95); }
+.hm-over { stroke: rgba(255, 255, 255, 0.22); }
+.hm-zone { fill: transparent; stroke: none; cursor: help; }
+.hm-zone:hover, .hm-zone:focus-visible { fill: rgba(255, 255, 255, 0.06); stroke: rgba(255, 255, 255, 0.5); stroke-width: 0.35; outline: none; }
+.hm-zones { max-width: 420px; }
+.hm-zones td, .hm-zones th { text-align: center; padding-left: 10px; padding-right: 10px; }
+.hm-zones thead th { font-size: 12px; }
+.hm-zones th[scope="row"] { text-align: left; }
+/* choose a competition on a player's page */
+.comp-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
+.comp-tabs .chip small { opacity: 0.75; font-weight: 400; margin-left: 4px; }
+.comp-tabs .chip[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+.comp-panel[hidden] { display: none; }
+.comp-tabs .chip[aria-selected="true"] { background: #fff; border-color: #fff; color: #0b0b0f; font-weight: 600; }
+@media (max-width: 480px) { .comp-tabs .chip { padding: 0 14px; } .comp-tabs .chip small { display: none; } }

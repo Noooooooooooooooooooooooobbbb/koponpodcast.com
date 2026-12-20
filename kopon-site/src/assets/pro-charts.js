@@ -141,3 +141,56 @@ export function timeBarsSvg(gf, ga, { avgF = null, avgA = null } = {}) {
   return `<figure class="mg tb-chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Goals scored and conceded in each 15 minutes of matches">${`<line class="mg-axis" x1="${L}" x2="${W - R}" y1="${mid}" y2="${mid}"/>`}${bars}</svg>
 <figcaption class="mg-key"><span><i class="k-dot tr-for"></i>Scored (above)</span><span><i class="k-dot tr-ag"></i>Conceded (below)</span>${avgF ? '<span><i class="k-line tb-avg"></i>League average</span>' : ''}</figcaption></figure>`;
 }
+
+// ---- season heatmap ------------------------------------------------------------------------------------------------
+const FULL = `<rect class="mg-grass" x="0" y="0" width="105" height="68"/>
+<g class="mg-lines" fill="none"><rect x="0.3" y="0.3" width="104.4" height="67.4"/><line x1="52.5" y1="0.3" x2="52.5" y2="67.7"/><circle cx="52.5" cy="34" r="9.15"/><rect x="0.3" y="13.85" width="16.5" height="40.3"/><rect x="88.2" y="13.85" width="16.5" height="40.3"/><rect x="0.3" y="24.85" width="5.5" height="18.3"/><rect x="99.2" y="24.85" width="5.5" height="18.3"/><path d="M16.8 26.7a9.15 9.15 0 0 1 0 14.6"/><path d="M88.2 26.7a9.15 9.15 0 0 0 0 14.6"/></g>`;
+const THIRD = ['Defensive third', 'Middle third', 'Attacking third'];
+const LANE = ['Right', 'Centre', 'Left'];
+/** Where his moments fall: [third][lane] counts and shares (thirds from his own goal, lanes as he faces the other goal) */
+export function heatZones(spots) {
+  const z = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  for (const [x, y] of spots || []) z[Math.min(2, Math.floor(x / (100 / 3)))][Math.min(2, Math.floor(y / (100 / 3)))]++;
+  const n = (spots || []).length;
+  return { z, n, third: z.map((r) => r[0] + r[1] + r[2]), lane: [0, 1, 2].map((j) => z[0][j] + z[1][j] + z[2][j]) };
+}
+/**
+ * A season heatmap on a whole pitch, attacking left to right (his left wing at the top).
+ * spots: [[x, y, kind], …] with x 0–100 from his own goal and y 0–100 from right to left.
+ */
+export function heatmapSvg(spots, { label = 'Heatmap', id = 'hm' } = {}) {
+  const list = (spots || []).filter((s) => s[0] != null && s[1] != null);
+  const C = 3.5, NX = 42, NY = 28, cw = 105 / NX, ch = 68 / NY, sig = 7;
+  const grid = Array.from({ length: NX * NY }, () => 0);
+  // each moment spreads a little warmth around it, so a season builds into areas, not dots
+  for (const [x, y] of list) {
+    const X = (x / 100) * 105, Y = ((100 - y) / 100) * 68;
+    for (let i = 0; i < NX; i++) {
+      const dx = (i + 0.5) * cw - X; if (Math.abs(dx) > sig * C) continue;
+      for (let j = 0; j < NY; j++) { const dy = (j + 0.5) * ch - Y; if (Math.abs(dy) > sig * C) continue; grid[j * NX + i] += Math.exp(-(dx * dx + dy * dy) / (2 * sig * sig)); }
+    }
+  }
+  const top = Math.max(...grid, 1e-9);
+  const cells = [];
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+    const v = grid[j * NX + i] / top;
+    if (v < 0.08) continue;
+    const step = v >= 0.8 ? 5 : v >= 0.6 ? 4 : v >= 0.4 ? 3 : v >= 0.22 ? 2 : 1;
+    cells.push(`<rect class="hm-${step}" x="${r1(i * cw)}" y="${r1(j * ch)}" width="${r1(cw + 0.05)}" height="${r1(ch + 0.05)}"/>`);
+  }
+  const Z = heatZones(list);
+  const pc = (v) => (Z.n ? Math.round((v / Z.n) * 100) : 0);
+  // zones you can hover for the numbers (lanes as the screen shows them: left wing on top)
+  const hits = [];
+  for (let t = 0; t < 3; t++) for (let l = 0; l < 3; l++) {
+    const yTop = (2 - l) * (68 / 3);
+    hits.push(`<rect class="hm-zone" x="${r1(t * 35)}" y="${r1(yTop)}" width="35" height="${r1(68 / 3)}" tabindex="0"><title>${esc(`${THIRD[t]}, ${LANE[l].toLowerCase()}: ${Z.z[t][l]} of ${Z.n} (${pc(Z.z[t][l])}%)`)}</title></rect>`);
+  }
+  return `<figure class="mg hm"><svg viewBox="-1 -6 107 80.5" role="img" aria-label="${esc(`${label}: ${Z.n} moments. ${THIRD.map((t, i) => `${t} ${pc(Z.third[i])}%`).join(', ')}.`)}">
+<defs><filter id="${id}-blur" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur stdDeviation="2.2"/></filter><clipPath id="${id}-clip"><rect x="0" y="0" width="105" height="68"/></clipPath></defs>
+${FULL}<g clip-path="url(#${id}-clip)"><g filter="url(#${id}-blur)">${cells.join('')}</g></g>
+<g class="mg-lines hm-over" fill="none"><line x1="52.5" y1="0.3" x2="52.5" y2="67.7"/><rect x="0.3" y="13.85" width="16.5" height="40.3"/><rect x="88.2" y="13.85" width="16.5" height="40.3"/></g>
+<text class="hm-t" x="0" y="-2">Left wing</text><text class="hm-t" x="105" y="-2" text-anchor="end">Attacking →</text><text class="hm-t" x="0" y="72.6">Right wing</text>
+${hits.join('')}</svg>
+<figcaption class="mg-key hm-key"><span>Less</span><i class="hm-sw hm-1"></i><i class="hm-sw hm-2"></i><i class="hm-sw hm-3"></i><i class="hm-sw hm-4"></i><i class="hm-sw hm-5"></i><span>More</span></figcaption></figure>`;
+}
