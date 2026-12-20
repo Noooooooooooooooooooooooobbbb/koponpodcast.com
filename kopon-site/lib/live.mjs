@@ -196,7 +196,7 @@ export function plTeamLists(fix, home, away, events = []) {
 }
 
 /** The Premier League's own record of ESPN's match `ev` (null if it isn't a Premier League match) */
-export async function plFixtureFor({ fetchImpl = globalThis.fetch, ev, home, away, signal = null }) {
+export async function plFixtureFor({ fetchImpl = globalThis.fetch, ev, home, away, signal = null, now = new Date() }) {
   if (!/premier league/i.test(`${ev?.league || ''}`) && !/eng\.1/.test(`${ev?.leagueSlug || ''}`)) return null;
   let id = plFixture?.espnId === ev.id ? plFixture.id : null;
   if (!id) {
@@ -205,7 +205,7 @@ export async function plFixtureFor({ fetchImpl = globalThis.fetch, ev, home, awa
       && (x.teams || []).some((t) => sameClub(t.team?.name, home.name)) && (x.teams || []).some((t) => sameClub(t.team?.name, away.name)));
     // upcoming and live matches first; a finished one is among the most recent results
     let f = hit(await plJson(fetchImpl, `${PL_API}/fixtures?comps=1&page=0&pageSize=40&sort=asc&statuses=U,L`, signal));
-    if (!f && Date.now() > k) f = hit(await plJson(fetchImpl, `${PL_API}/fixtures?comps=1&page=0&pageSize=40&sort=desc&statuses=C`, signal));
+    if (!f && now.getTime() > k) f = hit(await plJson(fetchImpl, `${PL_API}/fixtures?comps=1&page=0&pageSize=100&sort=desc&statuses=C`, signal));
     if (!f) return null;
     id = Math.round(f.id); plFixture = { espnId: ev.id, id };
   }
@@ -339,7 +339,7 @@ export async function liveNow({ fetchImpl = globalThis.fetch, teamId = '364', no
   // the Premier League's own record of the match: line-ups if ESPN has none yet, each player's
   // Opta code, and the match's Opta number for the player pop-up (a failure here never stops the page)
   try {
-    const fix = await plFixtureFor({ fetchImpl, ev, home: out.home, away: out.away, signal });
+    const fix = await plFixtureFor({ fetchImpl, ev, home: out.home, away: out.away, signal, now });
     if (fix) {
       const om = String(fix.altIds?.opta || '').replace(/^g/, '');
       if (/^\d+$/.test(om)) out.optaMatch = om;

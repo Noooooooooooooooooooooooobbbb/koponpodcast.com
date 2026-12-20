@@ -10,6 +10,7 @@ import { sameClub, findRow } from './clubs.mjs';
 import { fetchFpl, fplOut } from './fpl.mjs';
 import { buildPro } from './pro-build.mjs';
 import { buildScout } from './scout.mjs';
+import { plFixtureFor, addOptaCodes } from '../live.mjs';
 import { competition } from './teams.mjs';
 import { liveSummary } from '../live.mjs';
 import { matchTotals, shotList, momentum } from '../match.mjs';
@@ -221,7 +222,23 @@ export async function buildStats({ fetchImpl, env = {}, config, now = new Date()
       const res = data.results.find((x) => x.id === e.id);
       if (res) res.report = slug;
     }
-    if (recent.length) note('Match pages (ESPN)', data.reports.length > 0, `${data.reports.length} of ${recent.length} recent matches`);
+    // each Premier League match's Opta number and every player's Opta code (from the Premier League's
+    // own data), so tapping a player opens his full match stats; looked up once per match
+    let coded = 0;
+    for (const rep of data.reports) {
+      const keep = R[rep.id];
+      if (rep.optaMatch || keep?.optaTried || !/premier league/i.test(rep.comp || '')) { if (rep.optaMatch) coded++; continue; }
+      try {
+        const fix = await plFixtureFor({ fetchImpl, ev: { id: rep.id, date: rep.date, league: rep.comp }, home: rep.home, away: rep.away, signal, now });
+        const om = String(fix?.altIds?.opta || '').replace(/^g/, '');
+        if (/^\d+$/.test(om)) {
+          rep.optaMatch = om; addOptaCodes(rep.lineups, fix, { ...rep.home, ha: 'home' }, { ...rep.away, ha: 'away' }); coded++;
+          if (keep) { keep.optaMatch = om; keep.lineups = rep.lineups; }
+        }
+      } catch { /* tried; the pop-up still shows ESPN's numbers */ }
+      if (keep) keep.optaTried = true;
+    }
+    if (recent.length) note('Match pages (ESPN)', data.reports.length > 0, `${data.reports.length} of ${recent.length} recent matches${coded ? `; full player stats for ${coded}` : ''}`);
   }
 
   // 5. The next five matches, each with a preview

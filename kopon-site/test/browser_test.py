@@ -1029,6 +1029,33 @@ def main():
             p3.set_viewport_size({'width': 375, 'height': 800}); p3.goto(BASE + '/stats/matches/2026-10-21-villarreal/', wait_until='networkidle'); p3.wait_for_selector('#ratings .r-tabs')
             lay = p3.evaluate(LAYOUT_JS)
             check(lay['sw'] <= lay['cw'] and not e3, '@375 match page with player stats and ratings: no sideways scrolling or errors', str(lay['wide']) + str(e3[:2]))
+            # tap any player on a line-up graphic: their numbers from this match, season wheel and compare
+            for w in (375, 1280):
+                p3.set_viewport_size({'width': w, 'height': 850}); p3.goto(BASE + '/stats/matches/2026-10-21-villarreal/', wait_until='networkidle')
+                taps = p3.locator('.pitch-tap .spot.lv-tap')
+                check(taps.count() >= 11, f'@{w} match page: every player on the line-ups can be tapped ({taps.count()})')
+                taps.nth(0).click(); p3.wait_for_selector('.pc-dlg[open]'); p3.wait_for_function("!document.getElementById('pc-body').textContent.includes('Loading')", timeout=10000)
+                txt = p3.inner_text('.pc-dlg')
+                check('this match' in txt.lower() and 'minutes' in txt.lower(), f'@{w} tapping a player shows their numbers from this match', txt[:160])
+                check(p3.locator('.pc-dlg .pz svg').count() == 1 and p3.locator('#pc-form').count() == 1, f'@{w} … with the season stat wheel and a compare box')
+                lay = p3.evaluate(LAYOUT_JS); check(lay['sw'] <= lay['cw'], f'@{w} the player pop-up fits the screen', str(lay['wide']))
+                p3.keyboard.press('Escape'); p3.wait_for_function("!document.querySelector('.pc-dlg').open")
+                opp = p3.locator('.pitch-tap[data-pl-ctx*="\\"team\\":\\"opp\\""] .spot.lv-tap')
+                if opp.count():
+                    opp.nth(0).click(); p3.wait_for_selector('.pc-dlg[open]'); p3.wait_for_function("!document.getElementById('pc-body').textContent.includes('Loading')", timeout=10000)
+                    check('this match' in p3.inner_text('.pc-dlg').lower(), f'@{w} opposition players can be tapped too')
+                    p3.keyboard.press('Escape'); p3.wait_for_function("!document.querySelector('.pc-dlg').open")
+                sub = p3.locator('.subs-tap .pl-link')
+                if sub.count():
+                    sub.nth(0).focus(); p3.keyboard.press('Enter'); p3.wait_for_selector('.pc-dlg[open]')
+                    check(True, f'@{w} substitutes open from the keyboard as well'); p3.keyboard.press('Escape'); p3.wait_for_function("!document.querySelector('.pc-dlg').open")
+            p3.goto(BASE + '/stats/2026-10-25-brighton/', wait_until='networkidle')
+            pv = p3.locator('section[aria-labelledby="xi-h"] .spot.lv-tap')
+            check(pv.count() == 22, f'preview: both last line-ups can be tapped ({pv.count()})')
+            pv.nth(3).click(); p3.wait_for_selector('.pc-dlg[open]'); p3.wait_for_function("!document.getElementById('pc-body').textContent.includes('Loading')", timeout=10000)
+            check(p3.locator('.pc-dlg .pz svg, .pc-dlg .pc-tiles').count() >= 1 and 'this match' not in p3.inner_text('.pc-dlg').lower(), 'preview: tapping shows their season numbers (no single match)')
+            p3.keyboard.press('Escape')
+            check(not e3, 'no errors tapping players', str(e3[:2]))
             c3.close()
             # a closed match
             ctx = fan_context(browser); page = ctx.new_page()

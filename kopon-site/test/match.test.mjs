@@ -253,7 +253,19 @@ test('pages: the match page, the preview line-ups and Pick your team, and the pl
   const p = data.previews.find((x) => x.slug === '2026-10-25-brighton');
   const prev = previewPage(ctx, p);
   assert.match(prev, /Last time out: the line-ups/);
-  assert.equal((prev.match(/class="pitch pitch-mini"/g) || []).length, 2);
+  assert.equal((prev.match(/class="pitch pitch-mini pitch-tap"/g) || []).length, 2);
+  // every player on those pitches can be tapped for his stats
+  assert.equal((prev.match(/class="spot spot-ro lv-tap[^"]*"[^>]*data-pl="/g) || []).length, 22);
+  assert.match(prev, /\/assets\/pitch-tap\.js/);
+  const tap = JSON.parse(prev.match(/data-pl="([^"]+)"/)[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
+  assert.ok(tap.name && !('st' in tap), 'a preview pitch has no match numbers, just the season');
+  // the match page: players carry their numbers from the match; substitutes are tappable too
+  const mp = matchPage(ctx, r);
+  assert.ok((mp.match(/class="spot spot-ro lv-tap/g) || []).length >= 11);
+  const one = JSON.parse(mp.match(/<li class="spot spot-ro lv-tap[^"]*"[^>]*data-pl="([^"]+)"/)[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
+  assert.ok(one.st && one.mins > 0, JSON.stringify(one));
+  if (mp.includes('Substitutes used')) assert.match(mp, /class="fine subs-tap" data-pl-ctx="[^"]+">Substitutes used: <button type="button" class="pl-link" data-pl=/);
+  assert.match(mp, /data-pl-ctx="\{&quot;club&quot;:&quot;Liverpool&quot;/);
   if (data.fans?.lineup?.matchId === p.id) {
     assert.match(prev, /id="pick-team"/);
     assert.match(prev, /\/assets\/preview\.js/);

@@ -33,8 +33,37 @@ export function photoFinder(ctx) {
   };
 }
 
-/** A starting XI on a small pitch. `team` is 'us' or 'opp' (for the face colours). */
-export function xiPitch(lu, { team = 'us', label = '', photo = () => '' } = {}) {
+// Tapping a player on any pitch opens his pop-up (pitch-tap.js): his numbers in that match where we
+// have them, his stats wheel and his season. Each player carries what the pop-up needs; the club
+// and the match are on the pitch itself.
+const minsOf = (p, starter) => {
+  const at = (v) => parseInt(String(v || '').replace(/\D.*$/, ''), 10);
+  if (starter) return p.off ? Math.min(90, at(p.off)) : 90;
+  return p.on ? Math.max(1, (p.off ? at(p.off) : 90) - at(p.on)) : 0;
+};
+export function tapData(p, { starter = true, photo = '', withMatch = true } = {}) {
+  const d = { name: p.name, num: p.num || '', opta: p.opta || '', photo: photo || '' };
+  if (withMatch && p.st) { d.st = p.st; d.mins = p.stMins ?? minsOf(p, starter); }
+  return esc(JSON.stringify(d));
+}
+// matches saved before each player's line was kept: take it from the match's player stats table
+function withLines(lu, rows) {
+  if (!rows?.length) return;
+  const by = new Map(rows.map((x) => [x.n, x]));
+  for (const p of [...(lu.xi || []), ...(lu.subs || [])]) {
+    const x = by.get(p.name);
+    if (p.st || !x) continue;
+    p.st = { g: x.g || 0, a: x.a || 0, sh: x.sh || 0, sot: x.so || 0, xg: x.xg || 0, kp: x.kp || 0, xa: x.xa || 0, fc: x.fc || 0, fs: x.fd || 0, off: x.of || 0, ...(/goal/i.test(x.pos || '') ? { sv: x.sv || 0 } : {}) };
+    p.stMins = x.m;
+  }
+}
+/** what a pitch tells the pop-up about its club and match */
+export function tapContext({ club = '', abbr = '', team = 'us', vs = '', optaMatch = '', pl = null } = {}) {
+  return esc(JSON.stringify({ club, abbr, team, vs, optaMatch, pl }));
+}
+
+/** A starting XI on a small pitch. `team` is 'us' or 'opp' (for the face colours). `tap`: tapContext() to make the players tappable */
+export function xiPitch(lu, { team = 'us', label = '', photo = () => '', tap = '', withMatch = true } = {}) {
   if (!lu?.xi?.length) return '';
   const said = (p) => [p.goals?.length ? `${p.goals.length} goal${p.goals.length > 1 ? 's' : ''}` : '', p.red ? 'sent off' : p.yellow ? 'booked' : '', p.off ? `substituted ${p.off}` : ''].filter(Boolean).join(', ');
   const listText = `<p class="visually-hidden">${esc(label)}: ${esc(lu.xi.map((p) => `${p.name}${said(p) ? ` (${said(p)})` : ''}`).join('; '))}.</p>`;
@@ -47,6 +76,9 @@ export function xiPitch(lu, { team = 'us', label = '', photo = () => '' } = {}) 
     if (p.off) b.push(`<span class="lv-m-off">↓${esc(String(p.off).replace(/'$/, ''))}</span>`);
     return b.length ? `<span class="lv-marks" aria-hidden="true">${b.join('')}</span>` : '';
   };
+  if (tap) {
+    return `<div class="pitch pitch-mini pitch-tap" aria-label="${esc(label)}: tap a player for his stats" data-pl-ctx="${tap}">${PITCH_LINES}<ol class="spots">${lu.xi.map((p, i) => { const ph = team === 'us' ? photo(p.name) : ''; return `<li class="spot spot-ro lv-tap${p.off ? ' lv-was' : ''}" style="${pitchPos(slots[i] || { x: 0.5, y: 0.5 })}" data-pl="${tapData(p, { photo: ph, withMatch })}" tabindex="0" role="button" aria-label="${esc(p.name)}${said(p) ? ` (${esc(said(p))})` : ''}: stats">${face({ name: p.name, photo: ph }, { size: 'sm', team })}${p.num ? `<span class="spot-num" aria-hidden="true">${esc(p.num)}</span>` : ''}<span class="spot-name" aria-hidden="true">${esc(p.short || shortName(p.name))}</span>${marks(p)}</li>`; }).join('')}</ol></div>`;
+  }
   return `<div class="pitch pitch-mini" role="img" aria-label="${esc(label)}">${PITCH_LINES}<ol class="spots" aria-hidden="true">${lu.xi.map((p, i) => `<li class="spot spot-ro${p.off ? ' lv-was' : ''}" style="${pitchPos(slots[i] || { x: 0.5, y: 0.5 })}">${face({ name: p.name, photo: team === 'us' ? photo(p.name) : '' }, { size: 'sm', team })}${p.num ? `<span class="spot-num">${esc(p.num)}</span>` : ''}<span class="spot-name">${esc(p.short || shortName(p.name))}</span>${marks(p)}</li>`).join('')}</ol></div>${listText}`;
 }
 
@@ -63,7 +95,7 @@ export function lastXISection(ctx, p) {
     const b = x.basedOn, res = { W: 'won', L: 'lost', D: 'drew' }[b.r] || '';
     return `<div><h3 class="h3">${esc(name)} <span class="muted">${esc(x.formation)}</span></h3>
 <p class="fine xi-based">${esc(res ? `${res[0].toUpperCase()}${res.slice(1)} ${b.gs[0]}–${b.gs[1]}` : '')} ${b.at === 'H' ? 'v' : 'at'} ${esc(b.opp)}, ${esc(compName(b.comp))}, ${esc(fmtDay(b.date))}</p>
-${xiPitch(x, { team: String(t.id) === usId ? 'us' : 'opp', label: `${name} starting line-up v ${b.opp}`, photo })}
+${xiPitch(x, { team: String(t.id) === usId ? 'us' : 'opp', label: `${name} starting line-up v ${b.opp}`, photo, withMatch: false, tap: tapContext({ club: name, abbr: t.abbreviation || t.abbr || '', team: String(t.id) === usId ? 'us' : 'opp', pl: /premier league/i.test(p.comp || '') || null }) })}
 ${x.subsOn?.length ? `<p class="fine">Came on: ${esc(x.subsOn.join(', '))}.</p>` : ''}</div>`;
   };
   return `<section class="block" aria-labelledby="xi-h"><h2 class="h2" id="xi-h">Last time out: the line-ups</h2><p class="fine">How each side started their last match.</p>
@@ -109,9 +141,12 @@ function scorerLine(r, side) {
   return g.length ? `<ul class="lv-scorers">${g.map((e) => `<li>${esc(shortName(e.player))} ${esc(e.min)}${e.kind === 'pen-goal' ? ' (pen)' : e.kind === 'own-goal' ? ' (og)' : ''}</li>`).join('')}</ul>` : '';
 }
 
-function subsList(lu) {
+function subsList(lu, tap = '', photo = () => '', team = 'us') {
   const on = (lu?.subs || []).filter((p) => p.on);
-  return on.length ? `<p class="fine">Substitutes used: ${on.map((p) => `${esc(p.name)} (${esc(p.on)}${p.goals?.length ? `, ${p.goals.length} goal${p.goals.length > 1 ? 's' : ''}` : ''})`).join(', ')}.</p>` : '';
+  if (!on.length) return '';
+  const txt = (p) => `${esc(p.name)} (${esc(p.on)}${p.goals?.length ? `, ${p.goals.length} goal${p.goals.length > 1 ? 's' : ''}` : ''})`;
+  if (!tap) return `<p class="fine">Substitutes used: ${on.map(txt).join(', ')}.</p>`;
+  return `<p class="fine subs-tap" data-pl-ctx="${tap}">Substitutes used: ${on.map((p) => `<button type="button" class="pl-link" data-pl="${tapData(p, { starter: false, photo: team === 'us' ? photo(p.name) : '' })}">${txt(p)}</button>`).join(', ')}.</p>`;
 }
 
 // Each player's numbers in the match: one table per team (columns only where there's something to show)
@@ -178,7 +213,7 @@ ${rate ? `<p class="fz-band fz-inline"><span class="kicker">Fan zone</span><a hr
 <section class="block first" aria-labelledby="nums-h"><h2 class="h2" id="nums-h">Key numbers</h2>${keyNumbers(r, ctx.stats?.colours || {})}</section>
 ${(r.shots?.length || r.momentum) ? `<section class="block" aria-labelledby="g-h"><h2 class="h2" id="g-h">Match graphics</h2>${matchGraphics({ home: r.home, away: r.away }, { ours: r.ours, shots: r.shots || [], momentum: r.momentum })}</section>` : ''}
 <section class="block" aria-labelledby="mo-h"><h2 class="h2" id="mo-h">Key moments</h2>${moments}</section>
-${r.lineups?.home || r.lineups?.away ? `<section class="block" aria-labelledby="lu-h"><h2 class="h2" id="lu-h">Line-ups</h2><div class="two">${['home', 'away'].map((s) => { const lu = r.lineups[s], t = r[s]; return `<div><h3 class="h3">${esc(t.short)} <span class="muted">${esc(lu?.formation || '')}</span></h3>${lu ? `${xiPitch(lu, { team: s === r.ours ? 'us' : 'opp', label: `${t.short} starting line-up`, photo })}${subsList(lu)}` : '<p class="fine">Not available.</p>'}</div>`; }).join('')}</div></section>` : ''}
+${r.lineups?.home || r.lineups?.away ? `<section class="block" aria-labelledby="lu-h"><h2 class="h2" id="lu-h">Line-ups</h2><div class="two">${['home', 'away'].map((s) => { const lu = r.lineups[s], t = r[s]; return `<div><h3 class="h3">${esc(t.short)} <span class="muted">${esc(lu?.formation || '')}</span></h3>${lu ? (() => { const tm = s === r.ours ? 'us' : 'opp', o = r[s === 'home' ? 'away' : 'home']; withLines(lu, r.players?.[s]); const tap = tapContext({ club: t.short, abbr: t.abbr || '', team: tm, vs: o.short, optaMatch: r.optaMatch || '', pl: /premier league/i.test(r.comp || '') }); return `${xiPitch(lu, { team: tm, label: `${t.short} starting line-up`, photo, tap })}${subsList(lu, tap, photo, tm)}`; })() : '<p class="fine">Not available.</p>'}</div>`; }).join('')}</div></section>` : ''}
 ${playerStatsSection(r, { squad: ctx.stats?.fans?.squad || [] })}
 ${rate ? `<section class="block" id="ratings" aria-labelledby="rate-h"><h2 class="h2" id="rate-h">${rateOpen ? 'Rate the players' : 'Player ratings'}</h2><p class="fine">${rateOpen ? `Give every Liverpool player a mark out of 10 and pick your player of the match, then see what the other fans think. Ratings close ${esc(fmtLong(rate.closes))}.` : "Ratings for this match have closed. Here's what the fans thought."} Your ratings also count on the <a href="/fans/ratings/${esc(rate.slug)}/">fan zone ratings page</a>.</p>${ratingsBlock(ctx, rate, { embed: true })}</section>` : ''}
 <p class="sources-note">Match data from ESPN. Chance quality, momentum and the descriptions are Kop On's own. <a href="/stats/">← All stats and fixtures</a></p>

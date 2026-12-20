@@ -1373,3 +1373,9 @@ html.pc-open { overflow: hidden; }
 @media (max-width: 600px) { .fx-go-long { display: none; } }
 .fx-opp strong { overflow-wrap: normal; word-break: normal; hyphens: none; }
 .fx-last { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-right: -6px; }
+/* tap a player on any pitch or in a substitutes line */
+.pitch-tap .spot.lv-tap { cursor: pointer; }
+.pitch-tap .spot.lv-tap:hover .face, .pitch-tap .spot.lv-tap:focus-visible .face { box-shadow: 0 0 0 3px var(--gold); }
+.pitch-tap .spot.lv-tap:focus-visible { outline: none; }
+.pl-link { display: inline; padding: 0; border: 0; background: none; color: var(--fg); font: inherit; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.35); text-underline-offset: 3px; cursor: pointer; }
+.pl-link:hover, .pl-link:focus-visible { color: #fff; text-decoration-color: var(--gold); }
