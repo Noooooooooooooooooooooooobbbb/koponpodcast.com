@@ -277,6 +277,8 @@ Every recent result on the Stats page links to its own page: the score and score
 
 Match previews also show **both teams' line-ups from their last match**, and the next match's preview has **Pick your team**, with a link to the picker and the fans' XI so far.
 
+**Tap any player** on a line-up graphic to open the same pop-up as in the live match centre: on a match page (both teams, and the substitutes listed underneath), on a preview's last line-ups, and on the fan zone's opposition XI. On a match page it starts with his numbers from that match. For Premier League matches that's the full Opta breakdown in large tiles (attack, passing and creating, defending, running with the ball, goalkeeping). For cup and European matches it's the basics: minutes, goals, assists, shots, xG, key passes, xA, fouls and saves. Below that are his Premier League season numbers, his stats wheel and **Compare with…**. On previews and in the fan zone there's no single match to show, so it opens at his season. Each match is matched up with the Premier League's own match data once, and that link is remembered in `stats-cache.json`.
+
 The player table on `/stats/` can be filtered by competition, and includes **xG** (the chance quality of a player's shots), **xA** (the chance quality of the shots he set up), **key passes** and **big chances**. Like the team xG, these are Kop On's own estimates from ESPN's commentary.
 
 ## Nightly articles (/articles/)
