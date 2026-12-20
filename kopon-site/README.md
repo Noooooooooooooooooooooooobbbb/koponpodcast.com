@@ -329,7 +329,7 @@ The page opens with three links, each with a line of what's in it, that jump to 
 
 ## Deep stats (/stats/team/, /stats/players/, /stats/compare/)
 
-Linked from Season stats, three deeper sections, all Premier League:
+Linked from Season stats, three deeper sections. They are Premier League, apart from the player pages, which also cover the Champions League and the cups:
 
 - **Team** (`/stats/team/`): first, **how Liverpool compare**: their Premier League numbers per match (points, goals, xG, shots, chances, pressing, possession, passing, crosses, set pieces, discipline) against the average Premier League team and the average Champions League team, plus a column for any Premier League or Champions League club you pick (the choice is kept in the address, so it can be shared). Then Liverpool's xG for and against in every match, shot maps for and against, when the goals come (every 15 minutes, against the league average), how much of each match Liverpool spend winning, drawing and losing, home and away, and **the expected table**: every team's points from the quality of their chances (each match is played out from its shots).
 - **Players** (`/stats/players/`): a page for every Liverpool player who has played in the league. Buttons at the top switch between his **Premier League**, **Champions League** and **cups** seasons (a competition he hasn't played in is greyed out). The choice goes in the address (for example `?comp=cl`), so a shared link opens on the same one.
