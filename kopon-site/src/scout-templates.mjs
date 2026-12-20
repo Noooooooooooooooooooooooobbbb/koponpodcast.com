@@ -24,6 +24,25 @@ const LV = { 'Very strong': 'vs', Strong: 's', Weak: 'w', 'Very weak': 'vw' };
 export function scoutSection(ctx) {
   const S = ctx.stats?.scout;
   if (!S || Date.parse(S.kickoff) < (ctx.builtAt?.getTime?.() ?? Date.now()) - 3 * 3600000) return '';
+  const { o, body } = scoutParts(S);
+  return `<section class="fz-card fz-scout" id="scout" aria-labelledby="sc-h">
+<span class="kicker">Next match preview · ${esc(compName(S.comp))} · ${esc(when(S.kickoff))}</span>
+<h2 class="fz-title" id="sc-h">${S.home === 'H' ? `Liverpool v ${esc(o)}` : `${esc(o)} v Liverpool`}: know the opposition</h2>
+${body}
+<p class="sc-links"><a class="btn" href="/fans/lineup/">Pick your XI →</a>${S.previewSlug ? ` <a class="btn btn-ghost" href="/stats/${esc(S.previewSlug)}/">Full match preview →</a>` : ''}</p>
+</section>`;
+}
+
+/** The scouting report inside a match preview page */
+export function scoutPreviewSection(S) {
+  if (!S) return '';
+  const { o, body } = scoutParts(S);
+  return `<section class="block sc-preview" id="scout" aria-labelledby="scp-h"><h2 class="h2" id="scp-h">Know the opposition: ${esc(o)}</h2>
+${body}
+</section>`;
+}
+
+function scoutParts(S) {
   const o = S.opp.short;
   const f = S.form;
   // form: oldest first, so the chart reads left to right
@@ -62,15 +81,11 @@ ${st.tags.length ? `<ul class="sc-tags">${st.tags.map((t) => `<li>${esc(t)}</li>
   }).join('');
   const perfNote = P?.from === 'pro' ? `Premier League season, Opta numbers via Fantasy Premier League (to gameweek ${esc(P.gw)}). Ranked by goals, assists, xG and xA per 90 minutes.` : `What they did in their last ${plural(P?.matches || 0, 'match')} (from ESPN). Ranked by goals, assists and chances.`;
 
-  return `<section class="fz-card fz-scout" id="scout" aria-labelledby="sc-h">
-<span class="kicker">Next match preview · ${esc(compName(S.comp))} · ${esc(when(S.kickoff))}</span>
-<h2 class="fz-title" id="sc-h">${S.home === 'H' ? `Liverpool v ${esc(o)}` : `${esc(o)} v Liverpool`}: know the opposition</h2>
-<div class="sc-club">${S.opp.logo && /^https:\/\//.test(S.opp.logo) ? `<img class="crest" src="${esc(S.opp.logo)}" alt="" width="72" height="72" decoding="async" onerror="this.style.visibility='hidden'">` : ''}<span><b>${esc(o)}</b>${S.opp.name && S.opp.name !== o ? `<small>${esc(S.opp.name)}</small>` : ''}</span></div>
+  const body = `<div class="sc-club">${S.opp.logo && /^https:\/\//.test(S.opp.logo) ? `<img class="crest" src="${esc(S.opp.logo)}" alt="" width="72" height="72" decoding="async" onerror="this.style.visibility='hidden'">` : ''}<span><b>${esc(o)}</b>${S.opp.name && S.opp.name !== o ? `<small>${esc(S.opp.name)}</small>` : ''}</span></div>
 ${f.games.length ? `<div class="sc-form"><h3 class="h3">Form: last ${f.games.length}</h3><p class="sc-lede">${esc(formWords)}</p>
 <ol class="sc-results">${formRow}</ol>
 ${trendSvg(games, { us: o })}${scorers}</div>` : ''}
 ${styleBlock}
-${cards ? `<div class="sc-players"><h3 class="h3">Their top five</h3><ol class="sc-list">${cards}</ol><p class="fine">${perfNote}</p></div>` : ''}
-<p class="sc-links"><a class="btn" href="/fans/lineup/">Pick your XI →</a>${S.previewSlug ? ` <a class="btn btn-ghost" href="/stats/${esc(S.previewSlug)}/">Full match preview →</a>` : ''}</p>
-</section>`;
+${cards ? `<div class="sc-players"><h3 class="h3">Their top five</h3><ol class="sc-list">${cards}</ol><p class="fine">${perfNote}</p></div>` : ''}`;
+  return { o, body };
 }

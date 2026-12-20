@@ -27,7 +27,7 @@ const day = (d) => { const t = new Date(d); return Number.isFinite(t.getTime()) 
 
 /** The tabs across the top of every deep stats page */
 export function proNav(active) {
-  const tabs = [['/stats/', 'Overview'], ['/stats/team/', 'Team'], ['/stats/players/', 'Players'], ['/stats/compare/', 'Compare']];
+  const tabs = [['/stats/', 'Stats'], ['/stats/team/', 'Team'], ['/stats/players/', 'Players'], ['/stats/compare/', 'Compare']];
   return `<nav class="pro-nav" aria-label="Stats sections">${tabs.map(([h, t]) => `<a href="${h}"${h === active ? ' aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</nav>`;
 }
 

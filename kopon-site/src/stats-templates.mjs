@@ -1,9 +1,9 @@
 // The Stats page (/stats/) and a preview page per upcoming match (/stats/<slug>/).
 // Everything that came from an API is escaped with esc().
+import { scoutPreviewSection } from './scout-templates.mjs';
 import { esc, jsonForScript, slugify } from '../lib/text.mjs';
 import { layout, commentsBlock } from './templates.mjs';
 import { featureLinks } from './feature-templates.mjs';
-import { proNav, proBand } from './pro-templates.mjs';
 import { lastXISection, pickTeamSection } from './match-templates.mjs';
 
 // ---- formatting ----------------------------------------------------------------------
@@ -40,9 +40,25 @@ function nextCards(ctx) {
 <span class="fx-comp">${esc(compName(m.comp))}</span>
 <span class="fx-opp">${crest(m.opp.logo, 40)}<span><span class="fx-ha">${m.isHome ? 'Home' : 'Away'}${m.isHome ? ' v' : ' at'}</span><strong>${esc(m.opp.shortName || m.opp.name)}</strong></span></span>
 <span class="fx-when"><time datetime="${esc(m.tbc ? String(m.date).slice(0, 10) : m.date)}">${esc(when(m))}</time></span>
-<span class="fx-go">Preview →</span>
+${oppLine(ctx, m)}<span class="fx-go"><span class="fx-go-long">Statistical </span>preview →</span>
 </a></li>`).join('')}</ol>
 <p class="fine">Kick-off times are UK time. TBC means the time hasn't been fixed yet (usually waiting on TV picks).</p>`;
+}
+
+// the opponent in brief, from its scouting report: recent form and league position
+function oppLine(ctx, m) {
+  const S = ctx.stats.scouts?.[String(m.id)];
+  const bits = [];
+  if (S?.form?.games?.length) bits.push(`<span class="fx-last" aria-hidden="true">Last ${S.form.games.length}</span><span class="fx-form" aria-label="Their last ${S.form.games.length}: ${S.form.games.map((g) => ({ W: 'won', D: 'drew', L: 'lost' }[g.r])).join(', ')}">${S.form.games.map((g) => `<span class="res res-${g.r.toLowerCase()}" aria-hidden="true">${g.r}</span>`).join('')}</span>`);
+  const row = (ctx.stats.tables?.pl?.rows || []).find((r) => String(r.id) === String(m.opp.id) || r.team === m.opp.name);
+  if (row) bits.push(`<span class="fx-pos">${esc(ordinal(row.pos ?? row.rank))} in the Premier League</span>`);
+  if (S?.traits?.strengths?.[0]) bits.push(`<span class="fx-trait">Strength: ${esc(S.traits.strengths[0].label.toLowerCase())}</span>`);
+  return bits.length ? `<span class="fx-opp-stats">${bits.join('')}</span>` : '';
+}
+function xgOf(ctx, r) {
+  const rep = (ctx.stats.reports || []).find((x) => x.slug === r.report);
+  const T = rep?.totals;
+  return T?.home?.shots ? ` · xG ${Number(T.home.xg).toFixed(1)}–${Number(T.away.xg).toFixed(1)}` : '';
 }
 
 function resultsList(ctx) {
@@ -51,7 +67,7 @@ function resultsList(ctx) {
   const us = ctx.stats.team;
   return `<ul class="results">${list.map((r) => {
     const [h, a, hs, as] = r.home ? [us, r.opp, r.gf, r.ga] : [r.opp, us, r.ga, r.gf];
-    const inner = `${badge(r.r)}<span class="rs-teams"><span class="rs-team${r.home ? ' us' : ''}">${esc(h.shortName || h.name)}</span><span class="rs-score">${esc(num(hs))}–${esc(num(as))}</span><span class="rs-team${r.home ? '' : ' us'}">${esc(a.shortName || a.name)}</span></span><span class="rs-meta">${esc(compName(r.comp))} · <time datetime="${esc(r.date)}">${esc(fmtDay(r.date))}</time>${r.report ? '<span class="rs-go"> · Shot map &amp; stats →</span>' : ''}</span>`;
+    const inner = `${badge(r.r)}<span class="rs-teams"><span class="rs-team${r.home ? ' us' : ''}">${esc(h.shortName || h.name)}</span><span class="rs-score">${esc(num(hs))}–${esc(num(as))}</span><span class="rs-team${r.home ? '' : ' us'}">${esc(a.shortName || a.name)}</span></span><span class="rs-meta">${esc(compName(r.comp))} · <time datetime="${esc(r.date)}">${esc(fmtDay(r.date))}</time>${r.report ? `${xgOf(ctx, r)}<span class="rs-go"> · Team and player stats →</span>` : ''}</span>`;
     return r.report ? `<li class="result has-link"><a href="/stats/matches/${esc(r.report)}/">${inner}</a></li>` : `<li class="result">${inner}</li>`;
   }).join('')}</ul>`;
 }
@@ -205,32 +221,60 @@ function sourcesNote(ctx) {
 // ---- pages --------------------------------------------------------------------------
 export function statsPage(ctx) {
   const st = ctx.stats;
+  const nav = st ? statsNav(ctx) : '';
   const head = `<div class="wrap page-head">
 <p class="crumbs"><a href="/home/">Home</a> / Stats</p>
 <h1 class="page-title">Stats</h1>
-<p class="lede">Fixtures, results, tables and the numbers behind ${esc(st?.team?.name || 'Liverpool')}'s season. Pick a match for a full preview.</p>
-${st?.pro ? proNav('/stats/') : ''}
+${nav}
 </div>`;
   if (!st) {
     return layout(ctx, { path: '/stats/', active: '/stats/', title: 'Stats', description: 'Liverpool FC fixtures, results, tables and stats.', jsonLd: [pageLd(ctx, 'Stats', '/stats/')] }, `${head}<div class="wrap stats">${featureLinks(ctx.features)}<p class="stats-empty">The stats are having a breather and will be back after the next update.</p></div>`);
   }
+  // the season's sections sit under "Season stats", so their headings step down a level
+  const sub = (html) => html.replace(/<h2(\s)/g, '<h3$1').replace(/<\/h2>/g, '</h3>');
+  const P = st.pro;
+  const more = (links) => `<p class="st-more">${links.map(([h, t]) => `<a class="btn btn-ghost btn-sm" href="${h}">${esc(t)} →</a>`).join(' ')}</p>`;
   const content = `${head}
 <div class="wrap stats">
-${st.pro ? proBand(ctx) : ''}
-${featureLinks(ctx.features)}
-<div class="stats-top"${ctx.features?.length ? ' style="margin-top:64px"' : ''}>
-<section aria-labelledby="next-h"><div class="section-head"><h2 id="next-h">Next ${st.next.length > 1 ? st.next.length : ''} ${st.next.length === 1 ? 'match' : 'matches'}</h2></div>${nextCards(ctx)}</section>
-<section aria-labelledby="results-h"><div class="section-head"><h2 id="results-h">Results</h2></div>${resultsList(ctx)}</section>
+<section class="st-sec" id="season" aria-labelledby="season-sec-h"><h2 class="st-h" id="season-sec-h">Season stats</h2>
+<div class="st-grp"><h3 class="st-gh">Team</h3>
+${sub(seasonTiles(ctx))}
+${st.tables?.pl ? `<section class="block" aria-labelledby="pl-h"><div class="section-head"><h4 id="pl-h">Premier League table</h4></div>${leagueTable(ctx, 'pl', { id: 'pl-table' })}</section>` : ''}
+${st.tables?.ucl ? `<section class="block" aria-labelledby="ucl-h"><div class="section-head"><h4 id="ucl-h">Champions League table</h4></div>${leagueTable(ctx, 'ucl', { collapse: 8, id: 'ucl-table' })}</section>` : ''}
+${sub(rankRows(ctx))}
+${P ? more([['/stats/team/', 'Team dashboard: xG, shot maps and the expected table']]) : ''}
 </div>
-${seasonTiles(ctx)}
-${st.tables?.pl ? `<section class="block" aria-labelledby="pl-h"><div class="section-head"><h2 id="pl-h">Premier League</h2></div>${leagueTable(ctx, 'pl', { id: 'pl-table' })}</section>` : ''}
-${st.tables?.ucl ? `<section class="block" aria-labelledby="ucl-h"><div class="section-head"><h2 id="ucl-h">Champions League</h2></div>${leagueTable(ctx, 'ucl', { collapse: 8, id: 'ucl-table' })}</section>` : ''}
-${rankRows(ctx)}
-${playersSection(ctx)}
-${scorersList(ctx)}
+<div class="st-grp"><h3 class="st-gh">Players</h3>
+${sub(playersSection(ctx))}
+${sub(scorersList(ctx))}
+${P ? more([['/stats/players/', 'Every Premier League player'], ['/stats/compare/', 'Compare two players']]) : ''}
+</div>
+</section>
+<section class="st-sec" id="previous" aria-labelledby="results-h"><h2 class="st-h" id="results-h">Previous matches</h2>
+<p class="fine">Tap a match for its team and player stats, shot map, chance quality and momentum.</p>
+${resultsList(ctx)}
+</section>
+<section class="st-sec" id="next" aria-labelledby="next-h"><h2 class="st-h" id="next-h">Next matches</h2>
+<p class="fine">Tap a match for a statistical preview of the opposition: form, strengths and weaknesses, style of play and their top five players.</p>
+${nextCards(ctx)}
+</section>
+${featureLinks(ctx.features)}
 ${sourcesNote(ctx)}
 </div>`;
-  return layout(ctx, { path: '/stats/', active: '/stats/', title: 'Stats', description: `${st.team.name} fixtures, results, the Premier League and Champions League tables, and team and player stats.`, stats: true, jsonLd: [pageLd(ctx, 'Liverpool FC stats', '/stats/')] }, content);
+  return layout(ctx, { path: '/stats/', active: '/stats/', title: 'Stats', description: `${st.team.name} season stats, previous matches with team and player stats, and statistical previews of the next opponents.`, stats: true, jsonLd: [pageLd(ctx, 'Liverpool FC stats', '/stats/')] }, content);
+}
+
+// the three sections at the top of the Stats page, each with a line of what's in it
+function statsNav(ctx) {
+  const st = ctx.stats, us = st.team;
+  const lg = st.seasonLeague, plRow = (st.tables?.pl?.rows || []).find((r) => String(r.id) === String(us.id) || r.team === us.name);
+  const seasonLine = [plRow?.pos ? `${ordinal(plRow.pos)} in the Premier League` : '', lg?.P ? `${lg.pts} points from ${lg.P} games` : ''].filter(Boolean).join(' · ');
+  const last = st.results?.[0];
+  const lastLine = last ? `Last: ${last.home ? `${us.shortName || us.name} ${last.gf}–${last.ga} ${last.opp.shortName || last.opp.name}` : `${last.opp.shortName || last.opp.name} ${last.ga}–${last.gf} ${us.shortName || us.name}`}` : '';
+  const nx = st.next?.[0];
+  const nextLine = nx ? `Next: ${nx.opp.shortName || nx.opp.name} (${nx.isHome ? 'H' : 'A'}), ${when(nx)}` : '';
+  const cards = [['#season', 'Season stats', seasonLine || 'Team and player stats'], ['#previous', 'Previous matches', lastLine || 'Results with team and player stats'], ['#next', 'Next matches', nextLine || 'Statistical previews']];
+  return `<nav class="st-nav" aria-label="Stats sections">${cards.map(([h, t, d]) => `<a href="${h}"><b>${esc(t)}</b><span>${esc(d)}</span></a>`).join('')}</nav>`;
 }
 
 const pageLd = (ctx, name, path) => ({ '@context': 'https://schema.org', '@type': 'WebPage', name, url: ctx.config.siteUrl + path, isPartOf: { '@id': `${ctx.config.siteUrl}/#podcast` } });
@@ -324,6 +368,7 @@ ${p.error ? '<p class="stats-empty">Some of the numbers for this match could not
 <p class="fine">${newsCredit(p)}</p></section>
 ${pick}
 ${lastXISection(ctx, p)}
+${scoutPreviewSection(ctx.stats?.scouts?.[String(p.id)])}
 ${seasonCompare(p)}
 ${leagueCompare(ctx, p)}
 ${tableSnippet(ctx, p)}

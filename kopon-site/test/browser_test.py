@@ -596,6 +596,8 @@ def main():
             check(page.locator('#h2h-h').count() == 1 and page.locator('#comments').count() == 1, 'recent meetings and a match thread')
             page.goto(BASE + '/stats/2026-11-04-crystal-palace/', wait_until='networkidle')
             check(page.locator('#tbl-h').count() == 0 and page.locator('#nums-h').count() == 0, 'cup tie: no league table or league numbers')
+            page.goto(BASE + '/stats/2026-10-28-real-madrid/', wait_until='networkidle')
+            check(page.locator('#scout .sc-results li').count() == 5 and 'know the opposition: real madrid' in page.inner_text('#scp-h').lower() and page.locator('#scout .sc-style').count() == 1, 'a Champions League preview has a statistical look at the opposition (form and how they play)')
             check(not errs, 'no JavaScript errors on the stats pages', str(errs[:2]))
             page.close()
             # hostile values from an API never run
@@ -660,8 +662,14 @@ def main():
             ctx = browser.new_context(viewport={'width': 1280, 'height': 900}); page = ctx.new_page(); errs = []
             page.on('pageerror', lambda e: errs.append(str(e)))
             page.goto(BASE + '/stats/', wait_until='networkidle')
-            check(page.locator('#deep-h').count() == 1 and page.locator('.pro-nav a[aria-current="page"]').inner_text() == 'Overview', 'Stats page: deep stats band and section tabs')
-            page.click('.pro-nav a[href="/stats/players/"]'); page.wait_for_selector('#lb-tools:not([hidden])')
+            navs = [a.inner_text().split('\n')[0].strip().upper().rstrip(' ↓') for a in page.locator('.st-nav a').all()]
+            check(navs == ['SEASON STATS', 'PREVIOUS MATCHES', 'NEXT MATCHES'] and page.locator('#deep-h, .page-head .lede').count() == 0, f'Stats page: Season stats, Previous matches and Next matches at the top, no Deep stats or blurb ({navs})')
+            order = page.evaluate("['season', 'previous', 'next'].map(id => document.getElementById(id).getBoundingClientRect().top)")
+            check(order == sorted(order), 'and the sections in that order down the page')
+            page.click('.st-nav a[href="#next"]'); page.wait_for_timeout(400)
+            check(abs(page.evaluate("document.getElementById('next').getBoundingClientRect().top")) < 60 and page.locator('#next .fixture .fx-form').count() >= 4, 'tapping Next matches jumps to the previews, each with the opponent\'s form')
+            check(page.locator('#previous .result.has-link a').count() == 8 and 'Team and player stats' in page.inner_text('#previous'), 'every previous match opens its team and player stats')
+            page.click('#season a[href="/stats/players/"]'); page.wait_for_selector('#lb-tools:not([hidden])')
             rows = lambda: page.locator('#lb-table tbody tr').count()
             n_all = int(re.match(r'\d+', page.inner_text('#lb-count')).group())
             check(n_all > 0 and rows() == min(50, n_all) and page.locator('#lb-table [aria-sort="descending"] [data-sort="xg"]').count() == 1, f'leaderboard: {n_all} players (450+ minutes), sorted by xG per 90')

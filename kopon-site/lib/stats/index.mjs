@@ -226,6 +226,7 @@ export async function buildStats({ fetchImpl, env = {}, config, now = new Date()
 
   // 5. The next five matches, each with a preview
   let nextOpp = null; // the next opponent, for the fan zone's scouting report (step 8)
+  const opps = []; // every upcoming opponent, for a scouting report on each preview (step 8)
   if (mine) {
     let afFixtures = [];
     if (af) {
@@ -252,6 +253,7 @@ export async function buildStats({ fetchImpl, env = {}, config, now = new Date()
         const [oppFix, sum] = await Promise.all([E.teamFixtures(espn, opp.id, now).catch(() => ({ past: [], upcoming: [] })), E.summary(espn, ev).catch(() => ({}))]);
         const fixOf = { [team.id]: mine, [opp.id]: oppFix };
         if (ev === upcoming[0]) nextOpp = { ev, opp, oppFix, side: isHome ? 'away' : 'home' };
+        opps.push({ ev, opp, oppFix, side: isHome ? 'away' : 'home' });
         const before = Date.parse(ev.date);
         const form = { home: E.formFrom(fixOf[ev.home.id], ev.home.id, before), away: E.formFrom(fixOf[ev.away.id], ev.away.id, before) };
         const h2h = E.headToHead(sum, ev.home.id);
@@ -327,18 +329,28 @@ export async function buildStats({ fetchImpl, env = {}, config, now = new Date()
     }
   }
 
-  // 8. A scouting report on the next opponent, for the fan zone
-  data.scout = null;
-  if (nextOpp) {
-    try {
-      cache.scout ||= {};
-      const p0 = data.previews.find((p) => String(p.id) === String(nextOpp.ev.id));
-      data.scout = await buildScout({ espn, ev: nextOpp.ev, opp: nextOpp.opp, oppFix: nextOpp.oppFix, ranks: data.ranks, uclRanks, pro: data.pro, out: p0?.out?.[nextOpp.side] || [], cache: cache.scout, now });
-      if (p0) data.scout.previewSlug = p0.slug;
-      note('Next opponent scouting report', true, `${data.scout.opp.short}: ${data.scout.form.games.length} recent matches, ${data.scout.performers?.list.length || 0} key players, style from ${data.scout.style?.from === 'league' ? 'the league' : 'recent matches'}`);
-    } catch (err) {
-      note('Next opponent scouting report', false, err.message);
-    }
+  // 8. A scouting report on every upcoming opponent: the next one for the fan zone, and each on its
+  // match preview. Finished matches are remembered, so later builds fetch very little.
+  data.scout = null; data.scouts = {};
+  if (opps.length) {
+    // each opponent remembers its own recent matches (a report prunes its memory to its last five)
+    cache.scout = { by: cache.scout?.by || {} };
+    const want = new Set(opps.map((o) => String(o.opp.id)));
+    for (const id of Object.keys(cache.scout.by)) if (!want.has(id)) delete cache.scout.by[id];
+    const done = await Promise.all(opps.map(async (o) => {
+      try {
+        const p0 = data.previews.find((p) => String(p.id) === String(o.ev.id));
+        const mem = (cache.scout.by[String(o.opp.id)] ||= {});
+        const S = await buildScout({ espn, ev: o.ev, opp: o.opp, oppFix: o.oppFix, ranks: data.ranks, uclRanks, pro: data.pro, out: p0?.out?.[o.side] || [], cache: mem, now });
+        if (p0) S.previewSlug = p0.slug;
+        data.scouts[String(o.ev.id)] = S;
+        return S;
+      } catch (err) { return { error: err.message, opp: o.opp }; }
+    }));
+    const first = done[0];
+    if (nextOpp && first && !first.error) data.scout = first;
+    const ok = done.filter((x) => !x.error);
+    note('Opponent scouting reports', ok.length > 0, `${ok.map((x) => x.opp.short).join(', ')}${done.length > ok.length ? `; failed: ${done.filter((x) => x.error).map((x) => `${x.opp?.shortDisplayName || x.opp?.name || '?'} (${x.error})`).join(', ')}` : ''}`);
   }
 
   if (af) data.afUsage = af.usage();

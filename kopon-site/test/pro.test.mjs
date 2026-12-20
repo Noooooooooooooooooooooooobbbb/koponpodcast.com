@@ -199,7 +199,7 @@ test('pro: the pages', async () => {
   const keeper = P.players.find((p) => p.team === P.lfcTeam && p.pos === 'GK' && p.mins >= 450);
   for (const [name, html] of [['profile', profilePage(ctx, wirtz)], ['keeper', profilePage(ctx, keeper)], ['players', playersPage(ctx)], ['team', teamPage(ctx)], ['compare', comparePage(ctx)], ['stats', statsPage(ctx)]]) {
     assert.doesNotMatch(html, /undefined|NaN|\[object Object\]|Infinity/, name);
-    assert.match(html, /<nav class="pro-nav"/, name);
+    assert.match(html, name === 'stats' ? /<nav class="st-nav"/ : /<nav class="pro-nav"/, name);
   }
   const prof = profilePage(ctx, wirtz);
   assert.match(prof, /<link rel="canonical" href="https:\/\/koponpodcast.com\/stats\/players\/florian-wirtz\/">/);
@@ -216,7 +216,13 @@ test('pro: the pages', async () => {
   assert.match(players, /\/assets\/leaders\.js/);
   assert.match(players, /href="\/stats\/players\/florian-wirtz\/"/);
   assert.match(comparePage(ctx), /\/assets\/compare\.js[\s\S]*|id="cmp-data"/);
-  assert.match(statsPage(ctx), /id="deep-h"[\s\S]*href="\/stats\/team\/"/);
+  // the Stats page: three sections linked from the top, the deep stats linked from Season stats
+  const sp = statsPage(ctx);
+  assert.match(sp, /<nav class="st-nav" aria-label="Stats sections"><a href="#season"><b>Season stats<\/b>[\s\S]*<a href="#previous"><b>Previous matches<\/b>[\s\S]*<a href="#next"><b>Next matches<\/b>/);
+  assert.ok(sp.indexOf('id="season"') < sp.indexOf('id="previous"') && sp.indexOf('id="previous"') < sp.indexOf('id="next"'));
+  const season = sp.slice(sp.indexOf('id="season"'), sp.indexOf('id="previous"'));
+  for (const h of ['/stats/team/', '/stats/players/', '/stats/compare/']) assert.ok(season.includes(`href="${h}"`), h);
+  assert.doesNotMatch(sp, /Deep stats|id="deep-h"|class="lede"/);
   // the data files
   const J = JSON.parse(playersJson(P));
   assert.equal(J.rows.length, P.players.length);

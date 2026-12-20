@@ -1346,3 +1346,30 @@ html.pc-open { overflow: hidden; }
 @media (max-width: 900px) { .hdr-share { position: absolute; top: 22px; right: 24px; } .brand-wrap { padding-right: 104px; } }
 @media (max-width: 380px) { .hdr-share span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } .hdr-share { padding: 0 11px; } .brand-wrap { padding-right: 56px; } }
 .page-share { margin-top: 48px; padding-top: 28px; border-top: 1px solid var(--line); }
+/* the Stats page: three sections, linked from the top */
+.st-nav { display: grid; gap: 12px; margin: 22px 0 6px; }
+@media (min-width: 760px) { .st-nav { grid-template-columns: repeat(3, 1fr); } }
+.st-nav a { display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; border-radius: 16px; background: var(--bg-2); border: 1px solid var(--line-2); text-decoration: none; color: var(--fg); }
+.st-nav a:hover, .st-nav a:focus-visible { border-color: var(--red-hi, #ff4d61); }
+.st-nav b { font-family: var(--display); font-weight: 400; font-size: 30px; line-height: 1; text-transform: uppercase; letter-spacing: 0.01em; }
+.st-nav b::after { content: ' ↓'; font-family: var(--sans); font-size: 20px; color: var(--fg-2); }
+.st-nav span { color: var(--fg-2); font-size: 15px; }
+.st-sec { margin-top: 56px; scroll-margin-top: 16px; }
+.st-sec:first-child { margin-top: 28px; }
+.st-h { font-family: var(--display); font-weight: 400; font-size: clamp(38px, 6vw, 60px); line-height: 1; text-transform: uppercase; margin: 0 0 8px; padding-bottom: 12px; border-bottom: 3px solid var(--red-hi, #ff4d61); }
+.st-grp { margin-top: 26px; }
+.st-gh { font-size: 15px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); margin: 0 0 4px; }
+.st-sec .block { margin-top: 26px; }
+.st-sec .section-head h4 { font-family: var(--display); font-weight: 400; font-size: 30px; text-transform: uppercase; margin: 0; }
+.st-more { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; }
+.fx-opp-stats { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 14px; color: var(--fg-2); }
+.fx-form { display: inline-flex; gap: 3px; }
+.fx-form .res { width: 22px; height: 22px; font-size: 12px; }
+.fixture a { grid-template-areas: "comp when" "opp go" "stats stats"; }
+.fx-opp-stats { grid-area: stats; }
+@media (min-width: 900px) { #next .fixtures { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; } #next .fixtures .fixture { margin: 0; } }
+.fx-go .fx-go-long { text-transform: none; }
+.fx-go { text-transform: capitalize; }
+@media (max-width: 600px) { .fx-go-long { display: none; } }
+.fx-opp strong { overflow-wrap: normal; word-break: normal; hyphens: none; }
+.fx-last { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-right: -6px; }

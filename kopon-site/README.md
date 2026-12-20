@@ -318,9 +318,16 @@ node scripts/article.mjs unpublish <name>      # takes it back to a draft
 
 Each article needs a title, a summary of up to 155 characters, 250 to 2,000 words and at least two linked sources. An article with a problem is left out of the build (the deploy log says why) and the rest of the site builds as normal.
 
+## The Stats page (/stats/)
+
+The page opens with three links, each with a line of what's in it, that jump to its three sections:
+- **Season stats:** the team first (the season so far, the Premier League and Champions League tables, how Liverpool compare with every club) and then the players (the player table, the top scorers). There are links to the team dashboard, every Premier League player, and Compare.
+- **Previous matches:** every recent result with its xG. Each one opens its match page: key numbers, shot map, chance quality, momentum, line-ups, and player stats and ratings.
+- **Next matches:** each upcoming match with the opponent's last five results, league position and main strength. Each opens a statistical preview, which includes **Know the opposition**: their form, strengths, weaknesses and style of play, and their top five players. Every upcoming opponent gets this report, not just the next one. Each opponent's recent matches are remembered between updates, so they're fetched once.
+
 ## Deep stats (/stats/team/, /stats/players/, /stats/compare/)
 
-Tabs at the top of the Stats page lead to three deep-stats sections, all Premier League:
+Linked from Season stats, three deeper sections, all Premier League:
 
 - **Team** (`/stats/team/`): first, **how Liverpool compare**: their Premier League numbers per match (points, goals, xG, shots, chances, pressing, possession, passing, crosses, set pieces, discipline) against the average Premier League team and the average Champions League team, plus a column for any Premier League or Champions League club you pick (the choice is kept in the address, so it can be shared). Then Liverpool's xG for and against in every match, shot maps for and against, when the goals come (every 15 minutes, against the league average), how much of each match Liverpool spend winning, drawing and losing, home and away, and **the expected table**: every team's points from the quality of their chances (each match is played out from its shots).
 - **Players** (`/stats/players/`): a page for every Liverpool player who has played in the league, with a percentile "pizza" comparing him with every Premier League player in his position (450+ minutes), his season shot map and his numbers match by match. Below the squad is a leaderboard of every Premier League player: attacking, creating, defending or goalkeeping numbers, per 90 minutes or season totals, filtered by position, club and minutes, sortable by any column. The view is kept in the address, so a link can be shared.

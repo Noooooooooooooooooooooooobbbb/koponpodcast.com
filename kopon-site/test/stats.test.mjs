@@ -262,9 +262,16 @@ test('build: stats pages, sitemap, status and the remembered stats', async () =>
   const out1 = join(dir, 'one');
   await build({ env, fetch: fetchImpl, outDir: out1, now: TEST_NOW.toISOString(), quiet: true });
   const page = await readFile(join(out1, 'stats/index.html'), 'utf8');
-  assert.match(page, /Next 5 matches/);
+  assert.match(page, /<h2 class="st-h" id="next-h">Next matches<\/h2>/);
+  assert.equal((page.slice(page.indexOf('id="next-h"')).match(/class="fixture"/g) || []).length, 5);
   assert.match(page, /href="\/stats\/2026-10-25-brighton\/"/);
-  assert.match(await readFile(join(out1, 'stats/2026-10-25-brighton/index.html'), 'utf8'), /Talking points/);
+  const pv = await readFile(join(out1, 'stats/2026-10-25-brighton/index.html'), 'utf8');
+  assert.match(pv, /Talking points/);
+  // every preview has a statistical look at the opposition
+  assert.match(pv, /<section class="block sc-preview" id="scout" aria-labelledby="scp-h"><h2 class="h2" id="scp-h">Know the opposition: Brighton<\/h2>/);
+  assert.match(await readFile(join(out1, 'stats/2026-11-08-arsenal/index.html'), 'utf8'), /Know the opposition: Arsenal/);
+  // and each next match on the Stats page has the opponent's recent form
+  assert.ok((page.match(/class="fx-form"/g) || []).length >= 4);
   const sitemap = await readFile(join(out1, 'sitemap.xml'), 'utf8');
   assert.match(sitemap, /\/stats\/<\/loc>/);
   assert.match(sitemap, /\/stats\/2026-11-08-arsenal\/<\/loc>/);
