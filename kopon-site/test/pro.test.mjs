@@ -308,6 +308,16 @@ test('player pages: Premier League, Champions League and cups, each with a heatm
   assert.match(html, /<div class="comp-tabs" role="tablist" aria-label="Competition" data-comp-tabs>/);
   assert.match(html, /id="tab-pl"[^>]*aria-selected="true"[\s\S]*id="tab-cl"[^>]*aria-selected="false"/);
   assert.match(html, /id="tab-cups"[^>]*aria-disabled="true"/, 'no cup games in the test data');
+  // All comps: every game in one place, listed first, but the page still opens on the Premier League
+  assert.match(html, /role="tablist"[^>]*>\s*<button[^>]*id="tab-all"[^>]*aria-selected="false"/);
+  assert.equal(C.all.apps, C.pl.apps + C.cl.apps);
+  assert.equal(C.all.games.length, C.pl.games.length + C.cl.games.length);
+  const all = html.slice(html.indexOf('id="comp-all"'), html.indexOf('id="comp-pl"'));
+  assert.match(all, /Season heatmap[\s\S]*Match by match/);
+  assert.match(all, /across all competitions/);
+  const mm = all.slice(all.indexOf('id="mm-h-all"'));
+  assert.equal((mm.match(/<tr[^>]*><th scope="row">/g) || []).length, C.all.games.length, 'one row per game');
+  assert.match(all, /\(Champions League\)/, 'each game says which competition');
   assert.match(html, /<div class="comp-panel" role="tabpanel" id="comp-pl"[^>]*data-comp-panel="pl">/);
   assert.match(html, /<div class="comp-panel" role="tabpanel" id="comp-cl"[^>]*hidden>/);
   assert.match(html, /\/assets\/comp-tabs[.\w-]*\.js/);

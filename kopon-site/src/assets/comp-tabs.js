@@ -5,6 +5,7 @@
   if (!bar) return;
   const tabs = [...bar.querySelectorAll('[role="tab"]')];
   const usable = tabs.filter((t) => t.getAttribute('aria-disabled') !== 'true');
+  const home = (tabs.find((t) => t.getAttribute('aria-selected') === 'true') || usable[0])?.dataset.comp;
   const show = (key, { focus = false, remember = true } = {}) => {
     const tab = usable.find((t) => t.dataset.comp === key);
     if (!tab) return;
@@ -17,7 +18,7 @@
     }
     if (focus) tab.focus();
     if (remember) {
-      try { const u = new URL(location.href); if (key === usable[0]?.dataset.comp && !u.searchParams.has('comp')) return; u.searchParams.set('comp', key); history.replaceState(null, '', u); } catch { /* fine */ }
+      try { const u = new URL(location.href); if (key === home && !u.searchParams.has('comp')) return; u.searchParams.set('comp', key); history.replaceState(null, '', u); } catch { /* fine */ }
     }
   };
   bar.addEventListener('click', (e) => {

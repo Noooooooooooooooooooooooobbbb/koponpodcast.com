@@ -151,6 +151,7 @@ const PLAYER_COLS = [
   ['tackles', 'Tkl', 'Tackles', true], ['ints', 'Int', 'Interceptions', true], ['duelsWonPct', 'Duel%', 'Duels won'], ['yellow', 'YC', 'Yellow cards'], ['red', 'RC', 'Red cards'], ['rating', 'Rating', 'Average match rating (out of 10)'],
 ];
 const POS = { Goalkeeper: 'GK', Defender: 'DEF', Midfielder: 'MID', Attacker: 'FWD' };
+const POS_ORDER = { GK: 1, DEF: 2, MID: 3, FWD: 4 };
 
 function playersSection(ctx) {
   // names link to the player's deep-stats page, where there is one
@@ -191,8 +192,8 @@ ${comps.length ? `<div class="chips" role="group" aria-label="Competition"><butt
 </div>
 <div class="table-wrap" data-allow-scroll><table class="players" id="players-table">
 <caption class="visually-hidden">Player stats this season. Select a column heading to sort.</caption>
-<thead><tr><th scope="col" class="c-player"><button type="button" class="sort" data-sort="name">Player</button></th><th scope="col"><abbr title="Position">Pos</abbr></th>${cols.map(([k, h, t]) => `<th scope="col" aria-sort="${k === 'mins' ? 'descending' : 'none'}"><button type="button" class="sort" data-sort="${esc(k)}" title="${esc(t)}">${esc(h)}</button></th>`).join('')}</tr></thead>
-<tbody>${[[0, ps], ...comps.map((c, i) => [i + 1, c.players.filter((p) => p.mins > 0)])].map(([ci, list]) => list.map((p) => `<tr data-pos="${esc(p.pos)}" data-mins="${esc(p.mins)}"${comps.length ? ` data-comp="${ci || ''}"` : ''}${ci ? ' hidden' : ''}><th scope="row" class="c-player" data-v="${esc(p.name)}">${profileOf(p.name) ? `<a href="/stats/players/${esc(profileOf(p.name))}/">${esc(p.name)}</a>` : esc(p.name)}</th><td>${esc(POS[p.pos] || p.pos || '–')}</td>${cols.map((c) => cell(p, c)).join('')}</tr>`).join('')).join('')}</tbody>
+<thead><tr><th scope="col" class="c-player" aria-sort="none"><button type="button" class="sort" data-sort="name">Player</button></th><th scope="col" aria-sort="none"><button type="button" class="sort" data-sort="pos" title="Position: goalkeepers, defenders, midfielders, forwards">Pos</button></th>${cols.map(([k, h, t]) => `<th scope="col" aria-sort="${k === 'mins' ? 'descending' : 'none'}"><button type="button" class="sort" data-sort="${esc(k)}" title="${esc(t)}">${esc(h)}</button></th>`).join('')}</tr></thead>
+<tbody>${[[0, ps], ...comps.map((c, i) => [i + 1, c.players.filter((p) => p.mins > 0)])].map(([ci, list]) => list.map((p) => `<tr data-pos="${esc(p.pos)}" data-mins="${esc(p.mins)}"${comps.length ? ` data-comp="${ci || ''}"` : ''}${ci ? ' hidden' : ''}><th scope="row" class="c-player" data-v="${esc(p.name)}">${profileOf(p.name) ? `<a href="/stats/players/${esc(profileOf(p.name))}/">${esc(p.name)}</a>` : esc(p.name)}</th><td data-v="${esc(POS_ORDER[POS[p.pos]] || 9)}">${esc(POS[p.pos] || p.pos || '–')}</td>${cols.map((c) => cell(p, c)).join('')}</tr>`).join('')).join('')}</tbody>
 </table></div>
 <p class="fine p90-note" hidden>Per 90 minutes: players with fewer than 270 minutes are listed last when sorting, so short cameos don't top the table.</p>
 <p class="fine player-key">${cols.filter(([k, h]) => h.length <= 6 && h.toLowerCase() !== k).map(([, h, t]) => `<span><b>${esc(h)}</b> ${esc(t.toLowerCase())}</span>`).join(' · ')}.</p>

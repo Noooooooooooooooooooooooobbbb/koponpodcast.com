@@ -67,17 +67,18 @@ export function compsFor(ctx, p) {
   }
   const cups = mergeLines(out.cups);
   if (cups) cups.names = out.cupNames;
-  return { pl: mergeLines(out.pl), cl: mergeLines(out.cl), cups };
+  return { pl: mergeLines(out.pl), cl: mergeLines(out.cl), cups, all: mergeLines([...out.pl, ...out.cl, ...out.cups]) };
 }
 const KIND = { s: ['shot', 'shots'], w: ['foul won', 'fouls won'], f: ['foul committed', 'fouls committed'], o: ['offside', 'offsides'], h: ['handball', 'handballs'] };
 const THIRDS = ['defensive third', 'middle third', 'attacking third'];
 const LANES = ['right', 'centre', 'left'];
 /** The season heatmap, with what it shows in words and as a table */
+const inComp = (key, compName) => (key === 'all' ? 'across all competitions' : `in the ${compName}`);
 export function heatSection(line, p, key, compName) {
   const hx = line?.hx || [];
   if (!line) return '';
   const head = `<section class="block" aria-labelledby="hm-h-${key}"><h2 class="h2" id="hm-h-${key}">Season heatmap</h2>`;
-  if (hx.length < 3) return `${head}<p class="fine">Not enough to draw yet: ESPN's commentary has put ${esc(shortOf(p))} on the pitch only ${hx.length} time${hx.length === 1 ? '' : 's'} in the ${esc(compName)} so far.</p></section>`;
+  if (hx.length < 3) return `${head}<p class="fine">Not enough to draw yet: ESPN's commentary has put ${esc(shortOf(p))} on the pitch only ${hx.length} time${hx.length === 1 ? '' : 's'} ${esc(inComp(key, compName))} so far.</p></section>`;
   const Z = heatZones(hx), pc = (v) => Math.round((v / Z.n) * 100);
   const t = Z.third.indexOf(Math.max(...Z.third)), l = Z.lane.indexOf(Math.max(...Z.lane));
   const lean = pc(Z.lane[l]) >= 45 ? (l === 1 ? `mostly through the middle (${pc(Z.lane[1])}%)` : `leaning to the ${LANES[l]} (${pc(Z.lane[l])}%, against ${pc(Z.lane[2 - l])}% on the ${LANES[2 - l]})`) : `spread across the width (left ${pc(Z.lane[2])}%, centre ${pc(Z.lane[1])}%, right ${pc(Z.lane[0])}%)`;
@@ -86,8 +87,8 @@ export function heatSection(line, p, key, compName) {
   const games = (line.games || []).length;
   const table = `<table class="duel hm-zones"><caption class="visually-hidden">Share of his moments in each part of the pitch</caption><thead><tr><th scope="col"></th><th scope="col">Left</th><th scope="col">Centre</th><th scope="col">Right</th></tr></thead><tbody>${[2, 1, 0].map((ti) => `<tr><th scope="row">${esc(THIRDS[ti].replace(/^./, (c) => c.toUpperCase()))}</th>${[2, 1, 0].map((li) => `<td>${pc(Z.z[ti][li])}%</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   return `${head}
-<div class="pro-two"><div>${heatmapSvg(hx, { label: `${p.name}'s ${compName} heatmap`, id: `hm-${key}` })}</div>
-<div><p>Most of what ${esc(shortOf(p))} does in the ${esc(compName)} happens in the <strong>${esc(THIRDS[t])}</strong> (${pc(Z.third[t])}%), ${esc(lean)}.</p>
+<div class="pro-two"><div>${heatmapSvg(hx, { label: `${p.name}'s ${key === 'all' ? 'all competitions' : compName} heatmap`, id: `hm-${key}` })}</div>
+<div><p>Most of what ${esc(shortOf(p))} does ${esc(inComp(key, compName))} happens in the <strong>${esc(THIRDS[t])}</strong> (${pc(Z.third[t])}%), ${esc(lean)}.</p>
 ${table}
 ${Z.n < 20 ? `<p class="fine"><strong>Small sample:</strong> only ${Z.n} moments so far, so treat it as a rough guide.</p>` : ''}
 <p class="fine">Liverpool attack from left to right, so his left wing is at the top. Built from the ${Z.n} moments ESPN's match commentary puts on the pitch for him in ${games} game${games === 1 ? '' : 's'}: ${esc(kinds.join(', '))}. It isn't every touch (nobody publishes those for free), so it shows where he gets involved rather than everywhere he goes. Hover over or tap an area for its numbers.</p></div></div></section>`;
@@ -105,15 +106,15 @@ export function otherBody(line, p, key, compName) {
   const label = (g) => `${g.home ? 'v' : 'at'} ${g.opp}, ${day(g.d)}`;
   const shots = line.shx || [];
   const sxg = shots.reduce((a, s) => a + (s[2] || 0), 0);
-  const cups = key === 'cups';
+  const cups = key === 'cups' || key === 'all';
   const rows = games.slice().reverse().map((g) => { const r = res(g.gf, g.ga); return `<tr${g.st ? '' : ' class="mp-sub"'}><th scope="row">${esc(day(g.d))}</th><td>${g.home ? 'v' : 'at'} ${esc(g.opp)}${cups ? ` <span class="muted">(${esc(String(g.comp).replace(/^(English|UEFA)\s+/i, ''))})</span>` : ''}</td><td><span class="res res-${r.toLowerCase()}">${r}</span> ${esc(g.gf)}–${esc(g.ga)}</td><td>${esc(g.m)}${g.st ? '' : ' <span class="muted">(sub)</span>'}</td>${gk ? `<td>${esc(g.sv)}</td>` : `<td>${esc(g.g)}</td><td>${esc(g.a)}</td><td>${esc(g.sh)}</td><td>${g.xg == null ? '–' : n2(g.xg)}</td>`}<td>${g.rt == null ? '–' : esc(g.rt.toFixed(1))}</td></tr>`; }).join('');
   return `<div class="pro-tiles">${tiles.map(([v, l, s]) => `<div class="pro-tile"><b>${esc(v)}</b><span>${esc(l)}</span>${s ? `<small>${esc(s)}</small>` : ''}</div>`).join('')}</div>
-<p class="fine">${esc(compName)} this season, from ESPN's line-ups, match stats and commentary. xG, xA and key passes are Kop On's own estimates from where each shot was taken and who set it up, and the rating is Kop On's own (goals, assists, shots, saves, clean sheets, results and cards). Minutes are estimated from substitution times. The percentile comparison is Premier League only: see the Premier League tab.</p>
+<p class="fine">${esc(key === 'all' ? 'Every competition' : compName)} this season, from ESPN's line-ups, match stats and commentary. xG, xA and key passes are Kop On's own estimates from where each shot was taken and who set it up, and the rating is Kop On's own (goals, assists, shots, saves, clean sheets, results and cards). Minutes are estimated from substitution times. The percentile comparison is Premier League only: see the Premier League tab.</p>
 ${heatSection(line, p, key, compName)}
 ${shots.length ? `<section class="block" aria-labelledby="sm-h-${key}"><h2 class="h2" id="sm-h-${key}">Shot map</h2>
-<div class="pro-two"><div>${halfPitchSvg(shots, { cls: 'mg-us', label: `${p.name}'s ${compName} shots`, info: (s) => (byId.get(s[7]) ? label(byId.get(s[7])) : ''), who: () => p.name })}</div>
+<div class="pro-two"><div>${halfPitchSvg(shots, { cls: 'mg-us', label: `${p.name}'s ${key === 'all' ? '' : `${compName} `}shots`, info: (s) => (byId.get(s[7]) ? label(byId.get(s[7])) : ''), who: () => p.name })}</div>
 <div><table class="duel kv"><tbody>${[['Shots', shots.length], ['On target', shots.filter((s) => s[3] === 'g' || s[3] === 's').length], ['Goals', shots.filter((s) => s[3] === 'g').length], ['Headers', shots.filter((s) => s[4]).length], ['Big chances (0.3 xG+)', shots.filter((s) => s[2] >= 0.3 && !s[5]).length], ['Chance quality (xG)', n2(sxg)]].map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>
-<p class="fine">Every ${esc(compName)} shot this season that ESPN's commentary placed on the pitch.</p></div></div></section>` : ''}
+<p class="fine">Every ${esc(key === 'all' ? '' : `${compName} `)}shot this season that ESPN's commentary placed on the pitch.</p></div></div></section>` : ''}
 ${games.length ? `<section class="block" aria-labelledby="mm-h-${key}"><h2 class="h2" id="mm-h-${key}">Match by match</h2>
 <div class="table-wrap" data-allow-scroll><table class="players mp-table"><thead><tr><th scope="col" class="c-player">Date</th><th scope="col">Opponent</th><th scope="col">Result</th><th scope="col">Min</th>${gk ? '<th scope="col">Saves</th>' : '<th scope="col">G</th><th scope="col">A</th><th scope="col">Shots</th><th scope="col">xG</th>'}<th scope="col"><abbr title="Kop On's own match rating, out of 10">Rating</abbr></th></tr></thead><tbody>${rows}</tbody></table></div></section>` : ''}`;
 }
@@ -178,12 +179,13 @@ ${gk ? '' : matchBarsSvg(games, { name: p.name })}
 <details class="mg-table"${gk ? ' open' : ''}><summary>Every Premier League match</summary><div class="table-wrap" data-allow-scroll><table class="players mp-table"><thead><tr><th scope="col" class="c-player">Gameweek</th><th scope="col">Opponent</th><th scope="col">Result</th><th scope="col">Min</th>${gk ? '<th scope="col">Saves</th><th scope="col"><abbr title="xG of the chances against him">xGA</abbr></th>' : '<th scope="col">G</th><th scope="col">A</th><th scope="col">xG</th><th scope="col">xA</th><th scope="col"><abbr title="Tackles">Tk</abbr></th><th scope="col"><abbr title="Recoveries">Rec</abbr></th><th scope="col"><abbr title="Clearances, blocks and interceptions">CBI</abbr></th>'}<th scope="col"><abbr title="The Premier League's bonus points system score: an all-round performance score">BPS</abbr></th></tr></thead><tbody>${logRows}</tbody></table></div></details></section>` : ''}
 ${credit(P)}`;
   const panels = [
+    ['all', 'All comps', C.all ? otherBody(C.all, p, 'all', 'All competitions') : ''],
     ['pl', 'Premier League', p.mins > 0 || C.pl ? plBody : ''],
     ['cl', 'Champions League', C.cl ? otherBody(C.cl, p, 'cl', 'Champions League') : ''],
     ['cups', 'Cups', C.cups ? otherBody(C.cups, p, 'cups', C.cups.names.join(' and ')) : ''],
   ];
-  const appsOf = { pl: C.pl?.apps ?? log.filter((g) => g.m > 0).length, cl: C.cl?.apps || 0, cups: C.cups?.apps || 0 };
-  const first = panels.find(([, , b]) => b)?.[0] || 'pl';
+  const appsOf = { all: C.all?.apps || 0, pl: C.pl?.apps ?? log.filter((g) => g.m > 0).length, cl: C.cl?.apps || 0, cups: C.cups?.apps || 0 };
+  const first = (panels.find(([k, , b]) => k === 'pl' && b) || panels.find(([, , b]) => b))?.[0] || 'pl';
   const tabs = `<div class="comp-tabs" role="tablist" aria-label="Competition" data-comp-tabs>${panels.map(([k, name, b]) => `<button type="button" class="chip" role="tab" id="tab-${k}" aria-controls="comp-${k}" aria-selected="${k === first}" data-comp="${k}"${b ? '' : ' aria-disabled="true" title="He hasn\'t played in it this season"'}${k === first ? '' : ' tabindex="-1"'}>${esc(name)}<small>${b ? `${appsOf[k]} ${appsOf[k] === 1 ? 'game' : 'games'}` : 'none'}</small></button>`).join('')}</div>`;
   const content = `
 <div class="wrap page-head">

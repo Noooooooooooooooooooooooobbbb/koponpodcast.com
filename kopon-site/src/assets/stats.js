@@ -60,7 +60,7 @@
       var b = e.target.closest('[data-sort]');
       if (!b) return;
       var key = b.getAttribute('data-sort');
-      if (key === sortKey) sortDir = -sortDir; else { sortKey = key; sortDir = key === 'name' ? 1 : -1; }
+      if (key === sortKey) sortDir = -sortDir; else { sortKey = key; sortDir = key === 'name' || key === 'pos' ? 1 : -1; }
       sort();
     });
     var setPressed = function (group, btn) { group.querySelectorAll('.chip').forEach(function (c) { c.setAttribute('aria-pressed', String(c === btn)); }); };
