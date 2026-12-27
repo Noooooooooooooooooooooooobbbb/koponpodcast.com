@@ -294,6 +294,15 @@ Each night a Claude scheduled task writes one Liverpool article from the day's n
 
 Published articles appear on the home page, the News page and `/articles/`, and go in the sitemap.
 
+### How they compare (weekly)
+
+A second Claude scheduled task writes a weekly article in the **How they compare** series every Monday evening (18:41 UK time): one Liverpool player measured against his counterparts across the Premier League, using Opta's numbers from the Premier League's own match data. It picks a different player each week (not one from the last six), varies the positions, and checks every number with a script before publishing. Like the nightly articles, it goes live by itself and sends you the link; if it has any doubt, it saves a draft and asks you instead. It skips the off season (before the first gameweek and after the last), and it won't write a new one while an earlier one is still a draft waiting for you.
+
+- **On the site:** series articles appear with the other articles, carry a "How they compare" label, and have their own section at the bottom of the Stats page, with a fourth card at the top. The section only appears once one has been published.
+- **Tables:** any article can have a table, written in Markdown like `| Player | Shots |` then `|---|---:|` (a colon on the right lines the numbers up on the right). On phones the first column stays put while the rest scrolls.
+- **The numbers:** `node scripts/opta-players.mjs --pos FWD` (or GK, DEF, MID) collects every Premier League player in that position with 300+ minutes, match by match, with all of Opta's figures, for the article to work from.
+- **Adding a series:** series are listed under `articles.series` in `site.config.mjs`; an article joins one with a `series:` line.
+
 ### Reddit and YouTube
 
 Without any keys, `/api/trends` uses the news sites, Bluesky and the official Liverpool FC YouTube channel.
