@@ -14,6 +14,7 @@ export function articlePage(ctx, a, { draft = false, more = [] } = {}) {
   const path = draft ? previewPath(a) : articlePath(a);
   const shareUrl = ctx.config.siteUrl + articlePath(a);
   const others = more.filter((x) => x.slug !== a.slug).slice(0, 3);
+  const ser = a.series ? ctx.config.articles?.series?.[a.series] : null;
   const content = `
 ${draft ? `<div class="draft-banner" role="note"><div class="wrap"><strong>Draft: not published.</strong> Only people with this link can see it, and search engines are told to ignore it. It goes live at koponpodcast.com${esc(articlePath(a))} once approved.
 <form id="art-publish" class="art-publish" data-file="${esc(a.file)}" data-preview="${esc(a.preview)}" hidden>
@@ -24,6 +25,7 @@ ${draft ? `<div class="draft-banner" role="note"><div class="wrap"><strong>Draft
 <article class="wrap article" aria-labelledby="art-h">
 <header class="page-head art-head">
 <p class="crumbs"><a href="/home/">Home</a> / <a href="/articles/">Articles</a></p>
+${ser ? `<p class="kicker art-series"><a href="/stats/#${esc(a.series)}">${esc(ser.name)}</a></p>` : ''}
 <h1 class="page-title" id="art-h">${esc(a.title)}</h1>
 <p class="lede">${esc(a.summary)}</p>
 <p class="art-meta"><span>By ${esc(a.author || 'Kop On!')}</span> · <time datetime="${esc(a.date)}">${esc(fmtDate(a.date))}</time> · ${readingMinutes(a)} min read</p>
@@ -36,7 +38,7 @@ ${draft ? '' : `<section id="share" class="art-share" aria-label="Share this art
 <footer class="art-foot">
 <h2 class="h3">Sources</h2>
 <ul class="art-sources">${a.sources.map((s) => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a></li>`).join('')}</ul>
-<p class="fine">Written by Kop On! from the day's news and what Liverpool fans were talking about. Quotes from fans are credited to their public posts. Spotted a mistake? Tell us in the comments on the latest episode.</p>
+<p class="fine">${ser ? `Part of <a href="/stats/#${esc(a.series)}">${esc(ser.name)}</a>. ${esc(ser.blurb)} Spotted a mistake? Tell us in the comments on the latest episode.</p>` : `Written by Kop On! from the day's news and what Liverpool fans were talking about. Quotes from fans are credited to their public posts. Spotted a mistake? Tell us in the comments on the latest episode.</p>`}
 </footer>
 ${others.length ? `<section class="block" aria-labelledby="more-h"><div class="section-head"><h2 id="more-h">More from Kop On!</h2></div>${articleCards(others)}</section>` : ''}
 <p style="margin-top:32px"><a href="/articles/">← All articles</a></p>

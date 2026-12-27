@@ -1,6 +1,7 @@
 // A small, safe Markdown reader for Kop On! articles (no packages needed).
 // Supports: ## and ### headings, paragraphs, **bold**, *italic*, [links](https://…),
-// > quotes (with an optional "— credit" last line), - and 1. lists, and --- dividers.
+// > quotes (with an optional "— credit" last line), - and 1. lists, --- dividers and
+// | tables | like | this | (a header row, then a |---|---:| row; a colon on the right aligns right).
 // Everything else is shown as plain text: raw HTML is never passed through.
 import { esc } from './text.mjs';
 
@@ -38,10 +39,23 @@ export function markdown(src) {
     quote = null;
   };
   const flushAll = () => { flushPara(); flushList(); flushQuote(); };
-  for (const raw of lines) {
-    const line = raw.replace(/\s+$/, '');
+  const cellsOf = (l) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+  const isRule = (l) => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/.test(l);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i].replace(/\s+$/, '');
     let m;
     if (!line.trim()) { flushAll(); continue; }
+    // a table: a | header | row, then a |---|---| row, then | body | rows |
+    if (/^\s*\|.*\|\s*$/.test(line) && i + 1 < lines.length && isRule(lines[i + 1])) {
+      flushAll();
+      const head = cellsOf(line), align = cellsOf(lines[i + 1]).map((c) => (/:$/.test(c) ? ' class="num"' : ''));
+      const body = [];
+      i += 2;
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) body.push(cellsOf(lines[i++]));
+      i--;
+      out.push(`<div class="table-wrap art-table" data-allow-scroll><table><thead><tr>${head.map((c, k) => `<th scope="col"${align[k] || ''}>${inline(c)}</th>`).join('')}</tr></thead><tbody>${body.map((r) => `<tr>${head.map((_, k) => `<td${align[k] || ''}>${inline(r[k] ?? '')}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+      continue;
+    }
     if ((m = line.match(/^>\s?(.*)$/))) { flushPara(); flushList(); (quote ||= []).push(m[1].trim()); continue; }
     if (quote) flushQuote();
     if ((m = line.match(/^(#{2,3})\s+(.+)$/))) { flushAll(); const lvl = m[1].length; out.push(`<h${lvl}>${inline(m[2].trim())}</h${lvl}>`); continue; }

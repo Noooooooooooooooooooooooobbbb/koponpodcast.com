@@ -5,6 +5,7 @@ import { esc, jsonForScript, slugify } from '../lib/text.mjs';
 import { layout, commentsBlock } from './templates.mjs';
 import { featureLinks } from './feature-templates.mjs';
 import { lastXISection, pickTeamSection } from './match-templates.mjs';
+import { articleCards } from './article-templates.mjs';
 
 // ---- formatting ----------------------------------------------------------------------
 const UK = (opts) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', ...opts });
@@ -259,6 +260,7 @@ ${resultsList(ctx)}
 <p class="fine">Tap a match for a statistical preview of the opposition: form, strengths and weaknesses, style of play and their top five players.</p>
 ${nextCards(ctx)}
 </section>
+${seriesSections(ctx)}
 ${featureLinks(ctx.features)}
 ${sourcesNote(ctx)}
 </div>`;
@@ -266,6 +268,20 @@ ${sourcesNote(ctx)}
 }
 
 // the three sections at the top of the Stats page, each with a line of what's in it
+/** Regular article series with at least one published article: [slug, { name, blurb }, articles newest first] */
+function seriesOf(ctx) {
+  return Object.entries(ctx.config?.articles?.series || {})
+    .map(([slug, ser]) => [slug, ser, (ctx.articles || []).filter((a) => a.series === slug).sort((a, b) => String(b.date).localeCompare(String(a.date)))])
+    .filter(([, , list]) => list.length);
+}
+function seriesSections(ctx) {
+  return seriesOf(ctx).map(([slug, ser, list]) => `<section class="st-sec" id="${esc(slug)}" aria-labelledby="${esc(slug)}-h"><h2 class="st-h" id="${esc(slug)}-h">${esc(ser.name)}</h2>
+<p class="fine">${esc(ser.blurb)}</p>
+${articleCards(list.slice(0, 6))}
+${list.length > 6 ? `<details class="mg-table"><summary>Earlier in the series (${list.length - 6})</summary><ul class="art-older">${list.slice(6).map((a) => `<li><a href="/articles/${esc(a.slug)}/">${esc(a.title)}</a> <span class="muted">${esc(a.date)}</span></li>`).join('')}</ul></details>` : ''}
+</section>`).join('\n');
+}
+
 function statsNav(ctx) {
   const st = ctx.stats, us = st.team;
   const lg = st.seasonLeague, plRow = (st.tables?.pl?.rows || []).find((r) => String(r.id) === String(us.id) || r.team === us.name);
@@ -275,6 +291,7 @@ function statsNav(ctx) {
   const nx = st.next?.[0];
   const nextLine = nx ? `Next: ${nx.opp.shortName || nx.opp.name} (${nx.isHome ? 'H' : 'A'}), ${when(nx)}` : '';
   const cards = [['#season', 'Season stats', seasonLine || 'Team and player stats'], ['#previous', 'Previous matches', lastLine || 'Results with team and player stats'], ['#next', 'Next matches', nextLine || 'Statistical previews']];
+  for (const [slug, ser, list] of seriesOf(ctx)) cards.push([`#${slug}`, ser.name, `Latest: ${list[0].title}`]);
   return `<nav class="st-nav" aria-label="Stats sections">${cards.map(([h, t, d]) => `<a href="${h}"><b>${esc(t)}</b><span>${esc(d)}</span></a>`).join('')}</nav>`;
 }
 

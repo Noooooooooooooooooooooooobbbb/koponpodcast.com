@@ -24,7 +24,13 @@ function dialog() {
   dlg.querySelector('.pc-x').addEventListener('click', () => dlg.close());
   // a tap outside the card closes it
   dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); });
-  dlg.addEventListener('close', () => { document.documentElement.classList.remove('pc-open'); opener?.focus?.(); });
+  // back to the player it was opened from, unless focus has already moved on (the browser usually
+  // puts it back itself, and a late second move would pull it away from wherever the user went next)
+  dlg.addEventListener('close', () => {
+    document.documentElement.classList.remove('pc-open');
+    const at = document.activeElement;
+    if (!at || at === document.body || dlg.contains(at)) opener?.focus?.({ preventScroll: true });
+  });
   return dlg;
 }
 

@@ -334,3 +334,26 @@ test('player pages: Premier League, Champions League and cups, each with a heatm
   // the stats page keeps its competition filter
   assert.match(statsPage(ctx), /aria-label="Competition"/);
 });
+
+test('articles in the How they compare series: on the Stats page and labelled on the article', async () => {
+  const { articlePage } = await import('../src/article-templates.mjs');
+  const { data } = await run();
+  const base = { slug: 'isak-24-shots', file: '2026-12-27-isak-24-shots.md', title: 'Isak has gone 24 shots without a league goal', date: '2026-12-27', summary: 'How it compares.', author: 'Claude Hankerman, Staff Writer', status: 'published', preview: '0123456789abcdef', sources: [{ name: 'Opta', url: 'https://www.premierleague.com/' }], body: 'Words.\n\n| A | B |\n|---|---:|\n| x | 1 |' };
+  const other = { ...base, slug: 'transfer-news', title: 'Transfer news', series: '', date: '2026-12-28' };
+  const ctx = { ...ctxOf(data), articles: [other, { ...base, series: 'how-they-compare' }] };
+  const html = statsPage(ctx);
+  assert.match(html, /<a href="#how-they-compare"><b>How they compare<\/b><span>Latest: Isak has gone 24 shots without a league goal<\/span><\/a>/, 'a fourth card at the top');
+  assert.match(html, /<section class="st-sec" id="how-they-compare" aria-labelledby="how-they-compare-h"><h2 class="st-h" id="how-they-compare-h">How they compare<\/h2>/);
+  const sec = html.slice(html.indexOf('id="how-they-compare"'));
+  assert.match(sec, /href="\/articles\/isak-24-shots\/"/);
+  assert.doesNotMatch(sec.slice(0, sec.indexOf('</section>')), /Transfer news/, 'only the series is listed');
+  // no series articles yet: no section and no card
+  const none = statsPage({ ...ctx, articles: [other] });
+  assert.doesNotMatch(none, /how-they-compare/);
+  // the article says which series it's in, and has its table
+  const page = articlePage(ctx, { ...base, series: 'how-they-compare' });
+  assert.match(page, /<p class="kicker art-series"><a href="\/stats\/#how-they-compare">How they compare<\/a><\/p>/);
+  assert.match(page, /Part of <a href="\/stats\/#how-they-compare">How they compare<\/a>\./);
+  assert.match(page, /<td class="num">1<\/td>/);
+  assert.doesNotMatch(articlePage(ctx, other), /art-series|Part of/);
+});

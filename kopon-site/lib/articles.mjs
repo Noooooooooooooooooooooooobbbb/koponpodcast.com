@@ -6,6 +6,7 @@
 //   summary: One or two sentences for search results and the article lists (up to 155 characters).
 //   author: Claude Hankerman, Staff Writer   ← the byline, shown as "By …" (optional: "Kop On!" if left out)
 //   status: draft            ← "draft" (only at its private preview address) or "published"
+//   series: how-they-compare ← optional: a regular series from site.config.mjs (articles.series)
 //   preview: 3f9c2a7b1d4e6f80 ← the private preview code (16 letters/numbers), set when the draft is made
 //   sources:
 //     - BBC Sport | https://www.bbc.co.uk/sport/football/...
@@ -42,7 +43,7 @@ export function parseArticle(text, file = '') {
   return {
     file, slug: fm ? fm[2] : '', fileDate: fm ? fm[1] : '',
     title: meta.title || '', date: meta.date || '', summary: meta.summary || '',
-    author: meta.author || '', status: (meta.status || 'draft').toLowerCase(), preview: meta.preview || '', image: meta.image || '',
+    author: meta.author || '', status: (meta.status || 'draft').toLowerCase(), preview: meta.preview || '', image: meta.image || '', series: (meta.series || '').toLowerCase(),
     sources, body: m[2].trim(),
   };
 }
@@ -57,6 +58,7 @@ export function checkArticle(a) {
   if (!a.summary || a.summary.length > 155) p.push(`summary needed, up to 155 characters (it is ${a.summary.length})`);
   if (a.author && a.author.length > 80) p.push('the author line can be up to 80 characters');
   if (!['draft', 'published'].includes(a.status)) p.push('status must be draft or published');
+  if (a.series && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(a.series)) p.push('series must be a name like how-they-compare');
   if (!/^[a-f0-9]{16}$/.test(a.preview)) p.push('preview must be 16 letters a–f and numbers 0–9');
   if (a.image && !/^https:\/\/[^\s"'<>]+$/.test(a.image)) p.push('image must be an https address');
   const words = plainText(a.body).split(' ').filter(Boolean).length;

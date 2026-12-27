@@ -26,6 +26,25 @@ test('markdown: headings, emphasis, lists, quotes, dividers', () => {
   assert.match(h, /<hr>/);
 });
 
+test('markdown: tables, with numbers right-aligned and links and bold allowed', () => {
+  const h = markdown('Before.\n\n| Player | Club | Shots |\n|---|---|---:|\n| **Isak** | [Liverpool](/stats/) | 24 |\n| García | Fulham | 24 |\n\nAfter.');
+  assert.match(h, /<p>Before\.<\/p>\n<div class="table-wrap art-table" data-allow-scroll><table><thead><tr><th scope="col">Player<\/th><th scope="col">Club<\/th><th scope="col" class="num">Shots<\/th><\/tr><\/thead>/);
+  assert.match(h, /<tbody><tr><td><strong>Isak<\/strong><\/td><td><a href="\/stats\/">Liverpool<\/a><\/td><td class="num">24<\/td><\/tr><tr><td>García<\/td><td>Fulham<\/td><td class="num">24<\/td><\/tr><\/tbody><\/table><\/div>\n<p>After\.<\/p>/);
+  // not a table without its |---| line, and nothing unsafe gets through a cell
+  assert.doesNotMatch(markdown('| just | pipes |\n| more | pipes |'), /<table/);
+  assert.doesNotMatch(markdown('| a | b |\n|---|---|\n| <script>x</script> | [bad](javascript:alert(1)) |'), /<script|javascript:/);
+  // a short row gets empty cells, a long one is cut to the header
+  assert.match(markdown('| a | b |\n|---|---|\n| 1 |\n| 1 | 2 | 3 |'), /<tr><td>1<\/td><td><\/td><\/tr><tr><td>1<\/td><td>2<\/td><\/tr>/);
+});
+
+test('articles: a series line is read and checked', () => {
+  const base = '---\ntitle: T\ndate: 2026-12-27\nsummary: S\nstatus: draft\npreview: 0123456789abcdef\n';
+  assert.equal(parseArticle(`${base}series: How-They-Compare\n---\nBody`, '2026-12-27-t.md').series, 'how-they-compare');
+  assert.equal(parseArticle(`${base}---\nBody`, '2026-12-27-t.md').series, '');
+  assert.ok(checkArticle(parseArticle(`${base}series: not a name!\n---\nBody`, '2026-12-27-t.md')).some((x) => /series/.test(x)));
+  assert.ok(config.articles.series['how-they-compare'].name, 'the series is set up in site.config.mjs');
+});
+
 test('markdown: never lets HTML or unsafe links through', () => {
   const h = markdown('<script>alert(1)</script>\n\n[x](javascript:alert(1)) [y](http://plain.example) [z](/stats/) <img src=x onerror=alert(1)>\n\n# not a heading');
   assert.doesNotMatch(h, /<script|<img|javascript:|href="http:/);

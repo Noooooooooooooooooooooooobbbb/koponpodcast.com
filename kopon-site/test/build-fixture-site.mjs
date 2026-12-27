@@ -50,5 +50,6 @@ if (comments === 'cusdis') env.CUSDIS_APP_ID = 'abc-123';
 if (comments === 'remark42') { env.REMARK42_HOST = 'https://comments.example.com/'; env.REMARK42_SITE_ID = 'kopon'; }
 
 const editsFile = opt('--top-edits', null);
-const topEdits = editsFile ? parseEditsFile(await readFile(editsFile, 'utf8')) : undefined;
+// the test site never uses the real site's Top stories edits (a story Owen pins would change the tests)
+const topEdits = editsFile ? parseEditsFile(await readFile(editsFile, 'utf8')) : { pinned: [], hidden: [], changes: {} };
 await build({ env, fetch: fixtureFetch, outDir: out, now: '2026-10-23T12:00:00Z', topEdits });

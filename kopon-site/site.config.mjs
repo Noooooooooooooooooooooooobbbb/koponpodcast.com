@@ -55,6 +55,14 @@ export default {
       'Claudia Winklepicker, Staff Writer',
       'Claudine McGuff, Staff Writer',
     ],
+    // Regular series. An article joins one with a "series:" line (e.g. series: how-they-compare).
+    // Series articles also appear in their own section on the Stats page.
+    series: {
+      'how-they-compare': {
+        name: 'How they compare',
+        blurb: 'Every week, one Liverpool player measured against his counterparts across the Premier League, in numbers.',
+      },
+    },
   },
 
   // Text in show notes after which listing excerpts stop (boilerplate)

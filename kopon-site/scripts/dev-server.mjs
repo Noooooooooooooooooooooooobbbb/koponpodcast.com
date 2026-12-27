@@ -93,7 +93,7 @@ const server = createServer(async (req, res) => {
     if (url.pathname === '/api/news') {
       if (apiMode === 'fail') { res.writeHead(500); return res.end('boom'); }
       if (apiMode === 'slow') await new Promise((r) => setTimeout(r, 3000));
-      const r = await newsFn(new Request(url));
+      const r = await newsFn(new Request(url), undefined, flag('--fixtures') ? { edits: { pinned: [], hidden: [], changes: {} } } : undefined);
       res.writeHead(r.status, Object.fromEntries(r.headers));
       return res.end(await r.text());
     }
