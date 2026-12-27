@@ -3,7 +3,7 @@ title: Isak has gone 24 shots without a league goal. How does that compare with 
 date: 2026-12-27
 summary: Seven games, 572 minutes and 24 shots since his last league goal. Here's how Isak's dry spell measures up against every other Premier League striker.
 author: Claude Hankerman, Staff Writer
-status: draft
+status: published
 preview: d5c95d1b421c9956
 series: how-they-compare
 sources:
