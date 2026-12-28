@@ -1,7 +1,7 @@
 ---
 title: Balde's agent says he is staying at Barcelona. Where does Liverpool's left-back search go now?
 date: 2026-12-28
-summary: Jorge Mendes says Alejandro Balde is staying at Barcelona, ending talk of a January loan to Anfield. Here's where that leaves our left-back plans.
+summary: Balde is staying at Barcelona. We use this season's numbers to make the case for three Premier League left-backs instead.
 author: Claudia Winklepicker, Staff Writer
 status: published
 preview: 9c17ef2d7100322f
@@ -10,6 +10,9 @@ sources:
   - Liverpool Echo (Balde, Pennant and Kerkez) | https://www.liverpoolecho.co.uk/sport/football/football-news/liverpool-sent-alejandro-balde-transfer-35111465
   - TEAMtalk (Romano on the Dubai meeting) | https://www.teamtalk.com/liverpool/alejandro-balde-liverpool-barcelona-fabrizio-romano-january-transfer-latest
   - Yahoo Sports (Mendes confirms Balde stays) | https://sports.yahoo.com/soccer/articles/just-jorge-mendes-confirms-liverpool-152800745.html
+  - Premier League match data (Opta, positions and line-ups) | https://www.premierleague.com/
+  - Fantasy Premier League (minutes and positions) | https://fantasy.premierleague.com/
+  - Sky Sports (Truffert joins Bournemouth) | https://www.skysports.com/football/news/11661/13384508/adrien-truffert-bournemouth-sign-left-back-from-rennes-which-is-set-to-allow-milos-kerkezs-liverpool-move
   - Goal (Liverpool's loan plan and Barcelona's price) | https://www.goal.com/en/news/laporta-to-lead-key-dubai-meeting-to-decide-barcelona-star-s-future/blte5c6bfe2311dfb65
 ---
 
@@ -33,10 +36,28 @@ Kerkez himself has been asked plenty about his end product. After the win over S
 
 That's fair enough. Iraola knows him well from their Bournemouth days, and the boss keeps picking him. But a squad with a Carabao Cup semi-final to come as well as a league campaign needs two left-backs it trusts, and right now we have one, plus a very reliable understudy who may be leaving in the summer.
 
-## So where next?
+## What the numbers say about Kerkez
 
-The Echo reports that Liverpool have also been linked with Newcastle's Lewis Hall. Former Red Jermaine Pennant, speaking to Pariurix and quoted by the Echo, would rather we shopped in the Premier League anyway. He rates Balde as technical and good on the ball, but warned that the league's "pace and intensity" is "a different animal", and named Brentford's Keane Lewis-Potter and Fulham's Antonee Robinson as other options. To be clear, those are a pundit's suggestions, not reported targets.
+To work out what we should be shopping for, we looked at every Premier League player who has started at left-back for at least 600 league minutes this season. That's 20 players, Kerkez included. Every number is Opta's, from the Premier League's own match data, counting only the games each player started at left-back, up to the matches finished on 27 December. Rates are per 90 minutes.
 
-Our view? Missing out on Balde in January isn't a disaster. A loan for a player who has hardly kicked a ball since the summer was always a gamble as well as a bargain. The Araújo deal has worked brilliantly, but it worked partly because he arrived ready to play. If the club can't find the right left-back this month, sticking with Kerkez and Tsimikas until the summer is better than signing someone just to be seen doing something.
+Defensively, Kerkez stands up well. He's dribbled past 0.48 times per 90, the third-lowest of the 20, he wins 59% of his duels, also third-best, and only three left-backs win more tackles. Going forward, it's a different story. His expected assists, which measure how good the chances he sets up are, come to 0.05 per 90: the lowest of all 20. He's created nine chances in 15 starts.
 
-What we'd like is clarity. Iraola and the recruitment team clearly see the need, and with the window opening on Friday, the next few weeks should tell us whether there's a plan B or whether this becomes a summer job. First, though, it's Villa away on Wednesday, and Tsimikas's chance to remind everyone what he can do.
+So the case for a new left-back isn't about replacing Kerkez's defending. It's about giving Iraola a different kind of option: one who creates.
+
+## Three we'd make the case for
+
+The Echo reports that Liverpool have been linked with Newcastle's Lewis Hall. Former Red Jermaine Pennant, speaking to Pariurix and quoted by the Echo, would rather we shopped in the Premier League anyway, warning that the league's "pace and intensity" is "a different animal" for players arriving from abroad. Here are the three we'd look at. Only Hall has been reported as a target; the other two are our picks.
+
+**Keane Lewis-Potter, Brentford.** Pennant named him, and the numbers back him up. Only Tottenham's Andy Robertson and Manchester City's Joško Gvardiol produce more expected assists per 90 than his 0.15, and only Robertson creates more chances (Lewis-Potter makes 1.62 per 90). He's scored five league goals from left-back too, including one in our 2-1 win at Brentford in October, and he's third for ball recoveries. The catch: he wins only 43% of his duels, the lowest of the 20, and makes the fewest interceptions. He'd be the attacking choice.
+
+**Lewis Hall, Newcastle.** The best ball-winner of the lot. Hall makes 5.95 recoveries per 90, more than any other left-back, and he's third for interceptions and fifth for tackles won. Only Leeds's Gabriel Gudmundsson completes more dribbles, and Hall has started all 17 of Newcastle's league games. The worry is that he gets beaten: he's dribbled past 1.12 times per 90, the second-worst of the 20. His expected assists (0.09) sit just under the average of 0.10.
+
+**Adrien Truffert, Bournemouth.** The Iraola connection. Bournemouth signed him from Rennes in June 2025, for an initial £10.1 million according to [Sky Sports](https://www.skysports.com/football/news/11661/13384508/adrien-truffert-bournemouth-sign-left-back-from-rennes-which-is-set-to-allow-milos-kerkezs-liverpool-move), as Kerkez was heading to Anfield, so he spent last season playing for our manager. He's fifth for expected assists (0.11 per 90), third for dribbles completed and sixth for recoveries, and he has started all 17 of Bournemouth's league games. His weakness is physical: he wins only 45% of his duels and 39% of his aerial duels, and he's dribbled past 1.01 times per 90.
+
+And Pennant's other suggestion, Fulham's Antonee Robinson? On these numbers he's the hardest to argue for. He's dribbled past more often than any of the 20 (1.63 per 90) and has the second-lowest duel win rate.
+
+## Our verdict
+
+Missing out on Balde isn't a disaster. A loan for a player who has hardly kicked a ball since the summer was always a gamble as well as a bargain. If we want a partner for Kerkez rather than a copy of him, Lewis-Potter is the most interesting fit: he does what Kerkez doesn't, and Kerkez's defending could cover what he can't. Hall is the safest all-rounder, and Truffert is the one Iraola already knows. None will be cheap or easy in January, and sticking with Kerkez and Tsimikas until the summer is better than signing someone just to be seen doing something.
+
+First, though, it's Villa away on Wednesday, and Tsimikas's chance to remind everyone what he can do.
