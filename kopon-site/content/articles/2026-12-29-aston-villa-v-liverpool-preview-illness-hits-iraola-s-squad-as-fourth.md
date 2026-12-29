@@ -16,7 +16,7 @@ sources:
   - The Star, via Reuters (Aston Villa 2-0 Leeds) | https://www.thestar.com.my/sport/football/2026/12/27/soccer-villa039s-deadly-duo-strike-again-in-2-0-win-over-leeds
   - Al Jazeera (Aston Villa 4-2 Liverpool, May 2026) | https://www.aljazeera.com/amp/sports/2026/5/16/aston-villa-thrash-liverpool-4-2-to-seal-champions-league-place
   - Kop On! fan zone (Villa's strengths and weaknesses, from ESPN's match data) | https://koponpodcast.com/fans/
-  - Premier League match data (Opta, shots, xG, chances created and positions) | https://www.premierleague.com/
+  - Premier League match data (Opta numbers, plus formations and line-ups for starts by position) | https://www.premierleague.com/
   - Fantasy Premier League (minutes, goals, assists and team news) | https://fantasy.premierleague.com/
 ---
 
@@ -66,14 +66,29 @@ The last time we went to Villa Park, in May, was a night to forget. Villa won 4-
 
 Villa's attack runs through two players. Nicolas Jackson and Johan Manzambi combined again for the opener against Leeds, and Reuters says no duo has been involved in more Premier League goals this season. Here is how Villa's main attackers look in the league this season.
 
-| Player | Minutes | Goals | Assists | xG | Shots per 90 | Chances created per 90 |
-|---|---:|---:|---:|---:|---:|---:|
-| Nicolas Jackson | 1,261 | 10 | 2 | 7.4 | 2.93 | 1.36 |
-| Johan Manzambi | 961 | 3 | 8 | 3.0 | 3.75 | 1.78 |
-| Alysson | 663 | 8 | 2 | 2.6 | 2.58 | 1.22 |
-| John McGinn | 1,331 | 2 | 5 | 3.7 | 1.22 | 2.64 |
+| Player | League starts by position | Minutes | Goals | Assists | xG | Shots per 90 | Chances created per 90 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Nicolas Jackson | Striker 16 | 1,261 | 10 | 2 | 7.4 | 2.93 | 1.36 |
+| Johan Manzambi | Left 10, No 10 3 | 961 | 3 | 8 | 3.0 | 3.75 | 1.78 |
+| Alysson | Right 8 | 663 | 8 | 2 | 2.6 | 2.58 | 1.22 |
+| John McGinn | Right 8, No 10 7 | 1,331 | 2 | 5 | 3.7 | 1.22 | 2.64 |
 
 xG, or expected goals, measures the quality of the chances a player gets. Jackson has 10 league goals from chances worth 7.4. That's the third-best scoring rate among the 23 Premier League forwards with 600 or more minutes, and he's second of those 23 for chances created, so he's no simple poacher. Manzambi takes more shots per 90 minutes than any of the 113 Premier League midfielders who have played that much, and his eight assists put him level with Florian Wirtz and Joško Gvardiol at the top of the league. Alysson's eight goals have come from chances worth just 2.6. If he plays, that's the best scoring rate of those 113 midfielders.
+
+## How our attackers compare
+
+Here are the same numbers for the Liverpool players who start in those positions. The positions come from the Premier League's line-ups. Both sides have played 4-2-3-1 in every league game this season, apart from our 4-3-3 at Hull.
+
+| Player | League starts by position | Minutes | Goals | Assists | xG | Shots per 90 | Chances created per 90 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Alexander Isak | Striker 16 | 1,319 | 7 | 1 | 9.8 | 3.34 | 0.82 |
+| Bradley Barcola | Left 8, right 3 | 897 | 1 | 5 | 2.9 | 2.21 | 1.51 |
+| Cody Gakpo | Left 5, right 4 | 778 | 3 | 3 | 2.0 | 3.01 | 2.20 |
+| Víctor Muñoz | Right 7, left 2 | 818 | 3 | 2 | 2.1 | 2.20 | 1.21 |
+| Rio Ngumoha | Right 3, left 2 | 516 | 1 | 1 | 1.2 | 2.62 | 2.09 |
+| Florian Wirtz | No 10 16 | 1,340 | 3 | 8 | 3.6 | 2.69 | 3.56 |
+
+Position by position, the gap is in the finishing, not the chances. Isak shoots more often than Jackson and gets better chances (9.8 xG to 7.4), yet Jackson has three more goals. On the right, Alysson's eight goals are double what Muñoz and Ngumoha have scored between them. On the left, Manzambi shoots more often than Barcola or Gakpo. We come out on top in the middle. Wirtz creates 3.56 chances per 90, more than any other Premier League midfielder with 600 or more minutes and almost one more than McGinn, and he has matched Manzambi's eight assists. Ngumoha's numbers come from only 516 minutes, so handle them with care. Gakpo and Barcola are both doubts for Wednesday.
 
 That matches what our [fan zone](https://koponpodcast.com/fans/) found: Villa are second of the 20 clubs for scoring more than their chances deserve, and fourth for expected goals from set pieces. Their weak spots are clear too. They cross less than any other side in the league, rank 17th for chances from headers and, most interesting for us, rank 17th for defending counter-attacks, with 11 shots faced on the break. With Rio Ngumoha's pace on the right, there should be room to break into.
 
@@ -91,4 +106,4 @@ Alisson summed up the mood, telling reporters, according to Anfield Index: "We d
 
 Do that and we can leave Birmingham still fourth. Our bit of fun says Aston Villa 1–2 Liverpool.
 
-*All player figures are for the Premier League only, up to the games finished by the evening of 29 December 2026. Minutes, goals and assists are Fantasy Premier League's; xG, shots and chances created are Opta's match data. Ranks are among players with 600+ minutes in Fantasy Premier League's position. The team strengths and weaknesses come from Kop On!'s fan zone, built from ESPN's match data.*
+*All player figures are for the Premier League only, up to the games finished by the evening of 29 December 2026. Minutes, goals and assists are Fantasy Premier League's; xG, shots and chances created are Opta's match data. Ranks are among players with 600+ minutes in Fantasy Premier League's position. Starts by position come from the Premier League's line-ups for each game. The team strengths and weaknesses come from Kop On!'s fan zone, built from ESPN's match data.*
