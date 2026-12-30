@@ -182,7 +182,7 @@ export async function buildStats({ fetchImpl, env = {}, config, now = new Date()
 
   // 4b. No player stats from API-Football: work them out from ESPN's line-ups instead
   data.playersSource = data.players.length ? 'API-Football' : null;
-  // (always worked out: the player pages use it for each competition, the heatmaps and the shot maps)
+  // (always worked out: the player pages use it for each competition and the shot maps)
   if (mine) {
     try {
       cache.players ||= {};
