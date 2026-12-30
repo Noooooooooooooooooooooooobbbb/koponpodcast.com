@@ -60,7 +60,7 @@ async function open(el) {
   const team = (id) => data.teams?.[id] || '';
   const allComps = ALL_COMPS_KEYS.includes(k);
   const per = r.m[4] ? ' per 90 minutes' : '';
-  const rows = r.top.map((x, i) => `<li${String(x.p.id) === String(pid) && !allComps ? ' class="t3-me"' : ''}><span class="t3-n">${i + 1}</span><span class="t3-who">${esc(x.p.web || x.p.name)} <small>${esc(team(x.p.team))}</small></span><b>${esc(fmt(k, x.v))}</b></li>`).join('');
+  const rows = r.top.map((x, i) => `<li${String(x.p.id) === String(pid) && !allComps ? ' class="t3-me"' : ''}><span class="t3-n">${i + 1}</span><button type="button" class="t3-who" data-pid="${esc(x.p.id)}" aria-label="${esc(`${x.p.name} (${team(x.p.team)}): open his stats`)}">${esc(x.p.web || x.p.name)} <small>${esc(team(x.p.team))}</small></button><b>${esc(fmt(k, x.v))}</b></li>`).join('');
   const me = r.rank ? `<p class="t3-rank">He's <b>${ord(r.rank.n)}</b> of ${r.rank.of}${allComps ? ', with his numbers in every competition' : ''}.</p>` : '';
   card.innerHTML = `<button type="button" class="t3-x" aria-label="Close">×</button>
 <h3 class="t3-h">Top 3: ${esc(r.m[1])}${esc(per)}</h3>
@@ -69,12 +69,26 @@ ${r.top.length ? `<ol class="t3-list">${rows}</ol>` : '<p class="fine">Nobody ha
   card.querySelector('.t3-x').focus({ preventScroll: true });
 }
 
+/** Tap a name in the list: close the card and open that player's pop-up (stats wheel, season, Compare) */
+function openFromList(id) {
+  const p = D?.players.find((x) => String(x.id) === String(id));
+  if (!p) return;
+  const back = opener;
+  opener = null;
+  close();
+  const club = D.teams?.[p.team] || '';
+  // pitch-tap.js opens the pop-up (this file can't load player-card.js itself: that one loads this one)
+  document.dispatchEvent(new CustomEvent('kopon:open-player', { detail: { who: { name: p.name, opta: p.code ?? '', club, abbr: club, team: p.team === D.lfc ? 'us' : 'opp', pl: true }, el: back } }));
+}
+
 export function initTop3() {
   if (window.__top3) return;
   window.__top3 = true;
   const target = (e) => e.target.closest?.('[data-top-group] [data-k]');
   document.addEventListener('click', (e) => {
     if (card && e.target.closest('.t3-x')) { close(); return; }
+    const who = card && e.target.closest('.t3-who[data-pid]');
+    if (who) { e.preventDefault(); openFromList(who.dataset.pid); return; }
     const el = target(e);
     if (el) { e.preventDefault(); open(el); return; }
     if (card && !card.contains(e.target)) close();

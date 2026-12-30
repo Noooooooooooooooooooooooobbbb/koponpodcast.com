@@ -243,3 +243,11 @@ ${lu.subs?.length ? `<h3 class="h3">Substitutes</h3><ul class="lv-list">${list(l
   $('lv-more').addEventListener('click', () => { showAll = true; if (data) render(data); });
   load();
 }
+
+// the top three (top3.js) inside a pop-up asks for another player's pop-up this way
+document.addEventListener('kopon:open-player', (e) => {
+  const { who, el } = e.detail || {};
+  if (!who?.name || e.detail.handled) return;
+  e.detail.handled = true;
+  import('./player-card.js').then(({ openPlayer }) => openPlayer({ opta: '', num: '', photo: '', abbr: '', club: '', team: 'opp', pl: null, st: null, mins: null, vs: '', optaMatch: '', live: false, ...who }, el)).catch(() => {});
+});

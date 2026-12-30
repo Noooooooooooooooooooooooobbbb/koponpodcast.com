@@ -790,6 +790,11 @@ def main():
             page.locator('#lb-table .pl-link').first.click()
             page.wait_for_selector('dialog[open] .pz-slice', timeout=8000)
             check(page.locator('dialog[open] .pz-slice').count() >= 6, 'tap any leaderboard player: his pop-up and stats wheel')
+            # the top three inside the pop-up: each name opens that player
+            page.locator('dialog[open] .pz-slice[data-k]').first.click(); page.wait_for_selector('dialog[open] .t3-who', timeout=8000)
+            pick = page.locator('dialog[open] .t3-who').first; picked = pick.inner_text().split('\n')[0].strip()
+            pick.click(); page.wait_for_timeout(1200)
+            check(page.locator('.t3').count() == 0 and picked.lower() in page.locator('dialog[open] .pc-head').inner_text().lower(), f'tap a name in the top three: his pop-up opens ({picked})')
             page.keyboard.press('Escape'); page.wait_for_timeout(150)
             page.click('#tab-clubs'); page.wait_for_timeout(100)
             page.locator('.clubs-table tr.us a').click(); page.wait_for_load_state('networkidle')

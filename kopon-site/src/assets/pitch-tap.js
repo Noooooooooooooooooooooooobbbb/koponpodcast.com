@@ -14,6 +14,14 @@ function open(el) {
   }, el)).catch(() => {});
 }
 
+// the top three (top3.js) asks for a player's pop-up this way
+document.addEventListener('kopon:open-player', (e) => {
+  const { who, el } = e.detail || {};
+  if (!who?.name || e.detail.handled) return;
+  e.detail.handled = true;
+  import('./player-card.js').then(({ openPlayer }) => openPlayer({ opta: '', num: '', photo: '', abbr: '', club: '', team: 'opp', pl: null, st: null, mins: null, vs: '', optaMatch: '', live: false, ...who }, el)).catch(() => {});
+});
+
 document.addEventListener('click', (e) => {
   const el = e.target.closest?.('[data-pl]');
   if (el) { e.preventDefault(); open(el); }
