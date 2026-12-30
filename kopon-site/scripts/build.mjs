@@ -21,7 +21,7 @@ import * as T from '../src/templates.mjs';
 import { statsPage, previewPage } from '../src/stats-templates.mjs';
 import { matchPage, reportPath } from '../src/match-templates.mjs';
 import { profilePage, profilePath, playersPage, teamPage, comparePage, playersJson, shotsJson } from '../src/pro-templates.mjs';
-import { clubsPage, clubPage, clubPath } from '../src/club-templates.mjs';
+import { leaguePage, clubPage, clubPath } from '../src/club-templates.mjs';
 import { fansHub, lineupPage, ratingsPage, fansJson, ratePath } from '../src/fans-templates.mjs';
 import { livePage } from '../src/live-templates.mjs';
 import { featurePage, featurePath } from '../src/feature-templates.mjs';
@@ -331,7 +331,7 @@ export async function build(options = {}) {
     await one('/stats/players/', (() => { try { return playersPage(ctx); } catch (err) { console.warn(`  players page: ${err.message}`); return ''; } })());
     await one('/stats/team/', (() => { try { return teamPage(ctx); } catch (err) { console.warn(`  team page: ${err.message}`); return ''; } })());
     await one('/stats/compare/', (() => { try { return comparePage(ctx); } catch (err) { console.warn(`  compare page: ${err.message}`); return ''; } })());
-    await one('/stats/clubs/', (() => { try { return clubsPage(ctx); } catch (err) { console.warn(`  clubs page: ${err.message}`); return ''; } })());
+    await one('/stats/premier-league/', (() => { try { return leaguePage(ctx); } catch (err) { console.warn(`  Premier League page: ${err.message}`); return ''; } })());
     for (const t of (P.seasons || []).filter((x) => P.clubSlugs?.[x.id])) await one(clubPath(P, t), (() => { try { return clubPage(ctx, t); } catch (err) { console.warn(`  club page ${t.name}: ${err.message}`); return ''; } })());
     for (const p of P.players.filter((x) => x.slug)) await one(profilePath(p), (() => { try { return profilePage(ctx, p); } catch (err) { console.warn(`  player page ${p.slug}: ${err.message}`); return ''; } })());
   }

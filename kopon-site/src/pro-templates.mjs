@@ -28,7 +28,7 @@ const day = (d) => { const t = new Date(d); return Number.isFinite(t.getTime()) 
 
 /** The tabs across the top of every deep stats page */
 export function proNav(active) {
-  const tabs = [['/stats/', 'Stats'], ['/stats/team/', 'Team'], ['/stats/clubs/', 'Clubs'], ['/stats/players/', 'Players'], ['/stats/compare/', 'Compare']];
+  const tabs = [['/stats/', 'Stats'], ['/stats/team/', 'Team'], ['/stats/premier-league/', 'Premier League'], ['/stats/players/', 'Players'], ['/stats/compare/', 'Compare']];
   return `<nav class="pro-nav" aria-label="Stats sections">${tabs.map(([h, t]) => `<a href="${h}"${h === active ? ' aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</nav>`;
 }
 
@@ -109,8 +109,8 @@ export function allCompsWheel(line, p, pool) {
   const warn = line.mins < 180 ? `<p class="fine"><strong>Very small sample:</strong> only ${n0(line.mins)} minutes so far, so take this wheel with a big pinch of salt.</p>` : line.mins < MIN_MINUTES ? `<p class="fine"><strong>Small sample:</strong> ${n0(line.mins)} minutes so far, so treat these with care.</p>` : '';
   return `${head}
 ${warn}
-<div class="pro-two"><div>${pizzaSvg(me, pct, ALL_COMPS_KEYS, { label: `${g.size} Premier League ${label}`, top: { group: groupOf(p), pid: p.id } })}</div>
-<div><div class="table-wrap" data-allow-scroll><table class="players pct-table" data-top-group="${esc(groupOf(p))}" data-top-pid="${esc(p.id)}"><thead><tr><th scope="col">Measure</th><th scope="col">Percentile</th><th scope="col">Per 90</th><th scope="col">Total</th></tr></thead><tbody>${rows}</tbody></table></div>
+<div class="pro-two"><div>${pizzaSvg(me, pct, ALL_COMPS_KEYS, { label: `${g.size} Premier League ${label}`, top: { group: groupOf(p), pid: p.id, side: p.side } })}</div>
+<div><div class="table-wrap" data-allow-scroll><table class="players pct-table" data-top-group="${esc(groupOf(p))}" data-top-pid="${esc(p.id)}" data-top-side="${esc(p.side || '')}"><thead><tr><th scope="col">Measure</th><th scope="col">Percentile</th><th scope="col">Per 90</th><th scope="col">Total</th></tr></thead><tbody>${rows}</tbody></table></div>
 <p class="fine">His numbers in every competition, per 90 minutes, against the league numbers of the ${g.size} Premier League ${esc(label)} with ${MIN_MINUTES}+ league minutes. Cup and European games can be easier or harder than league ones, so read it as a guide. Everything here comes from the match commentary, worked out the same way for everyone, so xG and xA are Kop On's own estimates and differ a little from Opta's on the Premier League tab. There are no defending numbers for cup and European games, so this wheel covers attacking and creating only.</p></div></div></section>`;
 }
 
@@ -192,8 +192,8 @@ ${said ? `<p class="lede">${said}</p>` : ''}
 <section class="block first" id="wheel" aria-labelledby="pz-h"><h2 class="h2" id="pz-h">Compared with every Premier League ${esc(groupName(p))}</h2>
 ${roleLine(p)}
 ${!(p.mins > 0) ? `<p class="fine">He hasn't played in the Premier League yet this season, so there's no stats wheel.</p>` : `${p.mins < 180 ? `<p class="fine"><strong>Very small sample:</strong> only ${n0(p.mins)} Premier League minutes so far. Per-90 numbers jump about a lot over so few minutes, so take this wheel with a big pinch of salt.</p>` : small ? `<p class="fine"><strong>Small sample:</strong> ${n0(p.mins)} minutes so far, so treat these with care.</p>` : ''}
-<div class="pro-two"><div>${pizzaSvg(p, p.pct || {}, keys, { label: `${pool} ${label}`, top: { group: groupOf(p), pid: p.id } })}</div>
-<div><div class="table-wrap" data-allow-scroll><table class="players pct-table" data-top-group="${esc(groupOf(p))}" data-top-pid="${esc(p.id)}"><thead><tr><th scope="col">Measure</th><th scope="col">Percentile</th><th scope="col">Per 90</th><th scope="col">Total</th></tr></thead><tbody>${rows}</tbody></table></div>
+<div class="pro-two"><div>${pizzaSvg(p, p.pct || {}, keys, { label: `${pool} ${label}`, top: { group: groupOf(p), pid: p.id, side: p.side } })}</div>
+<div><div class="table-wrap" data-allow-scroll><table class="players pct-table" data-top-group="${esc(groupOf(p))}" data-top-pid="${esc(p.id)}" data-top-side="${esc(p.side || '')}"><thead><tr><th scope="col">Measure</th><th scope="col">Percentile</th><th scope="col">Per 90</th><th scope="col">Total</th></tr></thead><tbody>${rows}</tbody></table></div>
 <p class="fine">Percentile: the share of ${pool} Premier League ${esc(groupPlural(p))} (${MIN_MINUTES}+ minutes) he's better than. 90+ is elite, 50 is average. Hover over a measure to see what it means.</p></div></div>`}
 <p><a href="/stats/compare/?a=${esc(p.id)}">Compare ${esc(shortOf(p))} with any Premier League player →</a></p></section>
 ${plHeat}
@@ -255,26 +255,15 @@ export const shotsJson = (P) => JSON.stringify({ shots: P.shots || {}, matches: 
 function leaderTable(P, view, rows, { per90 = true } = {}) {
   const [, keys] = VIEWS[view];
   const teams = new Map((P.teams || []).map((t) => [t.id, t.short]));
-  return `<table class="players lb-table" id="lb-table"><thead><tr><th scope="col">#</th><th scope="col" class="c-player">Player</th><th scope="col">Club</th><th scope="col">Pos</th><th scope="col">Min</th>${keys.map((k) => `<th scope="col"><abbr title="${esc(measure(k)[8])}">${esc(measure(k)[2])}</abbr></th>`).join('')}</tr></thead><tbody>${rows.map((p, i) => `<tr${p.team === P.lfcTeam ? ' class="lb-us"' : ''}><td>${i + 1}</td><th scope="row" class="c-player">${p.slug ? `<a href="${profilePath(p)}#wheel">${esc(p.name)}</a>` : esc(p.name)}</th><td>${esc(teams.get(p.team) || '')}</td><td>${esc(p.pos)}</td><td>${n0(p.mins)}</td>${keys.map((k) => `<td>${esc(fmt(k, valueOf(k, p, { per90 })))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  return `<table class="players lb-table" id="lb-table"><thead><tr><th scope="col">#</th><th scope="col" class="c-player">Player</th><th scope="col">Club</th><th scope="col">Pos</th><th scope="col">Min</th>${keys.map((k) => `<th scope="col"><abbr title="${esc(measure(k)[8])}">${esc(measure(k)[2])}</abbr></th>`).join('')}</tr></thead><tbody>${rows.map((p, i) => `<tr${p.team === P.lfcTeam ? ' class="lb-us"' : ''}><td>${i + 1}</td><th scope="row" class="c-player">${p.slug ? `<a href="${profilePath(p)}#wheel">${esc(p.name)}</a>` : `<button type="button" class="pl-link" data-pl="${esc(JSON.stringify({ name: p.name, opta: p.code ?? '', club: teams.get(p.team) || '', abbr: teams.get(p.team) || '', team: 'opp' }))}">${esc(p.name)}</button>`}</th><td>${esc(teams.get(p.team) || '')}</td><td>${esc(p.pos)}</td><td>${n0(p.mins)}</td>${keys.map((k) => `<td>${esc(fmt(k, valueOf(k, p, { per90 })))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
-export function playersPage(ctx) {
-  const P = ctx.stats.pro;
-  const ours = P.players.filter((p) => p.team === P.lfcTeam && p.slug).sort((a, b) => b.mins - a.mins);
-  const photo = photoFinder(ctx);
+/** The leaderboard of every Premier League player (filled in and sorted by leaders.js) */
+export function leaderboardSection(P, { first = false, heading = 'Premier League leaderboards' } = {}) {
   const top = P.players.filter((p) => p.mins >= MIN_MINUTES).sort((a, b) => valueOf('xg', b) - valueOf('xg', a)).slice(0, 25);
   const clubs = (P.teams || []).slice().sort((a, b) => a.name.localeCompare(b.name));
-  const content = `
-<div class="wrap page-head">
-<p class="crumbs"><a href="/home/">Home</a> / <a href="/stats/">Stats</a> / Players</p>
-${proNav('/stats/players/')}
-<h1 class="page-title">Player stats</h1>
-<p class="lede">Every Premier League player this season: Opta's xG, xA, tackles and more, plus shots and key passes from every match. Pick a Liverpool player for his full profile.</p>
-</div>
-<div class="wrap">
-<section class="block first" aria-labelledby="sq-h"><h2 class="h2" id="sq-h">Liverpool players</h2>
-<div class="pro-squad">${ours.map((p) => `<a href="${profilePath(p)}#wheel">${face({ name: p.name, photo: photo(p.name) }, { size: 'md' })}<span><b>${esc(p.name)}</b><small>${esc(POSN[p.pos] || '')} · ${n0(p.mins)} min · ${p.g} G, ${p.a} A</small></span></a>`).join('')}</div></section>
-<section class="block" aria-labelledby="lb-h"><h2 class="h2" id="lb-h">Premier League leaderboards</h2>
+  return `<section class="block${first ? ' first' : ''}" aria-labelledby="lb-h"><h2 class="h2" id="lb-h">${esc(heading)}</h2>
+<p class="fine">Tap any player for his stats wheel, season and Compare.</p>
 <div class="lb-tools" id="lb-tools" hidden>
 <label>Show <select id="lb-view">${Object.entries(VIEWS).map(([k, [t]]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select></label>
 <label>Position <select id="lb-pos"><option value="">All</option>${Object.entries(POSN).map(([k, v]) => `<option value="${k}">${esc(v)}s</option>`).join('')}</select></label>
@@ -285,7 +274,24 @@ ${proNav('/stats/players/')}
 </div>
 <p class="lb-count" id="lb-count" aria-live="polite">The top 25 for xG per 90 minutes (${MIN_MINUTES}+ minutes). Click a column heading to sort.</p>
 <div class="table-wrap" data-allow-scroll id="lb-wrap">${leaderTable(P, 'att', top)}</div>
-</section>
+</section>`;
+}
+
+export function playersPage(ctx) {
+  const P = ctx.stats.pro;
+  const ours = P.players.filter((p) => p.team === P.lfcTeam && p.slug).sort((a, b) => b.mins - a.mins);
+  const photo = photoFinder(ctx);
+  const content = `
+<div class="wrap page-head">
+<p class="crumbs"><a href="/home/">Home</a> / <a href="/stats/">Stats</a> / Players</p>
+${proNav('/stats/players/')}
+<h1 class="page-title">Player stats</h1>
+<p class="lede">Every Premier League player this season: Opta's xG, xA, tackles and more, plus shots and key passes from every match. Pick a Liverpool player for his full profile.</p>
+</div>
+<div class="wrap">
+<section class="block first" aria-labelledby="sq-h"><h2 class="h2" id="sq-h">Liverpool players</h2>
+<div class="pro-squad">${ours.map((p) => `<a href="${profilePath(p)}#wheel">${face({ name: p.name, photo: photo(p.name) }, { size: 'md' })}<span><b>${esc(p.name)}</b><small>${esc(POSN[p.pos] || '')} · ${n0(p.mins)} min · ${p.g} G, ${p.a} A</small></span></a>`).join('')}</div></section>
+${leaderboardSection(P)}
 ${credit(P)}
 </div>`;
   return layout(ctx, { path: '/stats/players/', active: '/stats/', title: 'Premier League player stats', description: "Every Premier League player's season: xG, xA, shots, key passes, tackles, recoveries and more, per 90 minutes or in total, with Liverpool players' full profiles.", stats: true, pro: 'leaders.js' }, content);
@@ -445,7 +451,7 @@ export function proBand(ctx) {
   const cards = [
     us && ['/stats/team/', "Liverpool's season", `${us.xpts.toFixed(1)} expected points (${us.pts} won). xG, shot maps, when the goals come and the expected table.`],
     ['/stats/players/', 'Player stats', `${topXg ? `${shortOf(topXg)} leads the squad with ${topXg.xg.toFixed(1)} xG, ${shortOf(topXa)} with ${topXa.xa.toFixed(1)} xA. ` : ''}Every Premier League player, sortable.`],
-    P.clubSlugs && ['/stats/clubs/', 'Premier League clubs', 'Every club in numbers: how it compares, shot maps, when its goals come, and its whole squad with every player\'s stats wheel.'],
+    P.clubSlugs && ['/stats/premier-league/', 'Premier League stats', 'The table, every club in numbers and every player, each with his stats wheel.'],
     ['/stats/compare/', 'Compare players', 'Any two Premier League players side by side: radars, per-90 numbers and shot maps.'],
   ].filter(Boolean);
   return `<section class="block first" aria-labelledby="deep-h"><div class="section-head"><h2 id="deep-h">Deep stats</h2></div><div class="rooms">${cards.map(([h, t, d]) => `<article class="room"><a href="${h}"><h3>${esc(t)}</h3><p>${esc(d)}</p><span class="go">Open →</span></a></article>`).join('')}</div></section>`;

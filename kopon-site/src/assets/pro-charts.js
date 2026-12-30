@@ -34,12 +34,12 @@ export function pizzaSvg(p, pct, keys, { label = '', top = null } = {}) {
     const [lx, ly] = pt(mid, R + 16);
     const cos = Math.cos(mid), anchor = Math.abs(cos) < 0.25 ? 'middle' : cos > 0 ? 'start' : 'end';
     const dy = Math.sin(mid) > 0.6 ? 10 : Math.sin(mid) < -0.6 ? -10 : 0;
-    labels += `<text class="pz-label" x="${lx}" y="${r1(ly + dy)}" text-anchor="${anchor}">${esc(m[2])}<tspan class="pz-val" x="${lx}" dy="14">${esc(fmt(k, v))}</tspan></text>`;
+    labels += `<text class="pz-label" x="${lx}" y="${r1(ly + dy)}" text-anchor="${anchor}"${top ? ` role="button" tabindex="0" data-k="${k}" data-v="${v == null ? '' : v}"` : ''}>${esc(m[2])}<tspan class="pz-val" x="${lx}" dy="14">${esc(fmt(k, v))}</tspan></text>`;
   });
   const rings = [25, 50, 75].map((q) => `<circle class="pz-ring" cx="0" cy="0" r="${r1(R0 + ((R - R0) * q) / 100)}"/>`).join('');
   const summary = keys.map((k) => `${measure(k)[1]} ${pct[k] ?? '–'}`).join(', ');
-  return `<figure class="pz"${top ? ` data-top-group="${esc(top.group)}" data-top-pid="${esc(top.pid ?? '')}"` : ''}><svg viewBox="-290 -212 580 432" role="img" aria-label="${esc(`Percentiles against ${label}: ${summary}`)}">${rings}${slices}${labels}<circle class="pz-hole" cx="0" cy="0" r="${R0 - 2}"/></svg>
-<figcaption class="mg-key">${['att', 'cre', 'def'].filter((g) => keys.some((k) => measure(k)?.[6] === g)).map((g) => `<span><i class="k-dot pz-${g}"></i>${GROUP[g]}</span>`).join('')}${top ? '<span class="muted">Tap a slice for the top three.</span>' : ''}<span class="muted">Slice length = percentile (the number in each slice). Values are per 90 minutes.</span></figcaption></figure>`;
+  return `<figure class="pz"${top ? ` data-top-group="${esc(top.group)}" data-top-pid="${esc(top.pid ?? '')}" data-top-side="${esc(top.side || '')}"` : ''}><svg viewBox="-290 -212 580 432" role="img" aria-label="${esc(`Percentiles against ${label}: ${summary}`)}">${rings}${slices}${labels}<circle class="pz-hole" cx="0" cy="0" r="${R0 - 2}"/></svg>
+<figcaption class="mg-key">${['att', 'cre', 'def'].filter((g) => keys.some((k) => measure(k)?.[6] === g)).map((g) => `<span><i class="k-dot pz-${g}"></i>${GROUP[g]}</span>`).join('')}${top ? '<span class="muted">Tap a slice or a measure for the top three.</span>' : ''}<span class="muted">Slice length = percentile (the number in each slice). Values are per 90 minutes.</span></figcaption></figure>`;
 }
 
 /** Two players' percentiles on one radar */

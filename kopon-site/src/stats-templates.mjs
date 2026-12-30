@@ -97,7 +97,7 @@ const LEGENDS = {
   ucl: '<span class="key z-ko">Round of 16</span><span class="key z-po">Play-offs</span><span class="key z-out">Out</span>',
 };
 
-export function leagueTable(ctx, key, { collapse = 0, highlight = [], id = '', size = 0 } = {}) {
+export function leagueTable(ctx, key, { collapse = 0, highlight = [], id = '', size = 0, link = null } = {}) {
   const t = ctx.stats.tables?.[key];
   if (!t || !t.rows?.length) return '';
   const usRow = t.rows.find((r) => isUsRow(ctx, r));
@@ -105,7 +105,7 @@ export function leagueTable(ctx, key, { collapse = 0, highlight = [], id = '', s
   return `<div class="table-wrap" data-allow-scroll><table class="league${collapse ? ' collapsible' : ''}"${id ? ` id="${esc(id)}"` : ''}>
 <caption class="visually-hidden">${esc(t.name)} table</caption>
 <thead><tr><th scope="col" class="c-pos"><abbr title="Position">#</abbr></th><th scope="col" class="c-team">Club</th><th scope="col"><abbr title="Played">P</abbr></th><th scope="col" class="hide-sm"><abbr title="Won">W</abbr></th><th scope="col" class="hide-sm"><abbr title="Drawn">D</abbr></th><th scope="col" class="hide-sm"><abbr title="Lost">L</abbr></th><th scope="col" class="hide-sm"><abbr title="Goals for">GF</abbr></th><th scope="col" class="hide-sm"><abbr title="Goals against">GA</abbr></th><th scope="col"><abbr title="Goal difference">GD</abbr></th><th scope="col"><abbr title="Points">Pts</abbr></th>${t.rows.some((r) => r.form) ? '<th scope="col" class="c-form hide-sm">Form</th>' : ''}</tr></thead>
-<tbody>${t.rows.map((r) => `<tr class="${[ZONES[key]?.(r.pos, size || t.rows.length), r === usRow || highlight.includes(r) ? 'us' : '', shown(r) ? '' : 'more'].filter(Boolean).join(' ')}"><td class="c-pos">${esc(r.pos)}</td><th scope="row" class="c-team">${crest(r.logo, 20)}<span>${esc(r.name)}</span></th><td>${esc(r.P)}</td><td class="hide-sm">${esc(r.W)}</td><td class="hide-sm">${esc(r.D)}</td><td class="hide-sm">${esc(r.L)}</td><td class="hide-sm">${esc(r.GF)}</td><td class="hide-sm">${esc(r.GA)}</td><td>${r.GD > 0 ? '+' : ''}${esc(r.GD)}</td><td class="c-pts">${esc(r.Pts)}</td>${t.rows.some((x) => x.form) ? `<td class="c-form hide-sm">${[...String(r.form || '')].reverse().map((c) => badge(c)).join('')}</td>` : ''}</tr>`).join('')}</tbody>
+<tbody>${t.rows.map((r) => `<tr class="${[ZONES[key]?.(r.pos, size || t.rows.length), r === usRow || highlight.includes(r) ? 'us' : '', shown(r) ? '' : 'more'].filter(Boolean).join(' ')}"><td class="c-pos">${esc(r.pos)}</td><th scope="row" class="c-team">${crest(r.logo, 20)}<span>${link && link(r) ? `<a href="${esc(link(r))}">${esc(r.name)}</a>` : esc(r.name)}</span></th><td>${esc(r.P)}</td><td class="hide-sm">${esc(r.W)}</td><td class="hide-sm">${esc(r.D)}</td><td class="hide-sm">${esc(r.L)}</td><td class="hide-sm">${esc(r.GF)}</td><td class="hide-sm">${esc(r.GA)}</td><td>${r.GD > 0 ? '+' : ''}${esc(r.GD)}</td><td class="c-pts">${esc(r.Pts)}</td>${t.rows.some((x) => x.form) ? `<td class="c-form hide-sm">${[...String(r.form || '')].reverse().map((c) => badge(c)).join('')}</td>` : ''}</tr>`).join('')}</tbody>
 </table></div>
 <p class="legend">${LEGENDS[key] || ''}<span class="src">Source: ${esc(t.source)}${t.matchday ? ` · matchday ${esc(t.matchday)}` : ''}</span></p>
 ${collapse && t.rows.length > collapse + 1 ? `<button type="button" class="btn btn-small table-toggle" data-table="${esc(id)}" aria-controls="${esc(id)}" aria-expanded="false" hidden>Show all ${t.rows.length} teams</button>` : ''}`;
@@ -291,7 +291,7 @@ function statsNav(ctx) {
   const nx = st.next?.[0];
   const nextLine = nx ? `Next: ${nx.opp.shortName || nx.opp.name} (${nx.isHome ? 'H' : 'A'}), ${when(nx)}` : '';
   const squad = (ctx.stats?.players || []).filter((p) => p.mins > 0).length;
-  const cards = [['#season', 'Season stats', seasonLine || 'Team and player stats'], ...(squad ? [['#player-stats', 'Player stats', `${squad} players this season. Tap one for his stats wheel`]] : []), ...(ctx.stats?.pro?.clubSlugs ? [['/stats/clubs/', 'Premier League clubs', 'All 20 clubs and their players, in numbers']] : []), ['#previous', 'Previous matches', lastLine || 'Results with team and player stats'], ['#next', 'Next matches', nextLine || 'Statistical previews']];
+  const cards = [['#season', 'Season stats', seasonLine || 'Team and player stats'], ...(squad ? [['#player-stats', 'Player stats', `${squad} players this season. Tap one for his stats wheel`]] : []), ...(ctx.stats?.pro?.clubSlugs ? [['/stats/premier-league/', 'Premier League stats', 'The table, every club and every player']] : []), ['#previous', 'Previous matches', lastLine || 'Results with team and player stats'], ['#next', 'Next matches', nextLine || 'Statistical previews']];
   for (const [slug, ser, list] of seriesOf(ctx)) cards.push([`#${slug}`, ser.name, `Latest: ${list[0].title}`]);
   return `<nav class="st-nav" aria-label="Stats sections">${cards.map(([h, t, d]) => `<a href="${h}"><b>${esc(t)}</b><span>${esc(d)}</span></a>`).join('')}</nav>`;
 }

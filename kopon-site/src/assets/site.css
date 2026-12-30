@@ -1492,3 +1492,8 @@ i.hm-1 { box-shadow: inset 0 0 0 20px rgba(255, 179, 71, 0.22); } i.hm-2 { box-s
 .clubs-table th[scope="row"] a { color: inherit; font-weight: 600; }
 .pro-jump { margin: 12px 0 0; }
 .pro-jump a { color: var(--red-text); }
+.pz-label[data-k] { cursor: pointer; }
+.pz-label[data-k]:hover, .pz-label[data-k]:focus-visible { text-decoration: underline; outline: none; fill: #fff; }
+.lb-table .pl-link { font-weight: inherit; }
+.lb-table .pl-link, .squad-table .pl-link { display: inline-flex; align-items: center; min-height: 40px; }
+.lb-table th.c-player, .squad-table th[scope="row"] { padding-top: 2px; padding-bottom: 2px; }

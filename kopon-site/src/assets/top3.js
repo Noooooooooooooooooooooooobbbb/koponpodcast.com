@@ -12,11 +12,13 @@ const plural = (g) => (ROLES[g] || [])[1] || POS_PLURAL[g] || 'players';
 const ord = (n) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 
 /** The top three for a measure in a group, and where a value would rank (he himself left out of the pool) */
-export function topThree(players, group, k, { pid = null, v = null } = {}) {
+export function topThree(players, group, k, { pid = null, v = null, side = '' } = {}) {
   const m = measure(k);
   if (!m) return null;
   const hi = m[5] !== false;
-  const pool = players.filter((p) => groupOf(p) === group && p.mins >= MIN_MINUTES)
+  // full backs against full backs on the same side (left backs with left backs), when we know his side
+  const sided = group === 'FB' && (side === 'L' || side === 'R');
+  const pool = players.filter((p) => groupOf(p) === group && p.mins >= MIN_MINUTES && (!sided || p.side === side))
     .map((p) => ({ p, v: valueOf(k, p) }))
     .filter((x) => x.v != null && Number.isFinite(x.v));
   pool.sort((x, y) => (hi ? y.v - x.v : x.v - y.v) || y.p.mins - x.p.mins);
@@ -24,7 +26,7 @@ export function topThree(players, group, k, { pid = null, v = null } = {}) {
   let rank = null;
   const others = pool.filter((x) => String(x.p.id) !== String(pid));
   if (v != null && Number.isFinite(v)) rank = { n: others.filter((x) => (hi ? x.v > v + 1e-9 : x.v < v - 1e-9)).length + 1, of: others.length + 1 };
-  return { m, top, rank, size: pool.length };
+  return { m, top, rank, size: pool.length, sided };
 }
 
 let card = null, opener = null;
@@ -41,7 +43,7 @@ async function open(el) {
   if (!box || !k) return;
   close();
   opener = el;
-  const group = box.dataset.topGroup, pid = box.dataset.topPid || null;
+  const group = box.dataset.topGroup, pid = box.dataset.topPid || null, side = box.dataset.topSide || '';
   const v = el.dataset.v === '' || el.dataset.v == null ? null : Number(el.dataset.v);
   const host = el.closest('dialog') || document.body;
   card = document.createElement('div');
@@ -53,7 +55,7 @@ async function open(el) {
   let data;
   try { data = await load(); } catch { card.innerHTML = '<p class="fine">The players couldn’t be loaded just now.</p><button type="button" class="t3-x" aria-label="Close">×</button>'; return; }
   if (!card) return;
-  const r = topThree(data.players, group, k, { pid, v });
+  const r = topThree(data.players, group, k, { pid, v, side });
   if (!r) { close(); return; }
   const team = (id) => data.teams?.[id] || '';
   const allComps = ALL_COMPS_KEYS.includes(k);
@@ -62,7 +64,7 @@ async function open(el) {
   const me = r.rank ? `<p class="t3-rank">He's <b>${ord(r.rank.n)}</b> of ${r.rank.of}${allComps ? ', with his numbers in every competition' : ''}.</p>` : '';
   card.innerHTML = `<button type="button" class="t3-x" aria-label="Close">×</button>
 <h3 class="t3-h">Top 3: ${esc(r.m[1])}${esc(per)}</h3>
-<p class="fine">Premier League ${esc(plural(group))} with ${MIN_MINUTES}+ minutes${allComps ? ' (their league numbers)' : ''}${r.m[5] === false ? '. Lower is better here' : ''}.</p>
+<p class="fine">Premier League ${esc(r.sided ? (side === 'L' ? 'left backs and left wing-backs' : 'right backs and right wing-backs') : plural(group))} with ${MIN_MINUTES}+ minutes${allComps ? ' (their league numbers)' : ''}${r.m[5] === false ? '. Lower is better here' : ''}.</p>
 ${r.top.length ? `<ol class="t3-list">${rows}</ol>` : '<p class="fine">Nobody has enough minutes yet.</p>'}${me}`;
   card.querySelector('.t3-x').focus({ preventScroll: true });
 }

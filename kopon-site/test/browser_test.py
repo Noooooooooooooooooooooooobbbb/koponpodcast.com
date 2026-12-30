@@ -690,7 +690,7 @@ def main():
             page.on('pageerror', lambda e: errs.append(str(e)))
             page.goto(BASE + '/stats/', wait_until='networkidle')
             navs = [a.inner_text().split('\n')[0].strip().upper().rstrip(' ↓') for a in page.locator('.st-nav a').all()]
-            check(navs == ['SEASON STATS', 'PLAYER STATS', 'PREMIER LEAGUE CLUBS', 'PREVIOUS MATCHES', 'NEXT MATCHES'] and page.locator('#deep-h, .page-head .lede').count() == 0, f'Stats page: Season stats, Player stats, Premier League clubs, Previous matches and Next matches at the top, no Deep stats or blurb ({navs})')
+            check(navs == ['SEASON STATS', 'PLAYER STATS', 'PREMIER LEAGUE STATS', 'PREVIOUS MATCHES', 'NEXT MATCHES'] and page.locator('#deep-h, .page-head .lede').count() == 0, f'Stats page: Season stats, Player stats, Premier League stats, Previous matches and Next matches at the top, no Deep stats or blurb ({navs})')
             # Player stats goes to the player table; each player opens at his stats wheel
             page.click('.st-nav a[href="#player-stats"]'); page.wait_for_timeout(600)
             hb = page.locator('#players-h').bounding_box()
@@ -781,9 +781,17 @@ def main():
             page.reload(wait_until='networkidle')
             check(page.inner_text('#cmpt-name') == name2, 'a shared link keeps the chosen club')
             # the club pages: every club listed, and a squad where each name opens the pop-up
-            page.goto(BASE + '/stats/clubs/', wait_until='networkidle')
+            page.goto(BASE + '/stats/premier-league/', wait_until='networkidle')
             n_clubs = page.locator('.clubs-table tbody tr').count()
-            check(n_clubs == 20 and page.locator('.clubs-table tr.us').count() == 1, f'clubs page: all 20 clubs ({n_clubs}), Liverpool highlighted')
+            check(page.inner_text('h1').strip().lower() == 'premier league stats' and page.locator('#lt-h').count() == 1, 'Premier League stats: the table at the top')
+            check(n_clubs == 20 and page.locator('.clubs-table tr.us').count() == 1 and page.locator('#comp-clubs').is_visible() and not page.locator('#comp-players').is_visible(), f'Clubs tab first: all 20 clubs ({n_clubs}), Liverpool highlighted')
+            page.click('#tab-players'); page.wait_for_selector('#lb-table tbody tr')
+            check(page.locator('#comp-players').is_visible() and 'comp=players' in page.url and page.locator('#lb-table tbody tr').count() >= 10, 'Players tab: the leaderboard of every player, kept in the address')
+            page.locator('#lb-table .pl-link').first.click()
+            page.wait_for_selector('dialog[open] .pz-slice', timeout=8000)
+            check(page.locator('dialog[open] .pz-slice').count() >= 6, 'tap any leaderboard player: his pop-up and stats wheel')
+            page.keyboard.press('Escape'); page.wait_for_timeout(150)
+            page.click('#tab-clubs'); page.wait_for_timeout(100)
             page.locator('.clubs-table tr.us a').click(); page.wait_for_load_state('networkidle')
             check(page.url.endswith('/stats/clubs/liverpool/') and page.locator('.hp').count() == 2 and page.locator('.cmpt-table').count() == 1, 'a club page: shot maps for and against, and how it compares')
             names = page.locator('#squad .pl-link')

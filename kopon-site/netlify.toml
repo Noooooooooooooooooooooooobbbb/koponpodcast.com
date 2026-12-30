@@ -15,6 +15,17 @@
 
 # The site opens on the News page; the old home page lives at /home/
 # (302 = temporary, so this is easy to undo: delete these lines)
+# the club list moved into Premier League stats
+[[redirects]]
+  from = "/stats/clubs/"
+  to = "/stats/premier-league/?comp=clubs"
+  status = 301
+
+[[redirects]]
+  from = "/stats/clubs"
+  to = "/stats/premier-league/?comp=clubs"
+  status = 301
+
 [[redirects]]
   from = "/"
   to = "/news/"

@@ -10,7 +10,7 @@ import { valueOf, fmt, percentilesAgainst, BY_POS, MEASURES, pctWords, ALL_COMPS
 import { slotRoles, slotSides, slimLineups, rolesFrom, sidesFrom, fitRole, roleFromWords } from '../lib/stats/roles.mjs';
 import { topThree } from '../src/assets/top3.js';
 import { counterpartOf } from '../src/assets/pro-core.js';
-import { clubsPage, clubPage } from '../src/club-templates.mjs';
+import { leaguePage, clubPage } from '../src/club-templates.mjs';
 import { pizzaSvg, radarSvg, halfPitchSvg, matchBarsSvg, trendSvg, timeBarsSvg, heatmapSvg, heatZones } from '../src/assets/pro-charts.js';
 import { actionSpots, playerLines } from '../lib/stats/espn.mjs';
 import { profilePage, playersPage, teamPage, comparePage, playersJson, shotsJson, shortOf, compsFor } from '../src/pro-templates.mjs';
@@ -246,9 +246,16 @@ test('pro: the pages', async () => {
   // every Premier League club gets a page: how it compares, shot maps, and its squad (tap a name for the pop-up)
   assert.equal(Object.keys(P.clubSlugs).length, P.seasons.length);
   assert.ok(P.seasons.filter((t) => t.fpl).length >= 17, 'clubs matched to their Fantasy Premier League club (the test results are from an older season, with three clubs not in this one)');
-  const idx = clubsPage(ctx);
+  const idx = leaguePage(ctx);
+  // Premier League stats: the table first, then Clubs and Players tabs (every player in the leaderboard opens the pop-up)
+  assert.match(idx, /<h1 class="page-title">Premier League stats<\/h1>/);
+  assert.ok(idx.indexOf('id="lt-h"') < idx.indexOf('data-comp-tabs'), 'the table comes first');
+  assert.match(idx, /role="tab" id="tab-clubs"[\s\S]*role="tab" id="tab-players"/);
+  assert.match(idx, /id="comp-players" role="tabpanel"[^>]*hidden>[\s\S]*id="lb-tools"/);
+  assert.match(idx, /\/assets\/leaders\.js/);
+  assert.match(idx, /class="pl-link" data-pl="[^"]*opta/);
   assert.doesNotMatch(idx, /undefined|NaN|\[object Object\]|Infinity/);
-  assert.equal((idx.match(/href="\/stats\/clubs\/[a-z0-9-]+\/"/g) || []).length, P.seasons.length);
+  assert.ok((idx.match(/href="\/stats\/clubs\/[a-z0-9-]+\/"/g) || []).length >= P.seasons.length, 'every club linked');
   for (const t of P.seasons) {
     const html = clubPage(ctx, t);
     assert.doesNotMatch(html, /undefined|NaN|\[object Object\]|Infinity/, t.name);
@@ -263,8 +270,8 @@ test('pro: the pages', async () => {
   assert.match(clubPage(ctx, lfcSeason), /href="\/stats\/team\/"/);
   assert.match(clubPage(ctx, lfcSeason), /class="pl-page" href="\/stats\/players\/florian-wirtz\/#wheel"/);
   assert.match(teamPage(ctx), /<a href="\/stats\/clubs\/[a-z0-9-]+\/">/, 'the expected table links to the club pages');
-  assert.match(sp, /<a href="\/stats\/clubs\/"><b>Premier League clubs<\/b>/);
-  assert.match(prof, /<a href="\/stats\/clubs\/">Clubs<\/a>/, 'in the stats tabs');
+  assert.match(sp, /<a href="\/stats\/premier-league\/"><b>Premier League stats<\/b>/);
+  assert.match(prof, /<a href="\/stats\/premier-league\/">Premier League<\/a>/, 'in the stats tabs');
 });
 
 test('pro: the built site has the pages, the data files and the sitemap entries', async () => {
@@ -274,8 +281,8 @@ test('pro: the built site has the pages, the data files and the sitemap entries'
   assert.ok(dirs.includes('index.html') && dirs.includes('florian-wirtz'), dirs.join());
   for (const f of ['stats/team/index.html', 'stats/compare/index.html', 'data/players.json', 'data/shots.json', 'assets/leaders.js', 'assets/compare.js', 'assets/pro-core.js', 'assets/pro-charts.js']) await readFile(join(out, f));
   const sm = await readFile(join(out, 'sitemap.xml'), 'utf8');
-  for (const p of ['/stats/team/', '/stats/players/', '/stats/compare/', '/stats/players/florian-wirtz/', '/stats/clubs/', '/stats/clubs/liverpool/']) assert.ok(sm.includes(p), p);
-  await readFile(join(out, 'stats/clubs/index.html'));
+  for (const p of ['/stats/team/', '/stats/players/', '/stats/compare/', '/stats/players/florian-wirtz/', '/stats/premier-league/', '/stats/clubs/liverpool/']) assert.ok(sm.includes(p), p);
+  await readFile(join(out, 'stats/premier-league/index.html'));
   await readFile(join(out, 'stats/clubs/liverpool/index.html'));
   const js = await readFile(join(out, 'assets/compare.js'), 'utf8');
   assert.match(js, /from '\/assets\/pro-charts\.js\?v=[0-9a-f]{10}'/);
@@ -481,4 +488,9 @@ test('sides, the natural Compare partner and the top three for a measure', () =>
   const lo = topThree(T, 'FB', 'xgc', {});
   assert.deepEqual(lo.top.map((x) => x.p.id), [3, 1, 2], 'fewest xG against first');
   assert.equal(topThree(T, 'FB', 'nope'), null);
+  const left = topThree(T, 'FB', 'tk', { pid: 1, v: 1.8, side: 'L' });
+  assert.deepEqual(left.top.map((x) => x.p.id), [3, 1, 4], 'a left back against left backs only');
+  assert.equal(left.sided, true);
+  assert.deepEqual(left.rank, { n: 1, of: 3 }, 'level with the best left back: joint first');
+  assert.deepEqual(topThree(T, 'W', 'tk', { side: 'L' }).top, [], 'only full backs are split by side');
 });

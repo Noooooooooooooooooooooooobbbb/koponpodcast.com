@@ -9,7 +9,7 @@ function open(el) {
   const c = read(el.closest('[data-pl-ctx]'), 'data-pl-ctx') || {};
   import('./player-card.js').then(({ openPlayer }) => openPlayer({
     name: p.name, opta: p.opta || '', num: p.num || '', photo: p.photo || '',
-    abbr: c.abbr || '', club: c.club || '', team: c.team || 'us', pl: c.pl ?? null,
+    abbr: p.abbr || c.abbr || '', club: p.club || c.club || '', team: p.team || c.team || 'us', pl: c.pl ?? null,
     st: p.st || null, mins: p.mins ?? null, vs: p.st || p.opta ? c.vs || '' : '', optaMatch: c.optaMatch || '', live: false,
   }, el)).catch(() => {});
 }

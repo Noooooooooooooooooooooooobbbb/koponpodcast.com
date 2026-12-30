@@ -36,7 +36,7 @@ function dialog() {
 }
 
 function seasonTable(p, keys, pct) {
-  return `<table class="players pct-table pc-table" data-top-group="${esc(groupOf(p))}" data-top-pid="${esc(p.id)}"><thead><tr><th scope="col">Measure</th><th scope="col">Percentile</th><th scope="col">Per 90</th></tr></thead><tbody>${keys.map((k) => {
+  return `<table class="players pct-table pc-table" data-top-group="${esc(groupOf(p))}" data-top-pid="${esc(p.id)}" data-top-side="${esc(p.side || '')}"><thead><tr><th scope="col">Measure</th><th scope="col">Percentile</th><th scope="col">Per 90</th></tr></thead><tbody>${keys.map((k) => {
     const m = measure(k), q = pct[k];
     return `<tr class="t3-row" tabindex="0" data-k="${k}" data-v="${valueOf(k, p) ?? ''}"><th scope="row"><abbr title="${esc(m[8])}">${esc(m[2])}</abbr></th><td>${q == null ? '–' : `<span class="pc-bar" style="--w:${Math.round(q)}%"></span>${Math.round(q)}`}</td><td>${esc(fmt(k, valueOf(k, p)))}</td></tr>`;
   }).join('')}</tbody></table>`;
@@ -50,7 +50,7 @@ function oneView(p, who) {
   const basics = [['Minutes', n0(p.mins)], ['Starts', n0(p.starts)], ['Goals', n0(p.g)], ['Assists', n0(p.a)], ['xG', (p.xg ?? 0).toFixed(1)], ['xA', (p.xa ?? 0).toFixed(1)]];
   return `<div class="pc-tiles">${basics.map(([l, v]) => `<div><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>
 ${p.mins < 90 ? `<p class="fine">He has played only ${n0(p.mins)} Premier League minutes this season, too few for a stats wheel.</p>` : `${few ? `<p class="fine"><strong>Small sample:</strong> ${n0(p.mins)} minutes so far, so treat these with care.</p>` : ''}
-<div class="pc-two"><div class="pc-wheel">${pizzaSvg(p, pct, keys, { label: `${who}: percentiles against ${P.size} Premier League ${groupPlural(p)}`, top: { group: groupOf(p), pid: p.id } })}</div>
+<div class="pc-two"><div class="pc-wheel">${pizzaSvg(p, pct, keys, { label: `${who}: percentiles against ${P.size} Premier League ${groupPlural(p)}`, top: { group: groupOf(p), pid: p.id, side: p.side } })}</div>
 <div>${seasonTable(p, keys, pct)}<p class="fine">Percentile: the share of Premier League ${esc(groupPlural(p))} (${MIN_MINUTES}+ minutes) he's better than, per 90 minutes. 90+ is elite, 50 is average.</p></div></div>`}`;
 }
 
