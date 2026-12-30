@@ -130,7 +130,7 @@ def main():
         print('\n== Static HTML: every page in the sitemap ==')
         st, sm = get('/sitemap.xml')
         paths = [re.sub(r'^https?://[^/]+', '', u) for u in re.findall(r'<loc>([^<]+)</loc>', sm)]
-        check(st == 200 and len(paths) == 50 + 9 + 5 + 7 + 8 + 2 + 2 + 3 + 14, f'sitemap lists {len(paths)} URLs')
+        check(st == 200 and len(paths) == 50 + 9 + 5 + 7 + 8 + 2 + 2 + 3 + 14 + 21, f'sitemap lists {len(paths)} URLs')
         check(sum('/stats/matches/' in p for p in paths) == 8 and '/articles/liverpools-midfield-is-finally-clicking/' in paths and not any('/articles/preview/' in p for p in paths), 'sitemap: 8 match pages and the published article, never a draft')
         old = (ROOT / 'test/fixtures/old-sitemap.xml').read_text()
         old_paths = [re.sub(r'^https?://[^/]+', '', u) for u in re.findall(r'<loc>([^<]+)</loc>', old)]
@@ -690,7 +690,7 @@ def main():
             page.on('pageerror', lambda e: errs.append(str(e)))
             page.goto(BASE + '/stats/', wait_until='networkidle')
             navs = [a.inner_text().split('\n')[0].strip().upper().rstrip(' ↓') for a in page.locator('.st-nav a').all()]
-            check(navs == ['SEASON STATS', 'PLAYER STATS', 'PREVIOUS MATCHES', 'NEXT MATCHES'] and page.locator('#deep-h, .page-head .lede').count() == 0, f'Stats page: Season stats, Player stats, Previous matches and Next matches at the top, no Deep stats or blurb ({navs})')
+            check(navs == ['SEASON STATS', 'PLAYER STATS', 'PREMIER LEAGUE CLUBS', 'PREVIOUS MATCHES', 'NEXT MATCHES'] and page.locator('#deep-h, .page-head .lede').count() == 0, f'Stats page: Season stats, Player stats, Premier League clubs, Previous matches and Next matches at the top, no Deep stats or blurb ({navs})')
             # Player stats goes to the player table; each player opens at his stats wheel
             page.click('.st-nav a[href="#player-stats"]'); page.wait_for_timeout(600)
             hb = page.locator('#players-h').bounding_box()
@@ -780,6 +780,22 @@ def main():
             check(name2 != first and 'vs=' in page.url and page.locator('#cmpt-table td.cmp-other.cmp-up, #cmpt-table td.cmp-other.cmp-down').count() > 5, f'pick another club: the column changes to {name2}, coloured better or worse')
             page.reload(wait_until='networkidle')
             check(page.inner_text('#cmpt-name') == name2, 'a shared link keeps the chosen club')
+            # the club pages: every club listed, and a squad where each name opens the pop-up
+            page.goto(BASE + '/stats/clubs/', wait_until='networkidle')
+            n_clubs = page.locator('.clubs-table tbody tr').count()
+            check(n_clubs == 20 and page.locator('.clubs-table tr.us').count() == 1, f'clubs page: all 20 clubs ({n_clubs}), Liverpool highlighted')
+            page.locator('.clubs-table tr.us a').click(); page.wait_for_load_state('networkidle')
+            check(page.url.endswith('/stats/clubs/liverpool/') and page.locator('.hp').count() == 2 and page.locator('.cmpt-table').count() == 1, 'a club page: shot maps for and against, and how it compares')
+            names = page.locator('#squad .pl-link')
+            check(names.count() > 5, f'the squad lists the players ({names.count()})')
+            for w in (390, 1280):
+                page.set_viewport_size({'width': w, 'height': 900}); page.wait_for_timeout(100)
+                check(page.evaluate('document.documentElement.scrollWidth <= innerWidth'), f'@{w} club page fits the screen')
+            names.first.click()
+            page.wait_for_selector('dialog[open] .pz-slice', timeout=8000)
+            check(page.locator('dialog[open] .pz-slice').count() >= 6, 'tap a squad player: his pop-up with the stats wheel')
+            page.keyboard.press('Escape'); page.wait_for_timeout(150)
+            check(page.locator('dialog[open]').count() == 0, 'the pop-up closes')
             check(not errs, 'no JavaScript errors on the deep stats pages', str(errs[:3]))
             # the fan zone's next match preview
             for w in (1280, 390):

@@ -291,7 +291,7 @@ function statsNav(ctx) {
   const nx = st.next?.[0];
   const nextLine = nx ? `Next: ${nx.opp.shortName || nx.opp.name} (${nx.isHome ? 'H' : 'A'}), ${when(nx)}` : '';
   const squad = (ctx.stats?.players || []).filter((p) => p.mins > 0).length;
-  const cards = [['#season', 'Season stats', seasonLine || 'Team and player stats'], ...(squad ? [['#player-stats', 'Player stats', `${squad} players this season. Tap one for his stats wheel`]] : []), ['#previous', 'Previous matches', lastLine || 'Results with team and player stats'], ['#next', 'Next matches', nextLine || 'Statistical previews']];
+  const cards = [['#season', 'Season stats', seasonLine || 'Team and player stats'], ...(squad ? [['#player-stats', 'Player stats', `${squad} players this season. Tap one for his stats wheel`]] : []), ...(ctx.stats?.pro?.clubSlugs ? [['/stats/clubs/', 'Premier League clubs', 'All 20 clubs and their players, in numbers']] : []), ['#previous', 'Previous matches', lastLine || 'Results with team and player stats'], ['#next', 'Next matches', nextLine || 'Statistical previews']];
   for (const [slug, ser, list] of seriesOf(ctx)) cards.push([`#${slug}`, ser.name, `Latest: ${list[0].title}`]);
   return `<nav class="st-nav" aria-label="Stats sections">${cards.map(([h, t, d]) => `<a href="${h}"><b>${esc(t)}</b><span>${esc(d)}</span></a>`).join('')}</nav>`;
 }

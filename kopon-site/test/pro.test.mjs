@@ -10,6 +10,7 @@ import { valueOf, fmt, percentilesAgainst, BY_POS, MEASURES, pctWords, ALL_COMPS
 import { slotRoles, slotSides, slimLineups, rolesFrom, sidesFrom, fitRole, roleFromWords } from '../lib/stats/roles.mjs';
 import { topThree } from '../src/assets/top3.js';
 import { counterpartOf } from '../src/assets/pro-core.js';
+import { clubsPage, clubPage } from '../src/club-templates.mjs';
 import { pizzaSvg, radarSvg, halfPitchSvg, matchBarsSvg, trendSvg, timeBarsSvg, heatmapSvg, heatZones } from '../src/assets/pro-charts.js';
 import { actionSpots, playerLines } from '../lib/stats/espn.mjs';
 import { profilePage, playersPage, teamPage, comparePage, playersJson, shotsJson, shortOf, compsFor } from '../src/pro-templates.mjs';
@@ -242,6 +243,28 @@ test('pro: the pages', async () => {
   assert.equal(shortOf({ web: 'A.Becker', name: 'Alisson Becker' }), 'Alisson', 'the known-as list in site.config.mjs');
   assert.equal(shortOf({ web: 'M.Salah', name: 'Mohamed Salah' }), 'Salah', "FPL's initial-dot names become the surname");
   assert.equal(shortOf({ web: 'Wirtz', name: 'Florian Wirtz' }), 'Wirtz');
+  // every Premier League club gets a page: how it compares, shot maps, and its squad (tap a name for the pop-up)
+  assert.equal(Object.keys(P.clubSlugs).length, P.seasons.length);
+  assert.ok(P.seasons.filter((t) => t.fpl).length >= 17, 'clubs matched to their Fantasy Premier League club (the test results are from an older season, with three clubs not in this one)');
+  const idx = clubsPage(ctx);
+  assert.doesNotMatch(idx, /undefined|NaN|\[object Object\]|Infinity/);
+  assert.equal((idx.match(/href="\/stats\/clubs\/[a-z0-9-]+\/"/g) || []).length, P.seasons.length);
+  for (const t of P.seasons) {
+    const html = clubPage(ctx, t);
+    assert.doesNotMatch(html, /undefined|NaN|\[object Object\]|Infinity/, t.name);
+    assert.ok(html.includes(`<h1 class="page-title">${t.name.replace(/&/g, '&amp;')} in numbers</h1>`), t.name);
+    const squad = P.players.filter((p) => p.team === t.fpl && p.mins > 0);
+    assert.equal((html.match(/class="pl-link" data-pl=/g) || []).length, squad.length, `${t.name}: every player who has played`);
+    assert.match(html, /Where the shots come from[\s\S]*When the goals come[\s\S]*The squad/);
+    if (squad.length) assert.match(html, /data-pl-ctx="/); else assert.match(html, /squad isn't available/);
+    if (ctx.stats.compare?.pl) assert.match(html, /How [^<]+ compare<\/h2>[\s\S]*<th scope="col">Rank<\/th>/);
+  }
+  const lfcSeason = P.seasons.find((t) => String(t.id) === String(P.lfcEspn));
+  assert.match(clubPage(ctx, lfcSeason), /href="\/stats\/team\/"/);
+  assert.match(clubPage(ctx, lfcSeason), /class="pl-page" href="\/stats\/players\/florian-wirtz\/#wheel"/);
+  assert.match(teamPage(ctx), /<a href="\/stats\/clubs\/[a-z0-9-]+\/">/, 'the expected table links to the club pages');
+  assert.match(sp, /<a href="\/stats\/clubs\/"><b>Premier League clubs<\/b>/);
+  assert.match(prof, /<a href="\/stats\/clubs\/">Clubs<\/a>/, 'in the stats tabs');
 });
 
 test('pro: the built site has the pages, the data files and the sitemap entries', async () => {
@@ -251,7 +274,9 @@ test('pro: the built site has the pages, the data files and the sitemap entries'
   assert.ok(dirs.includes('index.html') && dirs.includes('florian-wirtz'), dirs.join());
   for (const f of ['stats/team/index.html', 'stats/compare/index.html', 'data/players.json', 'data/shots.json', 'assets/leaders.js', 'assets/compare.js', 'assets/pro-core.js', 'assets/pro-charts.js']) await readFile(join(out, f));
   const sm = await readFile(join(out, 'sitemap.xml'), 'utf8');
-  for (const p of ['/stats/team/', '/stats/players/', '/stats/compare/', '/stats/players/florian-wirtz/']) assert.ok(sm.includes(p), p);
+  for (const p of ['/stats/team/', '/stats/players/', '/stats/compare/', '/stats/players/florian-wirtz/', '/stats/clubs/', '/stats/clubs/liverpool/']) assert.ok(sm.includes(p), p);
+  await readFile(join(out, 'stats/clubs/index.html'));
+  await readFile(join(out, 'stats/clubs/liverpool/index.html'));
   const js = await readFile(join(out, 'assets/compare.js'), 'utf8');
   assert.match(js, /from '\/assets\/pro-charts\.js\?v=[0-9a-f]{10}'/);
 });

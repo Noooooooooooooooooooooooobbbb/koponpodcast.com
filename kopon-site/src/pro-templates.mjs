@@ -28,7 +28,7 @@ const day = (d) => { const t = new Date(d); return Number.isFinite(t.getTime()) 
 
 /** The tabs across the top of every deep stats page */
 export function proNav(active) {
-  const tabs = [['/stats/', 'Stats'], ['/stats/team/', 'Team'], ['/stats/players/', 'Players'], ['/stats/compare/', 'Compare']];
+  const tabs = [['/stats/', 'Stats'], ['/stats/team/', 'Team'], ['/stats/clubs/', 'Clubs'], ['/stats/players/', 'Players'], ['/stats/compare/', 'Compare']];
   return `<nav class="pro-nav" aria-label="Stats sections">${tabs.map(([h, t]) => `<a href="${h}"${h === active ? ' aria-current="page"' : ''}>${esc(t)}</a>`).join('')}</nav>`;
 }
 
@@ -323,19 +323,18 @@ export function compareTeamsSection(ctx) {
 </section>`;
 }
 
-// ---- Liverpool's season -------------------------------------------------------------------------------------------------
-export function teamPage(ctx) {
+// ---- a club's season (Liverpool's team page and every club page) ----------------------------------------------------------
+/** The season sections for one club: tiles, match by match, shot maps, goal timings, game states, home and away */
+export function seasonParts(ctx, us, { name, forShots = [], againstShots = [] }) {
   const P = ctx.stats.pro;
   const S = P.seasons || [];
-  const us = S.find((t) => String(t.id) === String(P.lfcEspn));
-  if (!us) return '';
   const lg = (f) => S.reduce((a, t) => a + f(t), 0) / Math.max(1, S.length);
   const pm = (v, t) => (t.P ? v / t.P : 0);
   const games = us.games.slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const sum = (a) => a.reduce((x, y) => x + y, 0);
   const shotStats = (list) => {
     const np = list.filter((s) => !s[5]);
-    return [['Shots per match', (list.length / us.P).toFixed(1)], ['xG per match (Kop On)', (sum(list.map((s) => s[2])) / us.P).toFixed(2)], ['Average chance (xG per shot)', np.length ? (sum(np.map((s) => s[2])) / np.length).toFixed(2) : '–'], ['From inside the box', list.length ? `${Math.round((list.filter((s) => s[0] != null && s[0] >= 83 && s[1] >= 21 && s[1] <= 79).length / list.length) * 100)}%` : '–'], ['Headers', list.filter((s) => s[4]).length]];
+    return [['Shots per match', (list.length / Math.max(1, us.P)).toFixed(1)], ['xG per match (Kop On)', (sum(list.map((s) => s[2])) / Math.max(1, us.P)).toFixed(2)], ['Average chance (xG per shot)', np.length ? (sum(np.map((s) => s[2])) / np.length).toFixed(2) : '–'], ['From inside the box', list.length ? `${Math.round((list.filter((s) => s[0] != null && s[0] >= 83 && s[1] >= 21 && s[1] <= 79).length / list.length) * 100)}%` : '–'], ['Headers', list.filter((s) => s[4]).length]];
   };
   const mi = P.matchInfo || {};
   const info = (s) => { const m = mi[s[7]]; return m ? `${m.h} ${m.hs}–${m.as} ${m.a}, ${m.d}` : ''; };
@@ -345,40 +344,64 @@ export function teamPage(ctx) {
   const stateBar = (s, tot) => `<div class="state-bar" role="img" aria-label="${esc(`Winning ${Math.round((s.lead / tot) * 100)}%, drawing ${Math.round((s.draw / tot) * 100)}%, losing ${Math.round((s.trail / tot) * 100)}% of the time`)}">${[['lead', 'Winning'], ['draw', 'Drawing'], ['trail', 'Losing']].map(([k, l]) => `<span class="s-${k}" style="width:${((s[k] / tot) * 100).toFixed(1)}%" title="${l} ${Math.round((s[k] / tot) * 100)}%">${s[k] / tot > 0.12 ? `${l} ${Math.round((s[k] / tot) * 100)}%` : ''}</span>`).join('')}</div>`;
   const avgF = Array.from({ length: 7 }, (_, i) => lg((t) => t.gfBy[i])), avgA = Array.from({ length: 7 }, (_, i) => lg((t) => t.gaBy[i]));
   const ha = [['Home', us.home], ['Away', us.away]].map(([l, h]) => `<tr><th scope="row">${l}</th><td>${h.P}</td><td>${h.pts}</td><td>${h.P ? (h.pts / h.P).toFixed(2) : '–'}</td><td>${h.GF}–${h.GA}</td><td>${h.P ? (h.xgf / h.P).toFixed(2) : '–'}</td><td>${h.P ? (h.xga / h.P).toFixed(2) : '–'}</td></tr>`).join('');
-  const xt = S.map((t) => `<tr${t === us ? ' class="us"' : ''}><td>${t.pos}</td><th scope="row">${esc(t.short || t.name)}</th><td>${t.P}</td><td>${t.pts}</td><td>${t.xpts.toFixed(1)}</td><td class="${t.pts - t.xpts >= 0 ? 'diff-up' : 'diff-down'}">${signed(t.pts - t.xpts, 1)}</td><td>${t.xpos}</td><td>${t.GF}–${t.GA}</td><td>${t.xgf.toFixed(1)}</td><td>${t.xga.toFixed(1)}</td><td>${signed(t.xgf - t.xga, 1)}</td></tr>`).join('');
   const rankOf = (f, dir = 1) => [...S].sort((a, b) => dir * (f(b) - f(a))).indexOf(us) + 1;
-  const ord = (n) => `${n}${['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10 < 4 ? n % 10 : 0]}`;
   const tiles = [
-    [ord(us.pos), 'In the table', `${us.pts} points from ${us.P}`],
-    [us.xpts.toFixed(1), 'Expected points', `${ord(us.xpos)} on chances created and allowed`],
-    [pm(us.xgf, us).toFixed(2), 'xG per match', `${ord(rankOf((t) => pm(t.xgf, t)))} in the league`],
-    [pm(us.xga, us).toFixed(2), 'xG against per match', `${ord(rankOf((t) => pm(t.xga, t), -1))} best`],
+    [ordinal(us.pos), 'In the table', `${us.pts} points from ${us.P}`],
+    [us.xpts.toFixed(1), 'Expected points', `${ordinal(us.xpos)} on chances created and allowed`],
+    [pm(us.xgf, us).toFixed(2), 'xG per match', `${ordinal(rankOf((t) => pm(t.xgf, t)))} in the league`],
+    [pm(us.xga, us).toFixed(2), 'xG against per match', `${ordinal(rankOf((t) => pm(t.xga, t), -1))} best`],
     [signed(us.GF - us.xgf, 1), 'Finishing', `${us.GF} goals from ${us.xgf.toFixed(1)} xG`],
     [signed(us.xga - us.GA, 1), 'Goals kept out', `${us.GA} conceded from ${us.xga.toFixed(1)} xG against`],
   ];
+  const poss = /s$/.test(name) ? `${name}'` : `${name}'s`;
+  return {
+    pm,
+    tiles: `<div class="pro-tiles">${tiles.map(([v, l, s]) => `<div class="pro-tile"><b>${esc(v)}</b><span>${esc(l)}</span><small>${esc(s)}</small></div>`).join('')}</div>`,
+    trend: `<section class="block" aria-labelledby="tr-h"><h2 class="h2" id="tr-h">Match by match</h2>${trendSvg(games)}
+<p class="fine">Hover over (or tap) a match for the details, including ${esc(poss)} chance of winning it from the quality of the shots on both sides.</p></section>`,
+    shots: `<section class="block" aria-labelledby="sh-h"><h2 class="h2" id="sh-h">Where the shots come from</h2>
+<div class="two"><div><h3 class="h3">${esc(poss)} shots</h3>${halfPitchSvg(forShots, { cls: 'mg-us', label: `${poss} Premier League shots`, info, who })}<table class="duel kv"><tbody>${shotStats(forShots).map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div>
+<div><h3 class="h3">Shots against ${esc(name)}</h3>${halfPitchSvg(againstShots, { cls: 'mg-them', label: `Premier League shots against ${name}`, info, who })}<table class="duel kv"><tbody>${shotStats(againstShots).map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div></div></section>`,
+    timing: `<section class="block" aria-labelledby="tb-h"><h2 class="h2" id="tb-h">When the goals come</h2>${timeBarsSvg(us.gfBy, us.gaBy, { avgF, avgA })}</section>`,
+    state: `<section class="block" aria-labelledby="gs-h"><h2 class="h2" id="gs-h">Winning, drawing, losing</h2>
+<p class="fine">How much of each match ${esc(name)} spend ahead, level and behind.</p>
+<h3 class="h3">${esc(name)}</h3>${stateBar(st, stTot)}<h3 class="h3">Premier League average</h3>${stateBar(lgSt, lgSt.lead + lgSt.draw + lgSt.trail)}</section>`,
+    homeAway: `<section class="block" aria-labelledby="ha-h"><h2 class="h2" id="ha-h">Home and away</h2><div class="table-wrap" data-allow-scroll><table class="players"><thead><tr><th scope="col"></th><th scope="col">P</th><th scope="col">Pts</th><th scope="col">Per match</th><th scope="col">Goals</th><th scope="col">xG</th><th scope="col">xG against</th></tr></thead><tbody>${ha}</tbody></table></div></section>`,
+  };
+}
+export const ordinal = (n) => `${n}${['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10 < 4 ? n % 10 : 0]}`;
+
+/** The expected table (team page and the clubs index) */
+export function expectedTable(S, us = null, href = null) {
+  const xt = S.map((t) => `<tr${t === us ? ' class="us"' : ''}><td>${t.pos}</td><th scope="row">${href ? `<a href="${esc(href(t))}">${esc(t.short || t.name)}</a>` : esc(t.short || t.name)}</th><td>${t.P}</td><td>${t.pts}</td><td>${t.xpts.toFixed(1)}</td><td class="${t.pts - t.xpts >= 0 ? 'diff-up' : 'diff-down'}">${signed(t.pts - t.xpts, 1)}</td><td>${t.xpos}</td><td>${t.GF}–${t.GA}</td><td>${t.xgf.toFixed(1)}</td><td>${t.xga.toFixed(1)}</td><td>${signed(t.xgf - t.xga, 1)}</td></tr>`).join('');
+  return `<div class="table-wrap" data-allow-scroll><table class="players xpts-table"><thead><tr><th scope="col">#</th><th scope="col">Team</th><th scope="col">P</th><th scope="col">Pts</th><th scope="col"><abbr title="Expected points">xPts</abbr></th><th scope="col"><abbr title="Points minus expected points">+/−</abbr></th><th scope="col"><abbr title="Position on expected points">xPos</abbr></th><th scope="col">Goals</th><th scope="col">xG</th><th scope="col"><abbr title="xG against">xGA</abbr></th><th scope="col"><abbr title="xG difference">xGD</abbr></th></tr></thead><tbody>${xt}</tbody></table></div>`;
+}
+
+export function teamPage(ctx) {
+  const P = ctx.stats.pro;
+  const S = P.seasons || [];
+  const us = S.find((t) => String(t.id) === String(P.lfcEspn));
+  if (!us) return '';
+  const X = seasonParts(ctx, us, { name: 'Liverpool', forShots: P.usFor, againstShots: P.usAgainst });
+  const pm = X.pm;
   const content = `
 <div class="wrap page-head">
 <p class="crumbs"><a href="/home/">Home</a> / <a href="/stats/">Stats</a> / Team</p>
 ${proNav('/stats/team/')}
 <h1 class="page-title">Liverpool's season in numbers</h1>
 <p class="lede">How good Liverpool's chances have been, how many they've given away, and where the points should have been: every Premier League match, shot by shot.</p>
-<div class="pro-tiles">${tiles.map(([v, l, s]) => `<div class="pro-tile"><b>${esc(v)}</b><span>${esc(l)}</span><small>${esc(s)}</small></div>`).join('')}</div>
+${X.tiles}
 </div>
 <div class="wrap preview">
 ${compareTeamsSection(ctx)}
-<section class="block${ctx.stats?.compare?.pl ? '' : ' first'}" aria-labelledby="tr-h"><h2 class="h2" id="tr-h">Match by match</h2>${trendSvg(games)}
-<p class="fine">Hover over (or tap) a match for the details, including Liverpool's chance of winning it from the quality of the shots on both sides.</p></section>
-<section class="block" aria-labelledby="sh-h"><h2 class="h2" id="sh-h">Where the shots come from</h2>
-<div class="two"><div><h3 class="h3">Liverpool's shots</h3>${halfPitchSvg(P.usFor, { cls: 'mg-us', label: "Liverpool's Premier League shots", info, who })}<table class="duel kv"><tbody>${shotStats(P.usFor).map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div>
-<div><h3 class="h3">Shots against Liverpool</h3>${halfPitchSvg(P.usAgainst, { cls: 'mg-them', label: 'Premier League shots against Liverpool', info, who })}<table class="duel kv"><tbody>${shotStats(P.usAgainst).map(([k, v]) => `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div></div></section>
-<section class="block" aria-labelledby="tb-h"><h2 class="h2" id="tb-h">When the goals come</h2>${timeBarsSvg(us.gfBy, us.gaBy, { avgF, avgA })}</section>
-<section class="block" aria-labelledby="gs-h"><h2 class="h2" id="gs-h">Winning, drawing, losing</h2>
-<p class="fine">How much of each match Liverpool spend ahead, level and behind.</p>
-<h3 class="h3">Liverpool</h3>${stateBar(st, stTot)}<h3 class="h3">Premier League average</h3>${stateBar(lgSt, lgSt.lead + lgSt.draw + lgSt.trail)}</section>
-<section class="block" aria-labelledby="ha-h"><h2 class="h2" id="ha-h">Home and away</h2><div class="table-wrap" data-allow-scroll><table class="players"><thead><tr><th scope="col"></th><th scope="col">P</th><th scope="col">Pts</th><th scope="col">Per match</th><th scope="col">Goals</th><th scope="col">xG</th><th scope="col">xG against</th></tr></thead><tbody>${ha}</tbody></table></div></section>
+${X.trend.replace('<section class="block"', `<section class="block${ctx.stats?.compare?.pl ? '' : ' first'}"`)}
+${X.shots}
+${X.timing}
+${X.state}
+${X.homeAway}
 <section class="block" aria-labelledby="xt-h"><h2 class="h2" id="xt-h">The expected table</h2>
 <p class="fine">Every team's points from the quality of their chances: each match is played out from its shots (every shot's xG is its chance of going in), giving each side a chance of winning, drawing and losing. A team with more points than expected has finished well, kept well, or been lucky.</p>
-<div class="table-wrap" data-allow-scroll><table class="players xpts-table"><thead><tr><th scope="col">#</th><th scope="col">Team</th><th scope="col">P</th><th scope="col">Pts</th><th scope="col"><abbr title="Expected points">xPts</abbr></th><th scope="col"><abbr title="Points minus expected points">+/−</abbr></th><th scope="col"><abbr title="Position on expected points">xPos</abbr></th><th scope="col">Goals</th><th scope="col">xG</th><th scope="col"><abbr title="xG against">xGA</abbr></th><th scope="col"><abbr title="xG difference">xGD</abbr></th></tr></thead><tbody>${xt}</tbody></table></div></section>
+${expectedTable(S, us, P.clubSlugs ? (t) => `/stats/clubs/${P.clubSlugs[t.id]}/` : null)}</section>
 <p class="sources-note">Premier League only, from every match's commentary on ESPN: xG for each shot is Kop On's own estimate (from where and how the shot was taken), so it won't match Opta's exactly. Points and goals from ESPN. Updated after each match.</p>
 </div>`;
   return layout(ctx, { path: '/stats/team/', active: '/stats/', title: "Liverpool's season stats", description: `Liverpool's Premier League season shot by shot: ${pm(us.xgf, us).toFixed(2)} xG per match, ${pm(us.xga, us).toFixed(2)} against, compared with the Premier League and Champions League averages and any club, plus the expected points table and shot maps.`, stats: true, pro: ctx.stats?.compare?.pl ? 'team.js' : undefined }, content);
@@ -422,6 +445,7 @@ export function proBand(ctx) {
   const cards = [
     us && ['/stats/team/', "Liverpool's season", `${us.xpts.toFixed(1)} expected points (${us.pts} won). xG, shot maps, when the goals come and the expected table.`],
     ['/stats/players/', 'Player stats', `${topXg ? `${shortOf(topXg)} leads the squad with ${topXg.xg.toFixed(1)} xG, ${shortOf(topXa)} with ${topXa.xa.toFixed(1)} xA. ` : ''}Every Premier League player, sortable.`],
+    P.clubSlugs && ['/stats/clubs/', 'Premier League clubs', 'Every club in numbers: how it compares, shot maps, when its goals come, and its whole squad with every player\'s stats wheel.'],
     ['/stats/compare/', 'Compare players', 'Any two Premier League players side by side: radars, per-90 numbers and shot maps.'],
   ].filter(Boolean);
   return `<section class="block first" aria-labelledby="deep-h"><div class="section-head"><h2 id="deep-h">Deep stats</h2></div><div class="rooms">${cards.map(([h, t, d]) => `<article class="room"><a href="${h}"><h3>${esc(t)}</h3><p>${esc(d)}</p><span class="go">Open →</span></a></article>`).join('')}</div></section>`;

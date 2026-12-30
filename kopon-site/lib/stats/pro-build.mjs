@@ -61,12 +61,30 @@ export async function buildPro({ espn, api, fetchImpl, fpl, events, team, cache,
   }
 
   const seasons = teamSeasons(matches);
+  // every club's shots for and against, its Fantasy Premier League club and a web address, for the club pages
+  const clubShots = {};
+  for (const m of matches) {
+    for (const [side, t] of [[0, m.h], [1, m.a]]) {
+      const c = (clubShots[t.id] ||= { for: [], against: [] });
+      for (const s of m.s) (s[0] === side ? c.for : c.against).push([s[2], s[3], s[4], s[5], s[8], s[9], s[1], m.id, s[6]]);
+    }
+  }
+  const clubSlugs = {};
+  const usedClub = new Set();
+  for (const t of seasons) {
+    const f = fpl.teams.find((x) => sameClub(x.name, t.name) || sameClub(x.name, t.short) || sameClub(x.short, t.short));
+    if (f) t.fpl = f.id;
+    let slug = slugify(t.name) || `club-${t.id}`;
+    while (usedClub.has(slug)) slug += '-2';
+    usedClub.add(slug);
+    clubSlugs[t.id] = slug;
+  }
   return {
     updated: now.toISOString(), gw: fpl.gw, lfcTeam: lfc.id, lfcEspn,
     teams: fpl.teams.map((t) => ({ id: t.id, name: t.name, short: t.short })),
     players, pool: P.pool, radar: RADAR_BY_POS,
     logs: Object.fromEntries(ours.map((p) => [p.id, logs[p.id] || []])), logsFailed: failed,
-    shots, matchInfo, usFor, usAgainst, seasons,
+    shots, matchInfo, usFor, usAgainst, seasons, clubShots, clubSlugs,
     roleMatches: Object.keys(cache.plroles.fx || {}).length, rolesError,
     shotMatches: matches.length, matchedShare: sp.total ? sp.matched / sp.total : 0,
   };
