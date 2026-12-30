@@ -334,6 +334,7 @@ Each article needs a title, a summary of up to 155 characters, 250 to 2,000 word
 ## The Stats page (/stats/)
 
 The page opens with buttons, each with a line of what's in it, that jump to its sections:
+- **Premier League clubs:** opens the club pages (see Deep stats below).
 - **Player stats:** straight to the player table. Tap any player there (or in the squad and leaderboard on the Players page) and his page opens at his **stats wheel**, so it's on screen straight away.
 - **Season stats:** the team first (the season so far, the Premier League and Champions League tables, how Liverpool compare with every club) and then the players (the player table, the top scorers). There are links to the team dashboard, every Premier League player, and Compare.
 - **Previous matches:** every recent result with its xG. Each one opens its match page: key numbers, shot map, chance quality, momentum, line-ups, and player stats and ratings.
@@ -341,9 +342,15 @@ The page opens with buttons, each with a line of what's in it, that jump to its 
 
 ## Deep stats (/stats/team/, /stats/players/, /stats/compare/)
 
-Linked from Season stats, three deeper sections. They are Premier League, apart from the player pages, which also cover the Champions League and the cups:
+Linked from Season stats, four deeper sections. They are Premier League, apart from the player pages, which also cover the Champions League and the cups:
 
 - **Team** (`/stats/team/`): first, **how Liverpool compare**: their Premier League numbers per match (points, goals, xG, shots, chances, pressing, possession, passing, crosses, set pieces, discipline) against the average Premier League team and the average Champions League team, plus a column for any Premier League or Champions League club you pick (the choice is kept in the address, so it can be shared). Then Liverpool's xG for and against in every match, shot maps for and against, when the goals come (every 15 minutes, against the league average), how much of each match Liverpool spend winning, drawing and losing, home and away, and **the expected table**: every team's points from the quality of their chances (each match is played out from its shots).
+- **Clubs** (`/stats/clubs/`): all 20 Premier League clubs in table order (played, won, drawn, lost, goals, points, xG and xG against per match, expected points). Each club has its own page (for example `/stats/clubs/arsenal/`):
+  - **Tiles:** table position, expected points, xG and xG against per match (with their league ranks), finishing and goals kept out.
+  - **How they compare:** every per-match number Liverpool's team page uses (results, attack, defence, possession, passing, set pieces, discipline), with the club's rank among the 20 and the league average. ▲ and ▼ show better or worse than average.
+  - **The same sections as Liverpool's team page:** match by match, shot maps for and against (tap any shot), when the goals come, winning/drawing/losing and home and away.
+  - **The squad:** every player who has played in the league this season, most minutes first, with his role, minutes, starts, goals, assists, xG, xA, shots, key passes and xG+xA per 90. **Tap a name** for his pop-up: stats wheel against his role, season and Compare. On phones the names stay in place while the numbers scroll. Players under 450 minutes are greyed out.
+  - The expected table on the team page links to each club's page. The squad comes from Fantasy Premier League; if it's ever missing for a club, the page says so.
 - **Players** (`/stats/players/`): a page for every Liverpool player who has played in the league. Buttons at the top switch between **All comps**, **Premier League**, **Champions League** and **cups** (a competition he hasn't played in is greyed out). The page opens on the Premier League. The choice goes in the address (for example `?comp=cl` or `?comp=all`), so a shared link opens on the same one.
   - **Premier League:** Opta's numbers, a percentile "pizza" (stats wheel) comparing him with every Premier League player in his specialist role (450+ minutes; every player with league minutes gets one, and under 180 minutes it carries a very-small-sample warning), his season heatmap, his shot map and his numbers match by match.
   - **All comps stats wheel:** the All comps tab has its own wheel of six measures: goals, xG, shots, assists, xA and key passes, per 90 minutes across every competition, against the league numbers of every Premier League player in his role (450+ league minutes). All six come from ESPN's match commentary, worked out the same way for every player, so it compares like with like (xG and xA there are Kop On's own estimates, so they differ a little from Opta's on the Premier League tab). There are no defending numbers for cup and European games, so it has no defending slices. Goalkeepers get a short note instead, because saves and goals-against numbers are only kept for the league. Small and very small samples carry a warning.
