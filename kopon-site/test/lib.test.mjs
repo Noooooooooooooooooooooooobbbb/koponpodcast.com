@@ -603,3 +603,19 @@ test('editor: password, GitHub save/load, validation', async () => {
   assert.equal(j.sha, 'sha1'); assert.equal(j.edits.changes.k1.headline, 'New H');
   assert.deepEqual(cleanEdits({ pinned: [{ headline: 'old', until: '2020-01-01' }] }).pinned, [], 'expired stories are tidied away');
 });
+
+test('rebuild: as soon as the live centre says the match has finished', () => {
+  const feed = { count: 3, signature: 's', latestGuid: 'g' };
+  const live = { signature: 's', latestGuid: 'g', builtAt: '2026-12-30T22:28:18Z', nextKickoff: '2026-12-30T20:15Z', lastMatch: 'old' };
+  const match = { state: 'post', id: '401879194', finalWhistle: '2026-12-30T22:17:45Z' };
+  const at = (t, m = match, l = live) => decideRebuild(l, feed, { now: new Date(t), match: m });
+  assert.equal(at('2026-12-30T22:45:00Z').rebuild, true, 'the live site has an older match: build now');
+  assert.match(at('2026-12-30T22:45:00Z').reason, /Match finished/);
+  assert.equal(at('2026-12-30T22:40:00Z', match, { ...live, lastMatch: '401879194' }).rebuild, false, 'already has it');
+  assert.equal(at('2026-12-30T22:40:00Z', { ...match, state: 'in' }).rebuild, false, 'still going');
+  assert.equal(at('2026-12-30T23:20:00Z').rebuild, false, 'after 45 minutes: only in the 3-hourly slots');
+  assert.equal(at('2026-12-31T00:05:00Z').rebuild, true, 'the next slot');
+  // a build that has only just finished gets 15 minutes before another is asked for
+  assert.equal(at('2026-12-30T22:38:00Z', match, { ...live, builtAt: '2026-12-30T22:30:00Z' }).rebuild, false);
+  assert.equal(at('2026-12-30T22:18:30Z', match, { ...live, builtAt: '2026-12-30T22:10:00Z' }).rebuild, true, 'built before the final whistle: straight away');
+});

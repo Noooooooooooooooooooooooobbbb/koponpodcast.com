@@ -10,14 +10,15 @@ import { sameClub, findRow } from './clubs.mjs';
 import { fetchFpl, fplOut } from './fpl.mjs';
 import { buildPro } from './pro-build.mjs';
 import { buildScout } from './scout.mjs';
-import { plFixtureFor, addOptaCodes } from '../live.mjs';
+import { plFixtureFor, addOptaCodes, usePlFormation, applyStartShape } from '../live.mjs';
+import { readFileSync } from 'node:fs';
 import { competition } from './teams.mjs';
 import { liveSummary } from '../live.mjs';
 import { matchTotals, shotList, momentum } from '../match.mjs';
 import { playerLines, flappyRating } from './espn.mjs';
 import { lineupFor, orderForFormation, surname } from '../fans/build.mjs';
 
-const REPORT_V = 2; // bump when the match report's shape changes, so old ones are rebuilt
+const REPORT_V = 3; // bump when the match report's shape changes, so old ones are rebuilt
 
 // A finished match, as its match page needs it (kept between builds: finished matches don't change)
 export function matchReport(sum, ev, teamId) {
@@ -78,7 +79,7 @@ export async function buildStats({ fetchImpl, env = {}, config, now = new Date()
   const sources = [];
   const note = (name, ok, detail = '') => sources.push({ name, ok, detail });
   const team = { id: String(sc.espnTeamId || '364'), name: sc.teamName || 'Liverpool' };
-  const data = { updated: now.toISOString(), team, next: [], previews: [], results: [], season: null, seasonLeague: null, tables: {}, scorers: [], ranks: null, players: [], playersSource: null, sources, nextKickoff: null, inPlay: null, afUsage: null };
+  const data = { updated: now.toISOString(), team, next: [], previews: [], results: [], season: null, seasonLeague: null, tables: {}, scorers: [], ranks: null, players: [], playersSource: null, sources, nextKickoff: null, inPlay: null, lastMatch: null, afUsage: null };
 
   // 0. Every club's colours (ESPN's), for the match stats; kept from earlier builds if ESPN is down
   data.colours = { ...(cache.colours || {}) };
@@ -104,6 +105,7 @@ export async function buildStats({ fetchImpl, env = {}, config, now = new Date()
       return { id: e.id, date: e.date, comp: e.league, home, gf, ga, r: gf > ga ? 'W' : gf < ga ? 'L' : 'D', opp };
     });
     data.inPlay = mine.live?.[0]?.date || null; // a match still going (e.g. extra time) when this build ran
+    data.lastMatch = mine.past?.[0]?.id || null; // the latest finished match this build has
     data.season = E.teamSeason(mine, team.id, now);
     data.seasonLeague = E.teamSeason(mine, team.id, now, mine.past.find((e) => /premier league/i.test(e.league))?.league || 'Premier League');
     note('ESPN fixtures & results', true);
@@ -227,18 +229,40 @@ export async function buildStats({ fetchImpl, env = {}, config, now = new Date()
     let coded = 0;
     for (const rep of data.reports) {
       const keep = R[rep.id];
-      if (rep.optaMatch || keep?.optaTried || !/premier league/i.test(rep.comp || '')) { if (rep.optaMatch) coded++; continue; }
+      // (plShape: the starting positions have been taken from the Premier League too)
+      if ((rep.optaMatch && (rep.plShape || keep?.plShapeTried)) || (!rep.optaMatch && keep?.optaTried && keep?.plShapeTried) || !/premier league/i.test(rep.comp || '')) { if (rep.optaMatch) coded++; continue; }
       try {
         const fix = await plFixtureFor({ fetchImpl, ev: { id: rep.id, date: rep.date, league: rep.comp }, home: rep.home, away: rep.away, signal, now });
         const om = String(fix?.altIds?.opta || '').replace(/^g/, '');
         if (/^\d+$/.test(om)) {
           rep.optaMatch = om; addOptaCodes(rep.lineups, fix, { ...rep.home, ha: 'home' }, { ...rep.away, ha: 'away' }); coded++;
-          if (keep) { keep.optaMatch = om; keep.lineups = rep.lineups; }
+          // the starting positions from the Premier League (ESPN's, after the match, are the shape at the end)
+          usePlFormation(rep.lineups, fix, { ...rep.home, ha: 'home' }, { ...rep.away, ha: 'away' });
+          rep.plShape = true;
+          if (keep) { keep.optaMatch = om; keep.lineups = rep.lineups; keep.plShape = true; }
         }
       } catch { /* tried; the pop-up still shows ESPN's numbers */ }
-      if (keep) keep.optaTried = true;
+      if (keep) { keep.optaTried = true; keep.plShapeTried = true; }
     }
-    if (recent.length) note('Match pages (ESPN)', data.reports.length > 0, `${data.reports.length} of ${recent.length} recent matches${coded ? `; full player stats for ${coded}` : ''}`);
+    // starting positions: recorded by the live centre before the first substitution (ESPN and the Premier League
+    // only show the shape at the end of the match afterwards); a few older ones are written down by hand
+    let manual = {};
+    try { manual = JSON.parse(readFileSync(new URL('../../content/start-lineups.json', import.meta.url), 'utf8')); } catch { /* none */ }
+    let started = 0;
+    for (const rep of data.reports) {
+      const keep = R[rep.id];
+      let shape = manual[rep.id] || keep?.start || null;
+      // asked once per match (kept with the match), and again on each build in its first day
+      if (!shape && !keep?.startTried && config.siteUrl && fetchImpl && now.getTime() - Date.parse(rep.date) < 120 * 86400000) {
+        try {
+          const r = await fetchImpl(`${String(config.siteUrl).replace(/\/+$/, '')}/api/live?start=${encodeURIComponent(rep.id)}`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
+          if (r.ok) { const j = await r.json(); if (String(j?.id) === String(rep.id) && j.home?.xi?.length === 11 && j.away?.xi?.length === 11) shape = j; }
+        } catch { /* ESPN's and the Premier League's positions stand */ }
+      }
+      if (keep && now.getTime() - Date.parse(rep.date) > 24 * 3600000) { keep.startTried = true; if (shape && !manual[rep.id]) keep.start = shape; }
+      if (shape) { applyStartShape(rep.lineups, shape); started++; }
+    }
+    if (recent.length) note('Match pages (ESPN)', data.reports.length > 0, `${data.reports.length} of ${recent.length} recent matches${coded ? `; full player stats for ${coded}` : ''}${started ? `; starting positions for ${started}` : ''}`);
   }
 
   // 5. The next five matches, each with a preview

@@ -1,0 +1,92 @@
+{
+  "401879194": {
+    "note": "Aston Villa 2-5 Liverpool, 30 Dec 2026: the starting positions from the Premier League's own line-up before kick-off (checked against Google). Each row runs right to left.",
+    "home": {
+      "formation": "4-2-3-1",
+      "xi": [
+        {
+          "name": "Suzuki"
+        },
+        {
+          "name": "Cash"
+        },
+        {
+          "name": "Mings"
+        },
+        {
+          "name": "Torres"
+        },
+        {
+          "name": "Maatsen"
+        },
+        {
+          "name": "Kamara"
+        },
+        {
+          "name": "Harwood-Bellis"
+        },
+        {
+          "name": "Mbaye"
+        },
+        {
+          "name": "McGinn"
+        },
+        {
+          "name": "Manzambi"
+        },
+        {
+          "name": "Jackson"
+        }
+      ]
+    },
+    "away": {
+      "formation": "4-2-3-1",
+      "xi": [
+        {
+          "name": "Alisson Becker",
+          "opta": "116535"
+        },
+        {
+          "name": "Jeremie Frimpong",
+          "opta": "216094"
+        },
+        {
+          "name": "Ronald Araujo",
+          "opta": "445087"
+        },
+        {
+          "name": "Jacquet",
+          "opta": "606702"
+        },
+        {
+          "name": "Kostas Tsimikas",
+          "opta": "214285"
+        },
+        {
+          "name": "Trey Nyoni",
+          "opta": "591386"
+        },
+        {
+          "name": "Alexis Mac Allister",
+          "opta": "243016"
+        },
+        {
+          "name": "Dominik Szoboszlai",
+          "opta": "424876"
+        },
+        {
+          "name": "Florian Wirtz",
+          "opta": "494595"
+        },
+        {
+          "name": "Bradley Barcola",
+          "opta": "482616"
+        },
+        {
+          "name": "Alexander Isak",
+          "opta": "219168"
+        }
+      ]
+    }
+  }
+}

@@ -88,7 +88,8 @@ export function parseKickoffs(text) {
 /** Is a match on (or close) right now, so the LIVE strip should check? */
 export function inMatchWindow(kickoffs, now = Date.now()) {
   const ukDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
-  return kickoffs.some((k) => (k.t ? now >= k.t - 75 * 60000 && now <= k.t + 4 * 3600000 : k.day === ukDay));
+  // up to 5 h after kick-off; /api/live itself stops showing the match 2 h after the final whistle
+  return kickoffs.some((k) => (k.t ? now >= k.t - 75 * 60000 && now <= k.t + 5 * 3600000 : k.day === ukDay));
 }
 
 // "57'", "HT", "FT", or the kick-off time

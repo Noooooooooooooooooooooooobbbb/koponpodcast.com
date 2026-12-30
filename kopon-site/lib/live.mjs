@@ -11,7 +11,9 @@ import { sameClub } from './stats/clubs.mjs';
 import { formationSlots } from '../src/assets/fans-core.js';
 
 const MIN = 60000;
-export const WINDOW = { before: 75 * MIN, after: 4 * 60 * MIN }; // show the match from 75 min before kick-off to 4 h after
+// show the match from 75 min before kick-off until 2 h after the final whistle (a match is looked for up to 5 h after
+// kick-off, which covers extra time and penalties)
+export const WINDOW = { before: 75 * MIN, after: 2 * 60 * MIN, max: 5 * 60 * MIN };
 
 // "English Premier League" → "Premier League" (as on the rest of the site)
 export const compName = (c) => String(c || '').replace(/^(English|UEFA|Spanish)\s+/i, '').trim();
@@ -323,12 +325,26 @@ export function liveSummary(sum, ev = {}) {
   };
 }
 
-// Which match to show: one in progress, else the nearest within 75 min before kick-off to 4 h after
-export function pickMatch(fx, now = new Date()) {
+/** When the final whistle went: the latest timestamp in ESPN's match events and commentary (full time, or the end of
+ *  extra time or penalties), else about 115 minutes after kick-off */
+export function finalWhistle(sum, ev) {
+  let last = 0;
+  for (const x of [...(sum?.keyEvents || []), ...(sum?.commentary || [])]) {
+    const t = Date.parse(x?.wallclock || x?.play?.wallclock || '');
+    if (Number.isFinite(t) && t > last) last = t;
+  }
+  const ko = Date.parse(ev?.date || '');
+  return last && (!Number.isFinite(ko) || last > ko) ? last : Number.isFinite(ko) ? ko + 115 * MIN : null;
+}
+
+const over = new Set(); // matches whose 2 hours after the final whistle are up (while the function stays warm)
+
+// Which match to show: one in progress, else the nearest from 75 min before kick-off (up to 5 h after it)
+export function pickMatch(fx, now = new Date(), skip = over) {
   const t = now.getTime();
   if (fx.live?.length) return fx.live[0];
   const all = [...(fx.upcoming || []), ...(fx.past || [])].filter((e) => !e.tbc && !e.postponed && Number.isFinite(Date.parse(e.date)));
-  const near = all.filter((e) => { const k = Date.parse(e.date); return t >= k - WINDOW.before && t <= k + WINDOW.after; });
+  const near = all.filter((e) => { const k = Date.parse(e.date); return !skip.has(e.id) && t >= k - WINDOW.before && t <= k + WINDOW.max; });
   near.sort((x, y) => Math.abs(Date.parse(x.date) - t) - Math.abs(Date.parse(y.date) - t));
   return near[0] || null;
 }
@@ -353,6 +369,16 @@ export async function liveNow({ fetchImpl = globalThis.fetch, teamId = '364', no
   }
   const sum = await E.summary(espn, ev);
   const out = liveSummary(sum, ev);
+  if (out.state === 'post') {
+    const fw = finalWhistle(sum, ev);
+    if (fw) out.finalWhistle = new Date(fw).toISOString();
+    // two hours after the final whistle, the live centre moves on to the next match
+    if (fw && now.getTime() - fw > WINDOW.after) {
+      over.add(ev.id);
+      picked = null;
+      return liveNow({ fetchImpl, teamId, now, signal, fresh: true });
+    }
+  }
   // the Premier League's own record of the match: line-ups if ESPN has none yet, each player's
   // Opta code, and the match's Opta number for the player pop-up (a failure here never stops the page)
   try {
@@ -369,9 +395,40 @@ export async function liveNow({ fetchImpl = globalThis.fetch, teamId = '364', no
     }
   } catch { /* ESPN's answer stands */ }
   out.updated = now.toISOString();
-  // a finished match stops being "the" match after 4 hours
-  if (out.state === 'post' && now.getTime() - Date.parse(ev.date) > WINDOW.after) picked = null;
   return out;
 }
 
-export function _resetLiveCache() { picked = null; plFixture = null; }
+// ---- starting positions -------------------------------------------------------------------------------------
+// After the final whistle, ESPN and the Premier League both show where players ended the match (a midfielder who
+// dropped to full back when the full back came off is shown starting there). So the live centre records each team's
+// starting positions once the line-ups are out and before the first substitution, and match pages use that record.
+/** Each team's starting formation and XI in position order, or null if it can't be trusted (a substitute has come on) */
+export function startShape(out) {
+  if (!out || !['pre', 'in'].includes(out.state)) return null;
+  if ((out.events || []).some((e) => e.kind === 'sub')) return null;
+  const side = (lu) => (lu?.formation && lu.xi?.length === 11 ? { formation: lu.formation, xi: lu.xi.map((p) => ({ name: p.name, opta: p.opta || '', num: p.num || '' })) } : null);
+  const home = side(out.lineups?.home), away = side(out.lineups?.away);
+  return home && away ? { id: String(out.id), date: out.date || null, home, away } : null;
+}
+
+/** Put a line-up's starters back into their recorded starting positions (matched by Opta code, else by name) */
+export function applyStartShape(lineups, shape) {
+  for (const side of ['home', 'away']) {
+    const ours = lineups?.[side], rec = shape?.[side];
+    if (!ours?.xi || ours.xi.length !== 11 || !rec?.xi || rec.xi.length !== 11 || !rec.formation) continue;
+    const left = [...ours.xi];
+    const take = (q) => {
+      const f = foldName(q.name), last = f.split(' ').pop();
+      const i = [left.findIndex((p) => q.opta && p.opta === q.opta), left.findIndex((p) => foldName(p.name) === f), left.findIndex((p) => foldName(p.name).split(' ').pop() === last)].find((x) => x >= 0);
+      return i == null || i < 0 ? null : left.splice(i, 1)[0];
+    };
+    const xi = rec.xi.map(take);
+    if (xi.some((p) => !p)) continue;
+    xi.forEach((p, i) => { p.place = i + 1; });
+    ours.xi = xi;
+    ours.formation = rec.formation;
+  }
+  return lineups;
+}
+
+export function _resetLiveCache() { picked = null; plFixture = null; over.clear(); }

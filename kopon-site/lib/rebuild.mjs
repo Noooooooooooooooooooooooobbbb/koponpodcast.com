@@ -7,7 +7,7 @@
 // everything else (edits, daily refresh, retrying after a failed build) only
 // happens in the first 15 minutes of every 3rd hour. Worst case if builds
 // keep failing: 8 a day, plus up to 3 extra on the day an episode comes out.
-export function decideRebuild(live, feed, { now = new Date(), maxAgeHours = 24 } = {}) {
+export function decideRebuild(live, feed, { now = new Date(), maxAgeHours = 24, match = null } = {}) {
   if (!feed || !feed.count) return { rebuild: false, reason: 'Feed returned no episodes; leaving the site alone' };
   const slot = now.getUTCHours() % 3 === 0 && now.getUTCMinutes() < 15;
   const gated = (reason) => (slot ? { rebuild: true, reason } : { rebuild: false, reason: `${reason} (waiting for the next 3-hourly slot)` });
@@ -26,6 +26,14 @@ export function decideRebuild(live, feed, { now = new Date(), maxAgeHours = 24 }
     return gated('New YouTube Shorts');
   }
   const builtAt = Date.parse(live.builtAt || '');
+  // the match has just finished (the live centre says so) and the live site doesn't have it yet: rebuild straight
+  // away for the first 45 minutes after the final whistle, then in the 3-hourly slots
+  if (match?.state === 'post' && match.id && String(match.id) !== String(live.lastMatch || '')) {
+    const fw = Date.parse(match.finalWhistle || '');
+    const fresh = Number.isFinite(builtAt) && Number.isFinite(fw) ? builtAt < fw || now.getTime() - builtAt >= 15 * 60000 : true;
+    if (fresh && (!Number.isFinite(fw) || now.getTime() - fw < 45 * 60000)) return { rebuild: true, reason: 'Match finished: adding it to the stats' };
+    if (fresh) return gated('Match finished: adding it to the stats');
+  }
   // Stats: refresh soon after a match ends (results, table, next preview), and
   // on the day before / day of a match (team news). `nextKickoff` is the first
   // upcoming match when the live site was built.
@@ -101,7 +109,16 @@ export async function runScheduledCheck({ feedUrl, siteUrl, hookUrl, fetchImpl =
   // e.g. tell search engines about the pages in the build that's live (once per build)
   if (afterLive && live) { try { await afterLive(live); } catch (err) { log(`After-check step failed: ${err.message}`); } }
 
-  const decision = decideRebuild(live, feed, { now, maxAgeHours });
+  // around a match (from kick-off to 5 hours after), ask the live centre whether it has finished
+  let match = null;
+  const ko = Date.parse(live?.nextKickoff || live?.inPlay || '');
+  if (Number.isFinite(ko) && now.getTime() >= ko && now.getTime() - ko < 5 * 3600000) {
+    try {
+      const res = await fetchImpl(`${siteUrl.replace(/\/+$/, '')}/api/live`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+      if (res.ok) { const m = await res.json(); match = { state: m.state, id: m.id, finalWhistle: m.finalWhistle }; }
+    } catch (err) { log(`Live centre unavailable (${err.message})`); }
+  }
+  const decision = decideRebuild(live, feed, { now, maxAgeHours, match });
   log(decision.reason);
   if (decision.rebuild) {
     try {

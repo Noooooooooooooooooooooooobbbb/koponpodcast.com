@@ -81,6 +81,18 @@ export async function teamFixtures(espn, id, now = new Date()) {
     past = past.concat((prev.events || []).map((e) => normEvent(e)).filter((e) => e.done && e.hs != null && e.as != null && real(e)));
   }
   const all = (nxt.events || []).concat(cur.events || []).map((e) => normEvent(e)).filter(real);
+  // ESPN's fixture list can lag behind the final whistle: ask the match itself for any kicked off in the last 8 hours
+  const t = now.getTime(), doneIds = new Set(past.map((e) => e.id));
+  for (const e of all.filter((x) => !x.done && !doneIds.has(x.id) && !x.postponed && Date.parse(x.date) < t - 95 * 60000 && Date.parse(x.date) > t - 8 * 3600000)) {
+    try {
+      const c = (await summary(espn, e))?.header?.competitions?.[0];
+      const H = c?.competitors?.find((x) => x.homeAway === 'home'), A = c?.competitors?.find((x) => x.homeAway === 'away');
+      if (c?.status?.type?.completed && H && A && Number.isFinite(+H.score) && Number.isFinite(+A.score)) {
+        Object.assign(e, { done: true, state: 'post', hs: +H.score, as: +A.score, detail: c.status.type.shortDetail || 'FT' });
+        past.push(e); doneIds.add(e.id);
+      }
+    } catch { /* the fixture list will catch up */ }
+  }
   const live = all.filter((e) => !e.done && e.state === 'in');
   const upcoming = all.filter((e) => !e.done && e.state !== 'in' && !e.postponed && Date.parse(e.date) > now.getTime() - 3 * 3600000);
   const seen = new Set();

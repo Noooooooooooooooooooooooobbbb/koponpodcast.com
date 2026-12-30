@@ -1,7 +1,7 @@
 // The live match centre: reading ESPN's match data, choosing the match, wording, timing
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { eventKind, liveSummary, pickMatch, liveNow, matchStats, _resetLiveCache, compName } from '../lib/live.mjs';
+import { eventKind, liveSummary, pickMatch, liveNow, matchStats, _resetLiveCache, compName, finalWhistle } from '../lib/live.mjs';
 import { handleLive, cacheSeconds } from '../netlify/functions/live.mjs';
 import { describe as say, feedHtml, withHalfTimeScore, pollSeconds, parseKickoffs, inMatchWindow, clockLabel } from '../src/assets/live-core.js';
 import { FULL, snapshot, liveFetch, LIVE_EVENT, LIVE_KICKOFF } from './fixtures/live-fixtures.mjs';
@@ -120,7 +120,9 @@ test('live: which match to show', () => {
   assert.equal(pickMatch({ upcoming: [e('U', '2026-11-08T17:30Z')] }, now).id, 'U', '30 min before');
   assert.equal(pickMatch({ upcoming: [e('U', '2026-11-08T18:30Z')] }, now), null, 'more than 75 min before: not yet');
   assert.equal(pickMatch({ past: [e('P', '2026-11-08T13:30Z')] }, now).id, 'P', '3½ h after kick-off: still the latest result');
-  assert.equal(pickMatch({ past: [e('P', '2026-11-08T12:30Z')] }, now), null, 'over 4 h ago: done');
+  assert.equal(pickMatch({ past: [e('P', '2026-11-08T12:30Z')] }, now).id, 'P', '4½ h after kick-off: looked at (it may have gone to extra time); /api/live decides from the final whistle');
+  assert.equal(pickMatch({ past: [e('P', '2026-11-08T11:30Z')] }, now), null, 'over 5 h after kick-off: done');
+  assert.equal(pickMatch({ past: [e('P', '2026-11-08T13:30Z')] }, now, new Set(['P'])), null, 'its 2 hours after the final whistle are up');
   assert.equal(pickMatch({ upcoming: [e('T', '2026-11-08T17:30Z', { tbc: true })] }, now), null, 'time not confirmed: never guessed');
   assert.equal(pickMatch({ upcoming: [e('X', '2026-11-08T17:30Z', { postponed: true })] }, now), null);
 });
@@ -141,6 +143,14 @@ test('live: /api/live through a whole match, cached for everyone, and calm when 
   assert.equal(r.j.comp, 'Premier League');
   r = await call(130);
   assert.equal(r.j.state, 'post'); assert.match(r.cdn, /s-maxage=120/);
+  // up for 2 hours after the final whistle (ESPN's timestamp), then the live centre moves on
+  const fw = Date.parse(r.j.finalWhistle);
+  assert.ok(fw > LIVE_KICKOFF + 90 * MIN && fw < LIVE_KICKOFF + 130 * MIN, r.j.finalWhistle);
+  const at = async (ms) => { _resetLiveCache(); const now = new Date(ms); return (await handleLive(new Request('http://x/api/live'), { fetchImpl: liveFetch(() => now), now })).json(); };
+  assert.equal((await at(fw + 115 * MIN)).state, 'post', '1 h 55 after the final whistle: still up');
+  const gone = await at(fw + 125 * MIN);
+  assert.equal(gone.state, 'none', '2 h 5 after: the next match instead');
+  assert.equal(gone.last.away.short, 'Arsenal');
   // ESPN down: a calm message, cached briefly
   _resetLiveCache();
   const down = await handleLive(new Request('http://x/api/live'), { fetchImpl: async () => new Response('nope', { status: 503 }), now: new Date() });
@@ -187,7 +197,7 @@ test('live: when to check, and the LIVE strip\'s match windows (UK dates)', () =
   const ks = parseKickoffs('2026-11-08T17:30Z, d:2026-11-12, junk');
   assert.equal(ks.length, 2);
   const t = Date.parse('2026-11-08T17:30Z');
-  assert.ok(!inMatchWindow(ks, t - 80 * MIN)); assert.ok(inMatchWindow(ks, t - 70 * MIN)); assert.ok(inMatchWindow(ks, t + 3.9 * 3600000)); assert.ok(!inMatchWindow(ks, t + 4.1 * 3600000));
+  assert.ok(!inMatchWindow(ks, t - 80 * MIN)); assert.ok(inMatchWindow(ks, t - 70 * MIN)); assert.ok(inMatchWindow(ks, t + 4.9 * 3600000)); assert.ok(!inMatchWindow(ks, t + 5.1 * 3600000));
   assert.ok(inMatchWindow(ks, Date.parse('2026-11-12T23:30:00Z')), 'a date-only fixture: all of that UK day');
   assert.ok(!inMatchWindow(ks, Date.parse('2026-11-13T00:30:00Z')));
   assert.ok(inMatchWindow(parseKickoffs('d:2026-07-12'), Date.parse('2026-07-11T23:30:00Z')), 'UK summer time: 00:30 BST is already the 12th');
@@ -457,4 +467,48 @@ test('line-ups: players stand where they really play (Aston Villa v Liverpool, 3
   const partial = { away: { formation: '4-2-3-1', xi: scrambled.map((p, i) => (i ? p : { ...p, opta: '' })), subs: [] } };
   usePlFormation(partial, fix, { ha: 'home', name: 'Aston Villa', short: 'Aston Villa' }, { ha: 'away', name: 'Liverpool', short: 'Liverpool' });
   assert.equal(partial.away.xi[0].name, 'Alexander Isak');
+});
+
+test('live: the final whistle comes from ESPN\'s timestamps', () => {
+  const ev = { date: '2026-12-30T20:15Z' };
+  // Aston Villa v Liverpool: "End Regular Time" at 22:17:45
+  assert.equal(new Date(finalWhistle({ keyEvents: [{ wallclock: '2026-12-30T22:09:21Z' }, { wallclock: '2026-12-30T22:17:45Z' }], commentary: [{ play: { wallclock: '2026-12-30T22:17:40Z' } }, {}] }, ev)).toISOString(), '2026-12-30T22:17:45.000Z');
+  assert.equal(new Date(finalWhistle({}, ev)).toISOString(), '2026-12-30T22:10:00.000Z', 'no timestamps: about 115 minutes after kick-off');
+});
+
+test('starting positions: recorded before the first substitution, and put back after the match', async () => {
+  const { startShape, applyStartShape } = await import('../lib/live.mjs');
+  const { fileStore } = await import('../lib/fans/store.mjs');
+  const { mkdtempSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const names = ['Becker', 'Frimpong', 'Araujo', 'Jacquet', 'Tsimikas', 'Nyoni', 'Mac Allister', 'Szoboszlai', 'Wirtz', 'Barcola', 'Isak'];
+  const xi = (order) => order.map((n, i) => ({ name: `A ${n}`, opta: String(100 + names.indexOf(n)), num: String(i + 1) }));
+  const lu = (order) => ({ formation: '4-2-3-1', xi: xi(order), subs: [] });
+  const live = { id: '401879194', state: 'in', events: [{ kind: 'goal' }], lineups: { home: lu(names), away: lu(names) } };
+  const shape = startShape(live);
+  assert.equal(shape.away.xi[1].name, 'A Frimpong');
+  assert.equal(startShape({ ...live, events: [{ kind: 'sub' }] }), null, 'after a substitution the shape may have changed');
+  assert.equal(startShape({ ...live, state: 'post' }), null);
+  // after the match: Szoboszlai shown at right back, Frimpong on the right wing (the shape at the end)
+  const end = ['Becker', 'Szoboszlai', 'Araujo', 'Jacquet', 'Tsimikas', 'Nyoni', 'Mac Allister', 'Frimpong', 'Wirtz', 'Barcola', 'Isak'];
+  const after = { home: lu(end), away: lu(end) };
+  applyStartShape(after, shape);
+  assert.deepEqual(after.away.xi.map((p) => p.name.slice(2)), names);
+  // by name when there are no Opta codes (the hand-written record for Aston Villa v Liverpool)
+  const byName = { away: { formation: '4-2-3-1', xi: end.map((n) => ({ name: `A ${n}` })) } };
+  applyStartShape(byName, { away: { formation: '4-2-3-1', xi: names.map((n) => ({ name: n })) } });
+  assert.deepEqual(byName.away.xi.map((p) => p.name.slice(2)), names);
+  // a record that doesn't fit (a different XI) changes nothing
+  const other = { away: { formation: '4-3-3', xi: end.map((n) => ({ name: `A ${n}` })) } };
+  applyStartShape(other, { away: { formation: '4-2-3-1', xi: [...names.slice(0, 10), 'Salah'].map((n) => ({ name: n })) } });
+  assert.equal(other.away.formation, '4-3-3');
+  // the live function keeps the record and hands it to the build
+  const store = fileStore(mkdtempSync(join(tmpdir(), 'starts-')), 'match-starts');
+  await store.setJSON('401879194', shape);
+  const r = await handleLive(new Request('http://x/api/live?start=401879194'), { store });
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).away.xi[1].name, 'A Frimpong');
+  assert.equal((await handleLive(new Request('http://x/api/live?start=123'), { store })).status, 404);
+  assert.equal((await handleLive(new Request('http://x/api/live?start=../x'), { store })).status, 404);
 });
