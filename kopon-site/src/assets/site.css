@@ -1452,3 +1452,4 @@ i.hm-1 { box-shadow: inset 0 0 0 20px rgba(255, 179, 71, 0.22); } i.hm-2 { box-s
 .art-table th, .art-table td { word-break: normal; overflow-wrap: normal; hyphens: none; }
 .art-table td:first-child { background: var(--bg-2); }
 .art-table tbody tr:hover td:first-child { background: #17171f; }
+#wheel, #player-stats { scroll-margin-top: 84px; }

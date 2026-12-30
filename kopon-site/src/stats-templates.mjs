@@ -180,7 +180,7 @@ function playersSection(ctx) {
     if (k === 'mins') txt = v.toLocaleString('en-GB');
     return `<td data-v="${esc(v ?? -1)}"${p90 ? ` data-p90="${esc(per90(p, k).toFixed(2))}" data-tot="${esc(txt)}"` : ''}>${esc(txt)}</td>`;
   };
-  return `<section class="block" aria-labelledby="players-h">
+  return `<section class="block" id="player-stats" aria-labelledby="players-h">
 <div class="section-head"><h2 id="players-h">Player stats</h2></div>
 <p class="fine players-comp" id="players-comp" aria-live="polite">This season, all competitions.</p>
 <div class="leaders">
@@ -194,7 +194,7 @@ ${comps.length ? `<div class="chips" role="group" aria-label="Competition"><butt
 <div class="table-wrap" data-allow-scroll><table class="players" id="players-table">
 <caption class="visually-hidden">Player stats this season. Select a column heading to sort.</caption>
 <thead><tr><th scope="col" class="c-player" aria-sort="none"><button type="button" class="sort" data-sort="name">Player</button></th><th scope="col" aria-sort="none"><button type="button" class="sort" data-sort="pos" title="Position: goalkeepers, defenders, midfielders, forwards">Pos</button></th>${cols.map(([k, h, t]) => `<th scope="col" aria-sort="${k === 'mins' ? 'descending' : 'none'}"><button type="button" class="sort" data-sort="${esc(k)}" title="${esc(t)}">${esc(h)}</button></th>`).join('')}</tr></thead>
-<tbody>${[[0, ps], ...comps.map((c, i) => [i + 1, c.players.filter((p) => p.mins > 0)])].map(([ci, list]) => list.map((p) => `<tr data-pos="${esc(p.pos)}" data-mins="${esc(p.mins)}"${comps.length ? ` data-comp="${ci || ''}"` : ''}${ci ? ' hidden' : ''}><th scope="row" class="c-player" data-v="${esc(p.name)}">${profileOf(p.name) ? `<a href="/stats/players/${esc(profileOf(p.name))}/">${esc(p.name)}</a>` : esc(p.name)}</th><td data-v="${esc(POS_ORDER[POS[p.pos]] || 9)}">${esc(POS[p.pos] || p.pos || '–')}</td>${cols.map((c) => cell(p, c)).join('')}</tr>`).join('')).join('')}</tbody>
+<tbody>${[[0, ps], ...comps.map((c, i) => [i + 1, c.players.filter((p) => p.mins > 0)])].map(([ci, list]) => list.map((p) => `<tr data-pos="${esc(p.pos)}" data-mins="${esc(p.mins)}"${comps.length ? ` data-comp="${ci || ''}"` : ''}${ci ? ' hidden' : ''}><th scope="row" class="c-player" data-v="${esc(p.name)}">${profileOf(p.name) ? `<a href="/stats/players/${esc(profileOf(p.name))}/#wheel">${esc(p.name)}</a>` : esc(p.name)}</th><td data-v="${esc(POS_ORDER[POS[p.pos]] || 9)}">${esc(POS[p.pos] || p.pos || '–')}</td>${cols.map((c) => cell(p, c)).join('')}</tr>`).join('')).join('')}</tbody>
 </table></div>
 <p class="fine p90-note" hidden>Per 90 minutes: players with fewer than 270 minutes are listed last when sorting, so short cameos don't top the table.</p>
 <p class="fine player-key">${cols.filter(([k, h]) => h.length <= 6 && h.toLowerCase() !== k).map(([, h, t]) => `<span><b>${esc(h)}</b> ${esc(t.toLowerCase())}</span>`).join(' · ')}.</p>
@@ -290,7 +290,8 @@ function statsNav(ctx) {
   const lastLine = last ? `Last: ${last.home ? `${us.shortName || us.name} ${last.gf}–${last.ga} ${last.opp.shortName || last.opp.name}` : `${last.opp.shortName || last.opp.name} ${last.ga}–${last.gf} ${us.shortName || us.name}`}` : '';
   const nx = st.next?.[0];
   const nextLine = nx ? `Next: ${nx.opp.shortName || nx.opp.name} (${nx.isHome ? 'H' : 'A'}), ${when(nx)}` : '';
-  const cards = [['#season', 'Season stats', seasonLine || 'Team and player stats'], ['#previous', 'Previous matches', lastLine || 'Results with team and player stats'], ['#next', 'Next matches', nextLine || 'Statistical previews']];
+  const squad = (ctx.stats?.players || []).filter((p) => p.mins > 0).length;
+  const cards = [['#season', 'Season stats', seasonLine || 'Team and player stats'], ...(squad ? [['#player-stats', 'Player stats', `${squad} players this season. Tap one for his stats wheel`]] : []), ['#previous', 'Previous matches', lastLine || 'Results with team and player stats'], ['#next', 'Next matches', nextLine || 'Statistical previews']];
   for (const [slug, ser, list] of seriesOf(ctx)) cards.push([`#${slug}`, ser.name, `Latest: ${list[0].title}`]);
   return `<nav class="st-nav" aria-label="Stats sections">${cards.map(([h, t, d]) => `<a href="${h}"><b>${esc(t)}</b><span>${esc(d)}</span></a>`).join('')}</nav>`;
 }

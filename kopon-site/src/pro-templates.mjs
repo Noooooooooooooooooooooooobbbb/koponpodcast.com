@@ -163,8 +163,8 @@ export function profilePage(ctx, p) {
   const plHeat = heatSection(C.pl, p, 'pl', 'Premier League');
   const plBody = `<div class="pro-tiles">${tiles.map(([v, l, s]) => `<div class="pro-tile"><b>${esc(v)}</b><span>${esc(l)}</span>${s ? `<small>${esc(s)}</small>` : ''}</div>`).join('')}</div>
 ${said ? `<p class="lede">${said}</p>` : ''}
-<section class="block first" aria-labelledby="pz-h"><h2 class="h2" id="pz-h">Compared with every Premier League ${esc(POS_NAME[p.pos] || 'player')}</h2>
-${p.mins < 180 ? `<p class="fine">He hasn't played enough Premier League minutes yet (${n0(p.mins)}) to compare fairly.</p>` : `${small ? `<p class="fine"><strong>Small sample:</strong> ${n0(p.mins)} minutes so far, so treat these with care.</p>` : ''}
+<section class="block first" id="wheel" aria-labelledby="pz-h"><h2 class="h2" id="pz-h">Compared with every Premier League ${esc(POS_NAME[p.pos] || 'player')}</h2>
+${!(p.mins > 0) ? `<p class="fine">He hasn't played in the Premier League yet this season, so there's no stats wheel.</p>` : `${p.mins < 180 ? `<p class="fine"><strong>Very small sample:</strong> only ${n0(p.mins)} Premier League minutes so far. Per-90 numbers jump about a lot over so few minutes, so take this wheel with a big pinch of salt.</p>` : small ? `<p class="fine"><strong>Small sample:</strong> ${n0(p.mins)} minutes so far, so treat these with care.</p>` : ''}
 <div class="pro-two"><div>${pizzaSvg(p, p.pct || {}, keys, { label: `${pool} ${label}` })}</div>
 <div><div class="table-wrap" data-allow-scroll><table class="players pct-table"><thead><tr><th scope="col">Measure</th><th scope="col">Percentile</th><th scope="col">Per 90</th><th scope="col">Total</th></tr></thead><tbody>${rows}</tbody></table></div>
 <p class="fine">Percentile: the share of ${pool} Premier League ${esc(POS_PLURAL[p.pos] || 'players')} (${MIN_MINUTES}+ minutes) he's better than. 90+ is elite, 50 is average. Hover over a measure to see what it means.</p></div></div>`}
@@ -228,7 +228,7 @@ export const shotsJson = (P) => JSON.stringify({ shots: P.shots || {}, matches: 
 function leaderTable(P, view, rows, { per90 = true } = {}) {
   const [, keys] = VIEWS[view];
   const teams = new Map((P.teams || []).map((t) => [t.id, t.short]));
-  return `<table class="players lb-table" id="lb-table"><thead><tr><th scope="col">#</th><th scope="col" class="c-player">Player</th><th scope="col">Club</th><th scope="col">Pos</th><th scope="col">Min</th>${keys.map((k) => `<th scope="col"><abbr title="${esc(measure(k)[8])}">${esc(measure(k)[2])}</abbr></th>`).join('')}</tr></thead><tbody>${rows.map((p, i) => `<tr${p.team === P.lfcTeam ? ' class="lb-us"' : ''}><td>${i + 1}</td><th scope="row" class="c-player">${p.slug ? `<a href="${profilePath(p)}">${esc(p.name)}</a>` : esc(p.name)}</th><td>${esc(teams.get(p.team) || '')}</td><td>${esc(p.pos)}</td><td>${n0(p.mins)}</td>${keys.map((k) => `<td>${esc(fmt(k, valueOf(k, p, { per90 })))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  return `<table class="players lb-table" id="lb-table"><thead><tr><th scope="col">#</th><th scope="col" class="c-player">Player</th><th scope="col">Club</th><th scope="col">Pos</th><th scope="col">Min</th>${keys.map((k) => `<th scope="col"><abbr title="${esc(measure(k)[8])}">${esc(measure(k)[2])}</abbr></th>`).join('')}</tr></thead><tbody>${rows.map((p, i) => `<tr${p.team === P.lfcTeam ? ' class="lb-us"' : ''}><td>${i + 1}</td><th scope="row" class="c-player">${p.slug ? `<a href="${profilePath(p)}#wheel">${esc(p.name)}</a>` : esc(p.name)}</th><td>${esc(teams.get(p.team) || '')}</td><td>${esc(p.pos)}</td><td>${n0(p.mins)}</td>${keys.map((k) => `<td>${esc(fmt(k, valueOf(k, p, { per90 })))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
 export function playersPage(ctx) {
@@ -246,7 +246,7 @@ ${proNav('/stats/players/')}
 </div>
 <div class="wrap">
 <section class="block first" aria-labelledby="sq-h"><h2 class="h2" id="sq-h">Liverpool players</h2>
-<div class="pro-squad">${ours.map((p) => `<a href="${profilePath(p)}">${face({ name: p.name, photo: photo(p.name) }, { size: 'md' })}<span><b>${esc(p.name)}</b><small>${esc(POSN[p.pos] || '')} · ${n0(p.mins)} min · ${p.g} G, ${p.a} A</small></span></a>`).join('')}</div></section>
+<div class="pro-squad">${ours.map((p) => `<a href="${profilePath(p)}#wheel">${face({ name: p.name, photo: photo(p.name) }, { size: 'md' })}<span><b>${esc(p.name)}</b><small>${esc(POSN[p.pos] || '')} · ${n0(p.mins)} min · ${p.g} G, ${p.a} A</small></span></a>`).join('')}</div></section>
 <section class="block" aria-labelledby="lb-h"><h2 class="h2" id="lb-h">Premier League leaderboards</h2>
 <div class="lb-tools" id="lb-tools" hidden>
 <label>Show <select id="lb-view">${Object.entries(VIEWS).map(([k, [t]]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select></label>

@@ -220,7 +220,7 @@ test('pro: the pages', async () => {
   assert.equal((team.match(/<tr class="us">/g) || []).length, 1, 'Liverpool highlighted once');
   const players = playersPage(ctx);
   assert.match(players, /\/assets\/leaders\.js/);
-  assert.match(players, /href="\/stats\/players\/florian-wirtz\/"/);
+  assert.match(players, /href="\/stats\/players\/florian-wirtz\/#wheel"/);
   assert.match(comparePage(ctx), /\/assets\/compare\.js[\s\S]*|id="cmp-data"/);
   // the Stats page: three sections linked from the top, the deep stats linked from Season stats
   const sp = statsPage(ctx);
@@ -356,4 +356,26 @@ test('articles in the How they compare series: on the Stats page and labelled on
   assert.match(page, /Part of <a href="\/stats\/#how-they-compare">How they compare<\/a>\./);
   assert.match(page, /<td class="num">1<\/td>/);
   assert.doesNotMatch(articlePage(ctx, other), /art-series|Part of/);
+});
+
+test('Stats page: a Player stats button under Season stats, and every player opens at his stats wheel', async () => {
+  const { data } = await run();
+  const ctx = ctxOf(data);
+  const html = statsPage(ctx);
+  const nav = html.match(/<nav class="st-nav"[^>]*>([\s\S]*?)<\/nav>/)[1];
+  const order = [...nav.matchAll(/<a href="([^"]+)"><b>([^<]+)<\/b>/g)].map((m) => m[2]);
+  assert.deepEqual(order.slice(0, 2), ['Season stats', 'Player stats'], order.join(', '));
+  assert.match(nav, /<a href="#player-stats"><b>Player stats<\/b><span>\d+ players this season\. Tap one for his stats wheel<\/span><\/a>/);
+  assert.match(html, /<section class="block" id="player-stats" aria-labelledby="players-h">/);
+  const table = html.slice(html.indexOf('id="players-table"'), html.indexOf('</table>', html.indexOf('id="players-table"')));
+  const links = [...table.matchAll(/href="(\/stats\/players\/[^"]+)"/g)].map((m) => m[1]);
+  assert.ok(links.length > 5 && links.every((h) => h.endsWith('/#wheel')), links.slice(0, 3).join(' '));
+  // every player with Premier League minutes gets his wheel, with a warning when there are very few
+  const P = data.pro;
+  const few = { ...P.players.find((p) => p.slug === 'florian-wirtz'), mins: 40 };
+  const page = profilePage(ctx, few);
+  assert.match(page, /<section class="block first" id="wheel" aria-labelledby="pz-h">/);
+  assert.match(page, /Very small sample:<\/strong> only 40 Premier League minutes/);
+  assert.match(page.slice(page.indexOf('id="wheel"')), /<figure class="pz"><svg/);
+  assert.doesNotMatch(page, /hasn't played enough Premier League minutes/);
 });
