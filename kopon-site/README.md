@@ -334,13 +334,13 @@ Each article needs a title, a summary of up to 155 characters, 250 to 2,000 word
 ## The Stats page (/stats/)
 
 The page opens with buttons, each with a line of what's in it, that jump to its sections:
-- **Premier League clubs:** opens the club pages (see Deep stats below).
 - **Player stats:** straight to the player table. Tap any player there (or in the squad and leaderboard on the Players page) and his page opens at his **stats wheel**, so it's on screen straight away.
+- **Premier League clubs:** opens the club pages (see Deep stats below).
 - **Season stats:** the team first (the season so far, the Premier League and Champions League tables, how Liverpool compare with every club) and then the players (the player table, the top scorers). There are links to the team dashboard, every Premier League player, and Compare.
 - **Previous matches:** every recent result with its xG. Each one opens its match page: key numbers, shot map, chance quality, momentum, line-ups, and player stats and ratings.
 - **Next matches:** each upcoming match with the opponent's last five results, league position and main strength. Each opens a statistical preview, which includes **Know the opposition**: their form, strengths, weaknesses and style of play, and their top five players. Every upcoming opponent gets this report, not just the next one. Each opponent's recent matches are remembered between updates, so they're fetched once.
 
-## Deep stats (/stats/team/, /stats/players/, /stats/compare/)
+## Deep stats (/stats/team/, /stats/clubs/, /stats/players/, /stats/compare/)
 
 Linked from Season stats, four deeper sections. They are Premier League, apart from the player pages, which also cover the Champions League and the cups:
 
