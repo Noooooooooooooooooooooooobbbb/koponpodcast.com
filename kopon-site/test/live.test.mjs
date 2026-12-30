@@ -512,3 +512,21 @@ test('starting positions: recorded before the first substitution, and put back a
   assert.equal((await handleLive(new Request('http://x/api/live?start=123'), { store })).status, 404);
   assert.equal((await handleLive(new Request('http://x/api/live?start=../x'), { store })).status, 404);
 });
+
+test('big chances: Opta\'s for Premier League matches, so the team adds up with the players (Aston Villa 2-5 Liverpool)', async () => {
+  const { optaBigChances, useOptaBig } = await import('../lib/live.mjs');
+  const { statsRowsHtml } = await import('../src/assets/live-core.js');
+  const opta = [{ side: 'Away', teamId: '14', stats: { bigChanceScored: 5, bigChanceMissed: 1, bigChanceCreated: 5 } }, { side: 'Home', teamId: '7', stats: { bigChanceScored: 2, bigChanceMissed: 1, bigChanceCreated: 1 } }];
+  let asked = '';
+  const big = await optaBigChances(async (u) => { asked = String(u); return new Response(JSON.stringify(opta)); }, '2645365');
+  assert.match(asked, /\/matches\/2645365\/stats$/);
+  assert.deepEqual(big, { home: 3, away: 6 }, 'scored plus missed');
+  assert.equal(await optaBigChances(async () => new Response('[]'), '2645365'), null);
+  assert.equal(await optaBigChances(async () => { throw new Error('should not be asked'); }, ''), null, 'no Opta number: not asked');
+  const m = { stats: [{ key: 'big', label: 'Big chances', home: 1, away: 2 }], totals: { home: { big: 1, shots: 18 }, away: { big: 2, shots: 22 } } };
+  useOptaBig(m, big);
+  assert.deepEqual([m.stats[0].home, m.stats[0].away, m.totals.home.big, m.totals.away.big], [3, 6, 3, 6]);
+  const html = statsRowsHtml({ home: { short: 'Villa' }, away: { short: 'Liverpool' }, stats: m.stats });
+  assert.match(html, /Big chances are Opta(&#39;|')s/);
+  assert.match(statsRowsHtml({ home: { short: 'A' }, away: { short: 'B' }, stats: [{ key: 'big', label: 'Big chances', home: 1, away: 2 }] }), /a shot worth 0\.3 xG or more/, 'other matches: Kop On\'s own, and it says so');
+});

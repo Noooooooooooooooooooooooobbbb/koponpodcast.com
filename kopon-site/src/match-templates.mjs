@@ -123,12 +123,12 @@ export function pickTeamSection(ctx, p) {
 function keyNumbers(r, colours = {}) {
   const T = r.totals || {}, S = Object.fromEntries((r.stats || []).map((s) => [s.key, s]));
   const rows = [];
-  const add = (key, label, h, a, unit = '', dp = 0) => { if (h != null && a != null) rows.push({ key, label, home: h, away: a, unit, dp }); };
+  const add = (key, label, h, a, unit = '', dp = 0, extra = {}) => { if (h != null && a != null) rows.push({ key, label, home: h, away: a, unit, dp, ...extra }); };
   add('possessionPct', 'Possession', S.possessionPct?.home, S.possessionPct?.away, '%');
   if (T.home?.shots) add('xg', 'Chance quality (xG)', T.home.xg, T.away.xg, '', 2);
   add('totalShots', 'Shots', S.totalShots?.home, S.totalShots?.away);
   add('shotsOnTarget', 'Shots on target', S.shotsOnTarget?.home, S.shotsOnTarget?.away);
-  if (T.home?.shots) add('big', 'Big chances', T.home.big, T.away.big);
+  if (T.home?.shots || T.optaBig) add('big', 'Big chances', T.home?.big, T.away?.big, '', 0, { opta: !!T.optaBig });
   for (const k of ['wonCorners', 'passPct', 'totalPasses', 'totalTackles', 'saves', 'foulsCommitted', 'offsides', 'yellowCards', 'redCards']) if (S[k]) add(k, S[k].label, S[k].home, S[k].away, S[k].unit);
   if (!rows.length) return '';
   // the clubs' colours: from the match itself, or ESPN's list of every club's colours

@@ -386,6 +386,7 @@ export async function liveNow({ fetchImpl = globalThis.fetch, teamId = '364', no
     if (fix) {
       const om = String(fix.altIds?.opta || '').replace(/^g/, '');
       if (/^\d+$/.test(om)) out.optaMatch = om;
+      if (out.optaMatch && out.state !== 'pre') { try { useOptaBig(out, await optaBigChances(fetchImpl, out.optaMatch, { signal })); } catch { /* Kop On's count stands */ } }
       if (out.state !== 'post' && (!out.lineups.home || !out.lineups.away)) {
         const pl = plTeamLists(fix, out.home, out.away, out.events);
         out.lineups = { home: out.lineups.home || pl.home, away: out.lineups.away || pl.away };
@@ -429,6 +430,35 @@ export function applyStartShape(lineups, shape) {
     ours.formation = rec.formation;
   }
   return lineups;
+}
+
+// ---- Opta's team numbers (Premier League matches) ------------------------------------------------------------
+// Big chances are Opta's (as in each player's pop-up: "big chances created"), so the team's total and the players'
+// add up. Kop On's own count from ESPN's commentary (shots worth 0.3 xG or more) is only used when Opta's isn't there.
+const SDP_MATCH = 'https://sdp-prem-prod.premier-league-prod.pulselive.com/api/v1/matches';
+/** Opta's big chances for each side of a Premier League match: { home: n, away: n }, or null */
+export async function optaBigChances(fetchImpl, optaMatch, { signal = null, ms = 6000 } = {}) {
+  if (!/^\d+$/.test(String(optaMatch || ''))) return null;
+  const r = await fetchImpl(`${SDP_MATCH}/${optaMatch}/stats`, { headers: { Accept: 'application/json', Origin: 'https://www.premierleague.com', Referer: 'https://www.premierleague.com/' }, signal: signal || AbortSignal.timeout(ms) });
+  if (!r.ok) return null;
+  const j = await r.json();
+  const out = {};
+  for (const t of Array.isArray(j) ? j : []) {
+    const side = /home/i.test(t?.side || '') ? 'home' : /away/i.test(t?.side || '') ? 'away' : null;
+    const s = t?.stats || {};
+    if (side && (s.bigChanceScored != null || s.bigChanceMissed != null)) out[side] = (+s.bigChanceScored || 0) + (+s.bigChanceMissed || 0);
+  }
+  return out.home != null && out.away != null ? out : null;
+}
+
+/** Put Opta's big chances into a match's stats rows (and its totals, on match pages) */
+export function useOptaBig(m, big) {
+  if (!m || !big) return m;
+  const row = (m.stats || []).find((s) => s.key === 'big');
+  if (row) { row.home = big.home; row.away = big.away; row.opta = true; }
+  if (m.totals?.home && m.totals?.away) { m.totals.home.big = big.home; m.totals.away.big = big.away; m.totals.optaBig = true; }
+  m.optaBig = big;
+  return m;
 }
 
 export function _resetLiveCache() { picked = null; plFixture = null; over.clear(); }

@@ -147,7 +147,9 @@ export function betterOf(key, h, a) {
   return (d > 0 ? x > y : x < y) ? 'home' : 'away';
 }
 /** m: { home, away (each { short, color, alt }), stats: [{ key, label, unit, home, away, homeOf?, awayOf?, dp?, better? }] } */
-export function statsRowsHtml(m, { note = "The better side in each is in its club colour. xG, big chances (a shot worth 0.3 xG or more) and shots in the box are Kop On's own, from ESPN's commentary." } = {}) {
+const NOTE_OWN = "The better side in each is in its club colour. xG, big chances (a shot worth 0.3 xG or more) and shots in the box are Kop On's own, from ESPN's commentary.";
+const NOTE_OPTA = "The better side in each is in its club colour. Big chances are Opta's (from the Premier League's match data, the same as in each player's numbers). xG and shots in the box are Kop On's own, from ESPN's commentary.";
+export function statsRowsHtml(m, { note = (m?.stats || []).some((r) => r.key === 'big' && r.opta) ? NOTE_OPTA : NOTE_OWN } = {}) {
   const ink = teamInks(m.home, m.away);
   const show = (r, s) => { const v = r[s], of = r[`${s}Of`]; const t = r.dp ? Number(v).toFixed(r.dp) : String(v); return of != null ? `${esc(t)}<small>/${esc(of)}</small>` : `${esc(t)}${esc(r.unit || '')}`; };
   const rows = m.stats.map((r) => {

@@ -10,7 +10,7 @@ import { sameClub, findRow } from './clubs.mjs';
 import { fetchFpl, fplOut } from './fpl.mjs';
 import { buildPro } from './pro-build.mjs';
 import { buildScout } from './scout.mjs';
-import { plFixtureFor, addOptaCodes, usePlFormation, applyStartShape } from '../live.mjs';
+import { plFixtureFor, addOptaCodes, usePlFormation, applyStartShape, optaBigChances, useOptaBig } from '../live.mjs';
 import { readFileSync } from 'node:fs';
 import { competition } from './teams.mjs';
 import { liveSummary } from '../live.mjs';
@@ -248,6 +248,14 @@ export async function buildStats({ fetchImpl, env = {}, config, now = new Date()
     // only show the shape at the end of the match afterwards); a few older ones are written down by hand
     let manual = {};
     try { manual = JSON.parse(readFileSync(new URL('../../content/start-lineups.json', import.meta.url), 'utf8')); } catch { /* none */ }
+    // Opta's big chances for Premier League matches (kept with the match once it's a day old)
+    for (const rep of data.reports) {
+      const keep = R[rep.id];
+      let big = keep?.optaBig || null;
+      if (!big && rep.optaMatch && !keep?.optaBigTried) { try { big = await optaBigChances(fetchImpl, rep.optaMatch, { signal }); } catch { /* Kop On's count stands */ } }
+      if (keep && now.getTime() - Date.parse(rep.date) > 24 * 3600000) { keep.optaBigTried = true; if (big) keep.optaBig = big; }
+      if (big) useOptaBig(rep, big);
+    }
     let started = 0;
     for (const rep of data.reports) {
       const keep = R[rep.id];
