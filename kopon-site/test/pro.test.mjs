@@ -7,7 +7,9 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { fplPlayers, fplLogs, compactShots, playerMatcher, shotsByPlayer, percentiles, matchOdds, teamSeasons } from '../lib/stats/pro.mjs';
 import { valueOf, fmt, percentilesAgainst, BY_POS, MEASURES, pctWords, ALL_COMPS_KEYS, ROLES, groupOf, keysFor } from '../src/assets/pro-core.js';
-import { slotRoles, slimLineups, rolesFrom, fitRole, roleFromWords } from '../lib/stats/roles.mjs';
+import { slotRoles, slotSides, slimLineups, rolesFrom, sidesFrom, fitRole, roleFromWords } from '../lib/stats/roles.mjs';
+import { topThree } from '../src/assets/top3.js';
+import { counterpartOf } from '../src/assets/pro-core.js';
 import { pizzaSvg, radarSvg, halfPitchSvg, matchBarsSvg, trendSvg, timeBarsSvg, heatmapSvg, heatZones } from '../src/assets/pro-charts.js';
 import { actionSpots, playerLines } from '../lib/stats/espn.mjs';
 import { profilePage, playersPage, teamPage, comparePage, playersJson, shotsJson, shortOf, compsFor } from '../src/pro-templates.mjs';
@@ -383,7 +385,7 @@ test('Stats page: a Player stats button under Season stats, and every player ope
   const page = profilePage(ctx, few);
   assert.match(page, /<section class="block first" id="wheel" aria-labelledby="pz-h">/);
   assert.match(page, /Very small sample:<\/strong> only 40 Premier League minutes/);
-  assert.match(page.slice(page.indexOf('id="wheel"')), /<figure class="pz"><svg/);
+  assert.match(page.slice(page.indexOf('id="wheel"')), /<figure class="pz"[^>]*><svg/);
   assert.doesNotMatch(page, /hasn't played enough Premier League minutes/);
 });
 
@@ -407,7 +409,8 @@ test('specialist roles: from where each player lined up, and players are compare
   // a match: starters from the formation, substitutes from their position words
   const fx = { teamLists: [{ formation: { players: [[10], [11, 12, 13, 14], [15, 16, 17], [18, 19, 20]] }, lineup: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map((id) => ({ id, altIds: { opta: `p${id + 1000}` }, info: { positionInfo: 'Midfielder' } })), substitutes: [{ id: 30, altIds: { opta: 'p1030' }, info: { positionInfo: 'Left Winger' } }] }] };
   const slim = slimLineups(fx);
-  assert.deepEqual(slim.find((x) => x[0] === 1011), [1011, 'FB', 1]);
+  assert.deepEqual(slim.find((x) => x[0] === 1011), [1011, 'FB', 1, 'R'], 'first in the row = right side');
+  assert.deepEqual(slim.find((x) => x[0] === 1014), [1014, 'FB', 1, 'L'], 'last in the row = left side');
   assert.deepEqual(slim.find((x) => x[0] === 1030), [1030, 'W', 0]);
   // his role is the one he has started in most
   const roles = rolesFrom({ fx: { a: [[7, 'CM', 1], [8, 'W', 0]], b: [[7, 'FB', 1]], c: [[7, 'CM', 1]] } });
@@ -429,4 +432,28 @@ test('specialist roles: from where each player lined up, and players are compare
   assert.equal(P.pool.CB, 2);
   assert.ok(P.of(2).tk > 50);
   for (const k of Object.keys(ROLES)) assert.ok(ROLES[k][2].length >= 6, k);
+});
+
+test('sides, the natural Compare partner and the top three for a measure', () => {
+  assert.deepEqual(Object.fromEntries(slotSides([[1], [2, 3, 4, 5], [6, 7, 8], [9, 10, 11]])), { 2: 'R', 5: 'L', 6: 'R', 8: 'L', 9: 'R', 11: 'L' });
+  assert.deepEqual(Object.fromEntries(slotSides([[1], [2, 3], [4]])), {}, 'no sides in rows of two');
+  const cache = { fx: { a: [[7, 'FB', 1, 'L'], [8, 'FB', 1, 'R']], b: [[7, 'FB', 1, 'L'], [8, 'FB', 1, 'L']], c: [[7, 'FB', 1, 'L'], [8, 'CB', 1, ''], [9, 'W', 0, '']] } };
+  const roles = rolesFrom(cache), sides = sidesFrom(cache, roles);
+  assert.equal(sides.get(7), 'L');
+  assert.equal(sides.has(8), false, 'one left, one right: no clear side');
+  // Kerkez (a left back) is paired with another left back from another club, not a striker
+  const mk = (id, team, pos, role, side, mins, extra = {}) => ({ id, team, pos, role, side, mins, g: 0, xg: 0, a: 0, xa: 0, kp: 0, tk: 0, ...extra });
+  const P = [mk(1, 'LIV', 'DEF', 'FB', 'L', 1200), mk(2, 'CRY', 'FWD', 'ST', '', 1500), mk(3, 'ARS', 'DEF', 'FB', 'R', 1400), mk(4, 'EVE', 'DEF', 'FB', 'L', 1100), mk(5, 'LIV', 'DEF', 'FB', 'L', 1300), mk(6, 'BOU', 'DEF', 'FB', 'L', 900)];
+  assert.equal(counterpartOf(P[0], P).id, 4, 'left back, another club, most minutes');
+  assert.equal(counterpartOf(P[2], P).id, 5, 'no other right back: the full back from another club with most minutes');
+  assert.equal(counterpartOf(P[1], P).id, 1, 'no other striker: anyone');
+  // top three, with ties broken by minutes, his own rank, and lower-is-better measures
+  const T = [mk(1, 'LIV', 'DEF', 'FB', 'L', 900, { tk: 18, xgc: 10 }), mk(2, 'ARS', 'DEF', 'FB', 'R', 900, { tk: 36, xgc: 20 }), mk(3, 'EVE', 'DEF', 'FB', 'L', 1800, { tk: 36, xgc: 5 }), mk(4, 'BOU', 'DEF', 'FB', 'L', 900, { tk: 9, xgc: 30 }), mk(5, 'CHE', 'DEF', 'CB', '', 900, { tk: 99 }), mk(6, 'MUN', 'DEF', 'FB', 'L', 300, { tk: 99 })];
+  const t = topThree(T, 'FB', 'tk', { pid: 1, v: 1.8 });
+  assert.deepEqual(t.top.map((x) => x.p.id), [2, 3, 1], 'only full backs with 450+ minutes');
+  assert.equal(t.top[0].v, 3.6);
+  assert.deepEqual(t.rank, { n: 2, of: 4 }, 'level with the 1.80 from Everton, so joint second');
+  const lo = topThree(T, 'FB', 'xgc', {});
+  assert.deepEqual(lo.top.map((x) => x.p.id), [3, 1, 2], 'fewest xG against first');
+  assert.equal(topThree(T, 'FB', 'nope'), null);
 });

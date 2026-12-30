@@ -26,6 +26,15 @@ export function slotRoles(rows) {
   return out;
 }
 
+/** Which side each wide player was on: every row is listed from right to left, so the first of three or more is on
+ *  the right and the last on the left */
+export function slotSides(rows) {
+  const out = new Map();
+  if (!Array.isArray(rows) || rows.length < 3) return out;
+  for (const row of rows.slice(1)) if (row.length >= 3) { out.set(String(row[0]), 'R'); out.set(String(row[row.length - 1]), 'L'); }
+  return out;
+}
+
 /** A role from the Premier League's own position wording, for a player who hasn't started a league game */
 export function roleFromWords(s) {
   const t = String(s || '').toLowerCase();
@@ -45,8 +54,8 @@ const optaCode = (p) => { const m = /^p?(\d+)$/.exec(String(p?.altIds?.opta || '
 export function slimLineups(fx) {
   const out = [];
   for (const tl of fx?.teamLists || []) {
-    const slots = slotRoles(tl.formation?.players);
-    for (const p of tl.lineup || []) { const c = optaCode(p); if (c) out.push([c, slots.get(String(p.id)) || roleFromWords(p.info?.positionInfo) || '', 1]); }
+    const slots = slotRoles(tl.formation?.players), sides = slotSides(tl.formation?.players);
+    for (const p of tl.lineup || []) { const c = optaCode(p); if (c) out.push([c, slots.get(String(p.id)) || roleFromWords(p.info?.positionInfo) || '', 1, sides.get(String(p.id)) || '']); }
     for (const p of tl.substitutes || []) { const c = optaCode(p); if (c) out.push([c, roleFromWords(p.info?.positionInfo) || '', 0]); }
   }
   return out;
@@ -63,7 +72,7 @@ export async function fetchLineups(fetchImpl, cache = {}, { maxNew = 400, pages 
   const cs = await getJson(fetchImpl, `${PL}/competitions/1/compseasons?page=0&pageSize=1`);
   const season = cs?.content?.[0]?.id;
   if (!season) throw new Error('no Premier League season');
-  if (cache.v !== 1 || cache.season !== season) { cache.v = 1; cache.season = season; cache.fx = {}; }
+  if (cache.v !== 2 || cache.season !== season) { cache.v = 2; cache.season = season; cache.fx = {}; }
   const ids = [];
   for (let page = 0; page < pages; page++) {
     const j = await getJson(fetchImpl, `${PL}/fixtures?comps=1&compSeasons=${season}&page=${page}&pageSize=40&sort=desc&statuses=C&altIds=true`, 30000);
@@ -92,6 +101,20 @@ export function rolesFrom(cache) {
   const out = new Map();
   for (const [code, m] of starts) out.set(code, Object.entries(m).sort((a, b) => b[1] - a[1])[0][0]);
   for (const [code, r] of words) if (!out.has(code)) out.set(code, r);
+  return out;
+}
+
+/** Each wide player's usual side (by opta code), 'L' or 'R', from his starts in his main role (two-thirds of them on one side) */
+export function sidesFrom(cache, roles) {
+  const n = new Map();
+  for (const list of Object.values(cache?.fx || {})) {
+    for (const [code, role, st, side] of list) {
+      if (!st || !side || role !== roles.get(code)) continue;
+      const m = n.get(code) || { L: 0, R: 0 }; m[side]++; n.set(code, m);
+    }
+  }
+  const out = new Map();
+  for (const [code, m] of n) { const t = m.L + m.R; if (m.L >= t * 2 / 3) out.set(code, 'L'); else if (m.R >= t * 2 / 3) out.set(code, 'R'); }
   return out;
 }
 

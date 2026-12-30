@@ -105,12 +105,12 @@ export function allCompsWheel(line, p, pool) {
   if (!g.size) return '';
   const pct = g.of(me);
   const label = groupPlural(p);
-  const rows = ALL_COMPS_KEYS.map((k) => { const m = measure(k); return `<tr><th scope="row"><abbr title="${esc(m[8])}">${esc(m[1])}</abbr></th><td class="pct-cell">${pctBar(k, pct[k])}</td><td>${esc(fmt(k, valueOf(k, me)))}</td><td>${esc(k === 'ecxg' || k === 'ecxa' ? (me[k === 'ecxg' ? 'kxg' : 'kxa'] ?? 0).toFixed(2) : String(me[{ ecg: 'kg', sh: 'sh', eca: 'ka', kp: 'kp' }[k]] ?? 0))}</td></tr>`; }).join('');
+  const rows = ALL_COMPS_KEYS.map((k) => { const m = measure(k); return `<tr class="t3-row" tabindex="0" data-k="${k}" data-v="${valueOf(k, me) ?? ''}"><th scope="row"><abbr title="${esc(m[8])}">${esc(m[1])}</abbr></th><td class="pct-cell">${pctBar(k, pct[k])}</td><td>${esc(fmt(k, valueOf(k, me)))}</td><td>${esc(k === 'ecxg' || k === 'ecxa' ? (me[k === 'ecxg' ? 'kxg' : 'kxa'] ?? 0).toFixed(2) : String(me[{ ecg: 'kg', sh: 'sh', eca: 'ka', kp: 'kp' }[k]] ?? 0))}</td></tr>`; }).join('');
   const warn = line.mins < 180 ? `<p class="fine"><strong>Very small sample:</strong> only ${n0(line.mins)} minutes so far, so take this wheel with a big pinch of salt.</p>` : line.mins < MIN_MINUTES ? `<p class="fine"><strong>Small sample:</strong> ${n0(line.mins)} minutes so far, so treat these with care.</p>` : '';
   return `${head}
 ${warn}
-<div class="pro-two"><div>${pizzaSvg(me, pct, ALL_COMPS_KEYS, { label: `${g.size} Premier League ${label}` })}</div>
-<div><div class="table-wrap" data-allow-scroll><table class="players pct-table"><thead><tr><th scope="col">Measure</th><th scope="col">Percentile</th><th scope="col">Per 90</th><th scope="col">Total</th></tr></thead><tbody>${rows}</tbody></table></div>
+<div class="pro-two"><div>${pizzaSvg(me, pct, ALL_COMPS_KEYS, { label: `${g.size} Premier League ${label}`, top: { group: groupOf(p), pid: p.id } })}</div>
+<div><div class="table-wrap" data-allow-scroll><table class="players pct-table" data-top-group="${esc(groupOf(p))}" data-top-pid="${esc(p.id)}"><thead><tr><th scope="col">Measure</th><th scope="col">Percentile</th><th scope="col">Per 90</th><th scope="col">Total</th></tr></thead><tbody>${rows}</tbody></table></div>
 <p class="fine">His numbers in every competition, per 90 minutes, against the league numbers of the ${g.size} Premier League ${esc(label)} with ${MIN_MINUTES}+ league minutes. Cup and European games can be easier or harder than league ones, so read it as a guide. Everything here comes from the match commentary, worked out the same way for everyone, so xG and xA are Kop On's own estimates and differ a little from Opta's on the Premier League tab. There are no defending numbers for cup and European games, so this wheel covers attacking and creating only.</p></div></div></section>`;
 }
 
@@ -160,7 +160,7 @@ export function profilePage(ctx, p) {
     : [[p.starts, 'Starts', `${n0(p.mins)} minutes`], [p.g, 'Goals', `${n2(p.xg)} xG`], [p.a, 'Assists', `${n2(p.xa)} xA`], [p.sh, 'Shots', `${p.sot} on target`], [p.kp, 'Key passes', 'passes that led to a shot'], [p.tk + p.cbi + p.rec, 'Ball-winning', `${p.tk} tackles, ${p.rec} recoveries`]];
   const small = p.mins < MIN_MINUTES;
   const tot = (k) => { const v = valueOf(k, p, { per90: false }); return v == null ? '–' : Number.isInteger(v) ? String(v) : fmt(k, v); };
-  const rows = keys.map((k) => { const m = measure(k); return `<tr><th scope="row"><abbr title="${esc(m[8])}"><span class="lbl-l">${esc(m[1])}</span><span class="lbl-s">${esc(m[2])}</span></abbr></th><td class="pct-cell">${pctBar(k, p.pct?.[k])}</td><td>${esc(fmt(k, valueOf(k, p)))}</td><td>${m[4] ? esc(tot(k)) : '–'}</td></tr>`; }).join('');
+  const rows = keys.map((k) => { const m = measure(k); return `<tr class="t3-row" tabindex="0" data-k="${k}" data-v="${valueOf(k, p) ?? ''}"><th scope="row"><abbr title="${esc(m[8])}"><span class="lbl-l">${esc(m[1])}</span><span class="lbl-s">${esc(m[2])}</span></abbr></th><td class="pct-cell">${pctBar(k, p.pct?.[k])}</td><td>${esc(fmt(k, valueOf(k, p)))}</td><td>${m[4] ? esc(tot(k)) : '–'}</td></tr>`; }).join('');
   const best = keys.filter((k) => (p.pct?.[k] ?? -1) >= 80).sort((a, b) => p.pct[b] - p.pct[a]).slice(0, 3);
   const said = best.length ? `${esc(shortOf(p))} is in the top ${100 - Math.min(...best.map((k) => p.pct[k])) || 1}% of ${esc(label)} for ${best.map((k) => esc(lowerFirst(measure(k)[1]))).join(', ').replace(/, ([^,]*)$/, ' and $1')}.` : '';
 
@@ -192,8 +192,8 @@ ${said ? `<p class="lede">${said}</p>` : ''}
 <section class="block first" id="wheel" aria-labelledby="pz-h"><h2 class="h2" id="pz-h">Compared with every Premier League ${esc(groupName(p))}</h2>
 ${roleLine(p)}
 ${!(p.mins > 0) ? `<p class="fine">He hasn't played in the Premier League yet this season, so there's no stats wheel.</p>` : `${p.mins < 180 ? `<p class="fine"><strong>Very small sample:</strong> only ${n0(p.mins)} Premier League minutes so far. Per-90 numbers jump about a lot over so few minutes, so take this wheel with a big pinch of salt.</p>` : small ? `<p class="fine"><strong>Small sample:</strong> ${n0(p.mins)} minutes so far, so treat these with care.</p>` : ''}
-<div class="pro-two"><div>${pizzaSvg(p, p.pct || {}, keys, { label: `${pool} ${label}` })}</div>
-<div><div class="table-wrap" data-allow-scroll><table class="players pct-table"><thead><tr><th scope="col">Measure</th><th scope="col">Percentile</th><th scope="col">Per 90</th><th scope="col">Total</th></tr></thead><tbody>${rows}</tbody></table></div>
+<div class="pro-two"><div>${pizzaSvg(p, p.pct || {}, keys, { label: `${pool} ${label}`, top: { group: groupOf(p), pid: p.id } })}</div>
+<div><div class="table-wrap" data-allow-scroll><table class="players pct-table" data-top-group="${esc(groupOf(p))}" data-top-pid="${esc(p.id)}"><thead><tr><th scope="col">Measure</th><th scope="col">Percentile</th><th scope="col">Per 90</th><th scope="col">Total</th></tr></thead><tbody>${rows}</tbody></table></div>
 <p class="fine">Percentile: the share of ${pool} Premier League ${esc(groupPlural(p))} (${MIN_MINUTES}+ minutes) he's better than. 90+ is elite, 50 is average. Hover over a measure to see what it means.</p></div></div>`}
 <p><a href="/stats/compare/?a=${esc(p.id)}">Compare ${esc(shortOf(p))} with any Premier League player →</a></p></section>
 ${plHeat}
@@ -246,8 +246,8 @@ export function playersJson(P) {
   const teams = Object.fromEntries((P.teams || []).map((t) => [t.id, t.short]));
   return JSON.stringify({
     gw: P.gw, lfc: P.lfcTeam, teams,
-    keys: ['id', 'name', 'web', 'team', 'pos', 'role', 'mins', 'starts', 'g', 'xg', 'sh', 'sot', 'a', 'xa', 'kp', 'cre', 'thr', 'tk', 'rec', 'cbi', 'dc', 'xgc', 'gc', 'cs', 'sv', 'bc', 'box', 'slug', 'code'],
-    rows: P.players.map((p) => [p.id, p.name, p.web, p.team, p.pos, p.role || '', p.mins, p.starts, p.g, p.xg, p.sh, p.sot, p.a, p.xa, p.kp, p.cre, p.thr, p.tk, p.rec, p.cbi, p.dc, p.xgc, p.gc, p.cs, p.sv, p.bc, p.box, p.slug || '', p.code ?? null]),
+    keys: ['id', 'name', 'web', 'team', 'pos', 'role', 'side', 'mins', 'starts', 'g', 'xg', 'sh', 'sot', 'a', 'xa', 'kp', 'cre', 'thr', 'tk', 'rec', 'cbi', 'dc', 'xgc', 'gc', 'cs', 'sv', 'bc', 'box', 'slug', 'code', 'kg', 'kxg', 'ka', 'kxa'],
+    rows: P.players.map((p) => [p.id, p.name, p.web, p.team, p.pos, p.role || '', p.side || '', p.mins, p.starts, p.g, p.xg, p.sh, p.sot, p.a, p.xa, p.kp, p.cre, p.thr, p.tk, p.rec, p.cbi, p.dc, p.xgc, p.gc, p.cs, p.sv, p.bc, p.box, p.slug || '', p.code ?? null, p.kg ?? 0, p.kxg ?? 0, p.ka ?? 0, p.kxa ?? 0]),
   });
 }
 export const shotsJson = (P) => JSON.stringify({ shots: P.shots || {}, matches: P.matchInfo || {} });
@@ -389,7 +389,7 @@ export function comparePage(ctx) {
   const P = ctx.stats.pro;
   const lfc = P.players.filter((p) => p.team === P.lfcTeam && p.mins >= MIN_MINUTES);
   const a = lfc.slice().sort((x, y) => (valueOf('xg', y) + valueOf('xa', y)) - (valueOf('xg', x) + valueOf('xa', x)))[0] || P.players[0];
-  const b = P.players.filter((p) => p.pos === a.pos && p.team !== P.lfcTeam && p.mins >= MIN_MINUTES).sort((x, y) => (valueOf('xg', y) + valueOf('xa', y)) - (valueOf('xg', x) + valueOf('xa', x)))[0] || P.players[1];
+  const b = P.players.filter((p) => groupOf(p) === groupOf(a) && p.team !== P.lfcTeam && p.mins >= MIN_MINUTES).sort((x, y) => (valueOf('xg', y) + valueOf('xa', y)) - (valueOf('xg', x) + valueOf('xa', x)))[0] || P.players[1];
   const content = `
 <div class="wrap page-head">
 <p class="crumbs"><a href="/home/">Home</a> / <a href="/stats/">Stats</a> / Compare</p>

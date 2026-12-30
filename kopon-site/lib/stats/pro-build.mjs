@@ -3,7 +3,7 @@
 import { leagueShots, shotsByPlayer, percentiles, fplLogs, teamSeasons, playerName, fold, RADAR_BY_POS } from './pro.mjs';
 import { sameClub } from './clubs.mjs';
 import { slugify } from '../text.mjs';
-import { fetchLineups, rolesFrom, fitRole } from './roles.mjs';
+import { fetchLineups, rolesFrom, sidesFrom, fitRole } from './roles.mjs';
 
 export async function buildPro({ espn, api, fetchImpl, fpl, events, team, cache, now = new Date() }) {
   cache.shotlog ||= {};
@@ -24,7 +24,12 @@ export async function buildPro({ espn, api, fetchImpl, fpl, events, team, cache,
   let rolesError = null;
   try { await fetchLineups(fetchImpl, cache.plroles); } catch (err) { rolesError = err.message; }
   const roles = rolesFrom(cache.plroles);
-  for (const p of players) { const r = fitRole(roles.get(Number(p.code)), p.pos); if (r) p.role = r; }
+  const sides = sidesFrom(cache.plroles, roles);
+  for (const p of players) {
+    const r = fitRole(roles.get(Number(p.code)), p.pos);
+    if (r) p.role = r;
+    if ((r === 'FB' || r === 'W') && sides.get(Number(p.code))) p.side = sides.get(Number(p.code));
+  }
   const P = percentiles(players);
   for (const p of players) p.pct = P.of(p.id);
 

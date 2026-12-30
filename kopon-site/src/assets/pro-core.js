@@ -56,6 +56,14 @@ export const keysFor = (p) => (ROLES[groupOf(p)] || [])[2] || BY_POS[p?.pos] || 
 export const groupName = (p) => (ROLES[groupOf(p)] || [])[0] || POS_NAME[p?.pos] || 'player';
 export const groupPlural = (p) => (ROLES[groupOf(p)] || [])[1] || POS_PLURAL[p?.pos] || 'players';
 export const measure = (k) => MEASURES.find((m) => m[0] === k);
+/** The natural player to compare him with: someone in the same role (on the same side, for full backs and wingers),
+ *  from another club, with the most minutes */
+export function counterpartOf(a, players) {
+  const g = groupOf(a);
+  const others = players.filter((p) => p.id !== a.id && groupOf(p) === g);
+  const rank = (p) => (a.side && p.side === a.side ? 4 : 0) + (p.team !== a.team ? 2 : 0) + (p.mins >= MIN_MINUTES ? 1 : 0);
+  return others.sort((x, y) => rank(y) - rank(x) || y.mins - x.mins)[0] || players.find((p) => p.id !== a.id) || null;
+}
 
 /** The value shown for a measure: per 90 minutes where that's how it's compared */
 export function valueOf(k, p, { per90 = true } = {}) {

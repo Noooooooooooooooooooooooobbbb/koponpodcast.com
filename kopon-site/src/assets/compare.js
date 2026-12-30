@@ -1,5 +1,5 @@
 // /stats/compare/: any two Premier League players, from /data/players.json and /data/shots.json
-import { MEASURES, measure, valueOf, fmt, percentilesAgainst, fold, groupOf, keysFor, groupPlural } from './pro-core.js';
+import { MEASURES, measure, valueOf, fmt, percentilesAgainst, fold, groupOf, keysFor, groupPlural, counterpartOf } from './pro-core.js';
 import { radarSvg, halfPitchSvg } from './pro-charts.js';
 import { esc } from './fans-ui.js';
 
@@ -56,7 +56,8 @@ Promise.all([
   const u = new URL(location.href);
   const byId = (id) => D.players.find((p) => String(p.id) === String(id));
   const a = byId(u.searchParams.get('a')) || byId(init.a) || D.players[0];
-  const b = byId(u.searchParams.get('b')) || byId(init.b) || D.players[1];
+  // with only one player chosen, start with his natural counterpart (same role, same side), not a fixed player
+  const b = byId(u.searchParams.get('b')) || (u.searchParams.get('a') ? null : byId(init.b)) || counterpartOf(a, D.players) || D.players[1];
   $('cmp-a').value = label(a); $('cmp-b').value = label(b);
   form.hidden = false;
   for (const id of ['cmp-a', 'cmp-b']) { $(id).addEventListener('change', update); $(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') update(); }); }

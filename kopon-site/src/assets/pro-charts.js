@@ -12,7 +12,7 @@ const r1 = (v) => Math.round(v * 10) / 10;
 const GCLS = { att: 'pz-att', cre: 'pz-cre', def: 'pz-def' };
 
 /** The pizza: one slice per measure, as long as his percentile */
-export function pizzaSvg(p, pct, keys, { label = '' } = {}) {
+export function pizzaSvg(p, pct, keys, { label = '', top = null } = {}) {
   const N = keys.length, R = 150, R0 = 26, C = 0;
   const ang = (i) => (-Math.PI / 2) + (i * 2 * Math.PI) / N;
   const pt = (a, r) => [r1(C + Math.cos(a) * r), r1(C + Math.sin(a) * r)];
@@ -29,7 +29,7 @@ export function pizzaSvg(p, pct, keys, { label = '' } = {}) {
     const r = q == null ? R0 : R0 + ((R - R0) * Math.max(q, 2)) / 100;
     const v = valueOf(k, p);
     const title = `${m[1]}: ${fmt(k, v)}${m[4] ? ' per 90 minutes' : ''}. ${q == null ? 'No percentile' : `Better than ${q}% of ${label || 'players in his position'}`}.`;
-    slices += `<g class="pz-slice ${GCLS[m[6]]}" tabindex="0"><title>${esc(title)}</title><path class="pz-bg" d="${arc(a0, a1, R0, R)}"/><path class="pz-fill" d="${arc(a0, a1, R0, r)}"/>${q != null ? (() => { const [x, y] = pt(mid, Math.max(r - 13, R0 + 12)); return `<text class="pz-q" x="${x}" y="${y + 4}" text-anchor="middle">${q}</text>`; })() : ''}</g>`;
+    slices += `<g class="pz-slice ${GCLS[m[6]]}" tabindex="0"${top ? ` role="button" data-k="${k}" data-v="${v == null ? '' : v}"` : ''}><title>${esc(title)}</title><path class="pz-bg" d="${arc(a0, a1, R0, R)}"/><path class="pz-fill" d="${arc(a0, a1, R0, r)}"/>${q != null ? (() => { const [x, y] = pt(mid, Math.max(r - 13, R0 + 12)); return `<text class="pz-q" x="${x}" y="${y + 4}" text-anchor="middle">${q}</text>`; })() : ''}</g>`;
     // the measure's name and value outside the circle
     const [lx, ly] = pt(mid, R + 16);
     const cos = Math.cos(mid), anchor = Math.abs(cos) < 0.25 ? 'middle' : cos > 0 ? 'start' : 'end';
@@ -38,8 +38,8 @@ export function pizzaSvg(p, pct, keys, { label = '' } = {}) {
   });
   const rings = [25, 50, 75].map((q) => `<circle class="pz-ring" cx="0" cy="0" r="${r1(R0 + ((R - R0) * q) / 100)}"/>`).join('');
   const summary = keys.map((k) => `${measure(k)[1]} ${pct[k] ?? '–'}`).join(', ');
-  return `<figure class="pz"><svg viewBox="-290 -212 580 432" role="img" aria-label="${esc(`Percentiles against ${label}: ${summary}`)}">${rings}${slices}${labels}<circle class="pz-hole" cx="0" cy="0" r="${R0 - 2}"/></svg>
-<figcaption class="mg-key">${['att', 'cre', 'def'].filter((g) => keys.some((k) => measure(k)?.[6] === g)).map((g) => `<span><i class="k-dot pz-${g}"></i>${GROUP[g]}</span>`).join('')}<span class="muted">Slice length = percentile (the number in each slice). Values are per 90 minutes.</span></figcaption></figure>`;
+  return `<figure class="pz"${top ? ` data-top-group="${esc(top.group)}" data-top-pid="${esc(top.pid ?? '')}"` : ''}><svg viewBox="-290 -212 580 432" role="img" aria-label="${esc(`Percentiles against ${label}: ${summary}`)}">${rings}${slices}${labels}<circle class="pz-hole" cx="0" cy="0" r="${R0 - 2}"/></svg>
+<figcaption class="mg-key">${['att', 'cre', 'def'].filter((g) => keys.some((k) => measure(k)?.[6] === g)).map((g) => `<span><i class="k-dot pz-${g}"></i>${GROUP[g]}</span>`).join('')}${top ? '<span class="muted">Tap a slice for the top three.</span>' : ''}<span class="muted">Slice length = percentile (the number in each slice). Values are per 90 minutes.</span></figcaption></figure>`;
 }
 
 /** Two players' percentiles on one radar */
