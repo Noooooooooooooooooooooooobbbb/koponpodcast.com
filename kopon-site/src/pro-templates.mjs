@@ -8,7 +8,7 @@ import { esc, jsonForScript } from '../lib/text.mjs';
 import { layout } from './templates.mjs';
 import { face } from './assets/fans-ui.js';
 import { photoFinder } from './match-templates.mjs';
-import { MEASURES, BY_POS, POS_NAME, POS_PLURAL, MIN_MINUTES, measure, valueOf, fmt, pctWords } from './assets/pro-core.js';
+import { MEASURES, BY_POS, POS_NAME, POS_PLURAL, MIN_MINUTES, measure, valueOf, fmt, pctWords, ALL_COMPS_KEYS, percentilesAgainst, groupOf, keysFor, groupName, groupPlural } from './assets/pro-core.js';
 import { pizzaSvg, halfPitchSvg, matchBarsSvg, trendSvg, timeBarsSvg, heatmapSvg, heatZones } from './assets/pro-charts.js';
 import { sameName } from '../lib/stats/espn.mjs';
 import { showValue } from '../lib/stats/teams.mjs';
@@ -95,7 +95,26 @@ ${Z.n < 20 ? `<p class="fine"><strong>Small sample:</strong> only ${Z.n} moments
 }
 const res = (gf, ga) => (gf > ga ? 'W' : gf < ga ? 'L' : 'D');
 /** A Champions League or cups panel: his numbers, heatmap, shot map and every match */
-export function otherBody(line, p, key, compName) {
+/** The All comps stats wheel: his numbers in every competition against every Premier League player in his position */
+export function allCompsWheel(line, p, pool) {
+  const head = `<section class="block" id="wheel-all" aria-labelledby="pz-h-all"><h2 class="h2" id="pz-h-all">Compared with every Premier League ${esc(groupName(p))}</h2>`;
+  if (p.pos === 'GK') return `${head}<p class="fine">A goalkeeper's wheel needs saves and goals-against numbers that are only kept for the Premier League, so it's on the Premier League tab.</p></section>`;
+  if (!(line?.mins > 0)) return '';
+  const me = { mins: line.mins, kg: line.goals, kxg: line.xg, sh: line.shots, ka: line.assists, kxa: line.xa, kp: line.keyPasses };
+  const g = percentilesAgainst(pool || [], groupOf(p), ALL_COMPS_KEYS);
+  if (!g.size) return '';
+  const pct = g.of(me);
+  const label = groupPlural(p);
+  const rows = ALL_COMPS_KEYS.map((k) => { const m = measure(k); return `<tr><th scope="row"><abbr title="${esc(m[8])}">${esc(m[1])}</abbr></th><td class="pct-cell">${pctBar(k, pct[k])}</td><td>${esc(fmt(k, valueOf(k, me)))}</td><td>${esc(k === 'ecxg' || k === 'ecxa' ? (me[k === 'ecxg' ? 'kxg' : 'kxa'] ?? 0).toFixed(2) : String(me[{ ecg: 'kg', sh: 'sh', eca: 'ka', kp: 'kp' }[k]] ?? 0))}</td></tr>`; }).join('');
+  const warn = line.mins < 180 ? `<p class="fine"><strong>Very small sample:</strong> only ${n0(line.mins)} minutes so far, so take this wheel with a big pinch of salt.</p>` : line.mins < MIN_MINUTES ? `<p class="fine"><strong>Small sample:</strong> ${n0(line.mins)} minutes so far, so treat these with care.</p>` : '';
+  return `${head}
+${warn}
+<div class="pro-two"><div>${pizzaSvg(me, pct, ALL_COMPS_KEYS, { label: `${g.size} Premier League ${label}` })}</div>
+<div><div class="table-wrap" data-allow-scroll><table class="players pct-table"><thead><tr><th scope="col">Measure</th><th scope="col">Percentile</th><th scope="col">Per 90</th><th scope="col">Total</th></tr></thead><tbody>${rows}</tbody></table></div>
+<p class="fine">His numbers in every competition, per 90 minutes, against the league numbers of the ${g.size} Premier League ${esc(label)} with ${MIN_MINUTES}+ league minutes. Cup and European games can be easier or harder than league ones, so read it as a guide. Everything here comes from the match commentary, worked out the same way for everyone, so xG and xA are Kop On's own estimates and differ a little from Opta's on the Premier League tab. There are no defending numbers for cup and European games, so this wheel covers attacking and creating only.</p></div></div></section>`;
+}
+
+export function otherBody(line, p, key, compName, { pool = null } = {}) {
   const gk = p.pos === 'GK';
   const games = line.games || [];
   const starts = games.filter((g) => g.st);
@@ -110,6 +129,7 @@ export function otherBody(line, p, key, compName) {
   const rows = games.slice().reverse().map((g) => { const r = res(g.gf, g.ga); return `<tr${g.st ? '' : ' class="mp-sub"'}><th scope="row">${esc(day(g.d))}</th><td>${g.home ? 'v' : 'at'} ${esc(g.opp)}${cups ? ` <span class="muted">(${esc(String(g.comp).replace(/^(English|UEFA)\s+/i, ''))})</span>` : ''}</td><td><span class="res res-${r.toLowerCase()}">${r}</span> ${esc(g.gf)}–${esc(g.ga)}</td><td>${esc(g.m)}${g.st ? '' : ' <span class="muted">(sub)</span>'}</td>${gk ? `<td>${esc(g.sv)}</td>` : `<td>${esc(g.g)}</td><td>${esc(g.a)}</td><td>${esc(g.sh)}</td><td>${g.xg == null ? '–' : n2(g.xg)}</td>`}<td>${g.rt == null ? '–' : esc(g.rt.toFixed(1))}</td></tr>`; }).join('');
   return `<div class="pro-tiles">${tiles.map(([v, l, s]) => `<div class="pro-tile"><b>${esc(v)}</b><span>${esc(l)}</span>${s ? `<small>${esc(s)}</small>` : ''}</div>`).join('')}</div>
 <p class="fine">${esc(key === 'all' ? 'Every competition' : compName)} this season, from ESPN's line-ups, match stats and commentary. xG, xA and key passes are Kop On's own estimates from where each shot was taken and who set it up, and the rating is Kop On's own (goals, assists, shots, saves, clean sheets, results and cards). Minutes are estimated from substitution times. The percentile comparison is Premier League only: see the Premier League tab.</p>
+${key === 'all' ? allCompsWheel(line, p, pool) : ''}
 ${heatSection(line, p, key, compName)}
 ${shots.length ? `<section class="block" aria-labelledby="sm-h-${key}"><h2 class="h2" id="sm-h-${key}">Shot map</h2>
 <div class="pro-two"><div>${halfPitchSvg(shots, { cls: 'mg-us', label: `${p.name}'s ${key === 'all' ? '' : `${compName} `}shots`, info: (s) => (byId.get(s[7]) ? label(byId.get(s[7])) : ''), who: () => p.name })}</div>
@@ -119,15 +139,21 @@ ${games.length ? `<section class="block" aria-labelledby="mm-h-${key}"><h2 class
 <div class="table-wrap" data-allow-scroll><table class="players mp-table"><thead><tr><th scope="col" class="c-player">Date</th><th scope="col">Opponent</th><th scope="col">Result</th><th scope="col">Min</th>${gk ? '<th scope="col">Saves</th>' : '<th scope="col">G</th><th scope="col">A</th><th scope="col">Shots</th><th scope="col">xG</th>'}<th scope="col"><abbr title="Kop On's own match rating, out of 10">Rating</abbr></th></tr></thead><tbody>${rows}</tbody></table></div></section>` : ''}`;
 }
 
+/** Which group he's compared with, and why */
+function roleLine(p) {
+  if (p.pos === 'GK') return '';
+  return p.role ? `<p class="fine">He's compared with players in the role he has started in most in the Premier League this season.</p>` : '';
+}
+
 // ---- a Liverpool player --------------------------------------------------------------------------------------------
 export function profilePage(ctx, p) {
   setKnownAs(ctx.config?.stats?.knownAs);
   const P = ctx.stats.pro;
-  const keys = BY_POS[p.pos] || BY_POS.MID;
+  const keys = keysFor(p);
   const photo = photoFinder(ctx)(p.name);
   const sq = (ctx.stats?.fans?.squad || []).find((s) => s.name === p.name);
-  const pool = P.pool?.[p.pos] || 0;
-  const label = `Premier League ${POS_PLURAL[p.pos] || 'players'}`;
+  const pool = P.pool?.[groupOf(p)] || 0;
+  const label = `Premier League ${groupPlural(p)}`;
   const gk = p.pos === 'GK';
   const tiles = gk
     ? [[p.starts, 'Starts', `${n0(p.mins)} minutes`], [p.cs, 'Clean sheets', ''], [p.sv, 'Saves', `${fmt('svp', valueOf('svp', p))} of shots on target`], [signed(p.xgc - p.gc), 'Goals prevented', `${n2(p.xgc)} xG against, ${p.gc} conceded`]]
@@ -163,11 +189,12 @@ export function profilePage(ctx, p) {
   const plHeat = heatSection(C.pl, p, 'pl', 'Premier League');
   const plBody = `<div class="pro-tiles">${tiles.map(([v, l, s]) => `<div class="pro-tile"><b>${esc(v)}</b><span>${esc(l)}</span>${s ? `<small>${esc(s)}</small>` : ''}</div>`).join('')}</div>
 ${said ? `<p class="lede">${said}</p>` : ''}
-<section class="block first" id="wheel" aria-labelledby="pz-h"><h2 class="h2" id="pz-h">Compared with every Premier League ${esc(POS_NAME[p.pos] || 'player')}</h2>
+<section class="block first" id="wheel" aria-labelledby="pz-h"><h2 class="h2" id="pz-h">Compared with every Premier League ${esc(groupName(p))}</h2>
+${roleLine(p)}
 ${!(p.mins > 0) ? `<p class="fine">He hasn't played in the Premier League yet this season, so there's no stats wheel.</p>` : `${p.mins < 180 ? `<p class="fine"><strong>Very small sample:</strong> only ${n0(p.mins)} Premier League minutes so far. Per-90 numbers jump about a lot over so few minutes, so take this wheel with a big pinch of salt.</p>` : small ? `<p class="fine"><strong>Small sample:</strong> ${n0(p.mins)} minutes so far, so treat these with care.</p>` : ''}
 <div class="pro-two"><div>${pizzaSvg(p, p.pct || {}, keys, { label: `${pool} ${label}` })}</div>
 <div><div class="table-wrap" data-allow-scroll><table class="players pct-table"><thead><tr><th scope="col">Measure</th><th scope="col">Percentile</th><th scope="col">Per 90</th><th scope="col">Total</th></tr></thead><tbody>${rows}</tbody></table></div>
-<p class="fine">Percentile: the share of ${pool} Premier League ${esc(POS_PLURAL[p.pos] || 'players')} (${MIN_MINUTES}+ minutes) he's better than. 90+ is elite, 50 is average. Hover over a measure to see what it means.</p></div></div>`}
+<p class="fine">Percentile: the share of ${pool} Premier League ${esc(groupPlural(p))} (${MIN_MINUTES}+ minutes) he's better than. 90+ is elite, 50 is average. Hover over a measure to see what it means.</p></div></div>`}
 <p><a href="/stats/compare/?a=${esc(p.id)}">Compare ${esc(shortOf(p))} with any Premier League player →</a></p></section>
 ${plHeat}
 ${shots.length ? `<section class="block" aria-labelledby="sm-h"><h2 class="h2" id="sm-h">Shot map</h2>
@@ -179,7 +206,7 @@ ${gk ? '' : matchBarsSvg(games, { name: p.name })}
 <details class="mg-table"${gk ? ' open' : ''}><summary>Every Premier League match</summary><div class="table-wrap" data-allow-scroll><table class="players mp-table"><thead><tr><th scope="col" class="c-player">Gameweek</th><th scope="col">Opponent</th><th scope="col">Result</th><th scope="col">Min</th>${gk ? '<th scope="col">Saves</th><th scope="col"><abbr title="xG of the chances against him">xGA</abbr></th>' : '<th scope="col">G</th><th scope="col">A</th><th scope="col">xG</th><th scope="col">xA</th><th scope="col"><abbr title="Tackles">Tk</abbr></th><th scope="col"><abbr title="Recoveries">Rec</abbr></th><th scope="col"><abbr title="Clearances, blocks and interceptions">CBI</abbr></th>'}<th scope="col"><abbr title="The Premier League's bonus points system score: an all-round performance score">BPS</abbr></th></tr></thead><tbody>${logRows}</tbody></table></div></details></section>` : ''}
 ${credit(P)}`;
   const panels = [
-    ['all', 'All comps', C.all ? otherBody(C.all, p, 'all', 'All competitions') : ''],
+    ['all', 'All comps', C.all ? otherBody(C.all, p, 'all', 'All competitions', { pool: P.players }) : ''],
     ['pl', 'Premier League', p.mins > 0 || C.pl ? plBody : ''],
     ['cl', 'Champions League', C.cl ? otherBody(C.cl, p, 'cl', 'Champions League') : ''],
     ['cups', 'Cups', C.cups ? otherBody(C.cups, p, 'cups', C.cups.names.join(' and ')) : ''],
@@ -219,8 +246,8 @@ export function playersJson(P) {
   const teams = Object.fromEntries((P.teams || []).map((t) => [t.id, t.short]));
   return JSON.stringify({
     gw: P.gw, lfc: P.lfcTeam, teams,
-    keys: ['id', 'name', 'web', 'team', 'pos', 'mins', 'starts', 'g', 'xg', 'sh', 'sot', 'a', 'xa', 'kp', 'cre', 'thr', 'tk', 'rec', 'cbi', 'dc', 'xgc', 'gc', 'cs', 'sv', 'bc', 'box', 'slug', 'code'],
-    rows: P.players.map((p) => [p.id, p.name, p.web, p.team, p.pos, p.mins, p.starts, p.g, p.xg, p.sh, p.sot, p.a, p.xa, p.kp, p.cre, p.thr, p.tk, p.rec, p.cbi, p.dc, p.xgc, p.gc, p.cs, p.sv, p.bc, p.box, p.slug || '', p.code ?? null]),
+    keys: ['id', 'name', 'web', 'team', 'pos', 'role', 'mins', 'starts', 'g', 'xg', 'sh', 'sot', 'a', 'xa', 'kp', 'cre', 'thr', 'tk', 'rec', 'cbi', 'dc', 'xgc', 'gc', 'cs', 'sv', 'bc', 'box', 'slug', 'code'],
+    rows: P.players.map((p) => [p.id, p.name, p.web, p.team, p.pos, p.role || '', p.mins, p.starts, p.g, p.xg, p.sh, p.sot, p.a, p.xa, p.kp, p.cre, p.thr, p.tk, p.rec, p.cbi, p.dc, p.xgc, p.gc, p.cs, p.sv, p.bc, p.box, p.slug || '', p.code ?? null]),
   });
 }
 export const shotsJson = (P) => JSON.stringify({ shots: P.shots || {}, matches: P.matchInfo || {} });

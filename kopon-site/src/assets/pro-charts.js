@@ -39,7 +39,7 @@ export function pizzaSvg(p, pct, keys, { label = '' } = {}) {
   const rings = [25, 50, 75].map((q) => `<circle class="pz-ring" cx="0" cy="0" r="${r1(R0 + ((R - R0) * q) / 100)}"/>`).join('');
   const summary = keys.map((k) => `${measure(k)[1]} ${pct[k] ?? '–'}`).join(', ');
   return `<figure class="pz"><svg viewBox="-290 -212 580 432" role="img" aria-label="${esc(`Percentiles against ${label}: ${summary}`)}">${rings}${slices}${labels}<circle class="pz-hole" cx="0" cy="0" r="${R0 - 2}"/></svg>
-<figcaption class="mg-key"><span><i class="k-dot pz-att"></i>${GROUP.att}</span><span><i class="k-dot pz-cre"></i>${GROUP.cre}</span><span><i class="k-dot pz-def"></i>${GROUP.def}</span><span class="muted">Slice length = percentile (the number in each slice). Values are per 90 minutes.</span></figcaption></figure>`;
+<figcaption class="mg-key">${['att', 'cre', 'def'].filter((g) => keys.some((k) => measure(k)?.[6] === g)).map((g) => `<span><i class="k-dot pz-${g}"></i>${GROUP[g]}</span>`).join('')}<span class="muted">Slice length = percentile (the number in each slice). Values are per 90 minutes.</span></figcaption></figure>`;
 }
 
 /** Two players' percentiles on one radar */

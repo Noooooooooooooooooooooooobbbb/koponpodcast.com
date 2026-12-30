@@ -340,7 +340,7 @@ export async function buildStats({ fetchImpl, env = {}, config, now = new Date()
   if (data.ranks?.events?.length && cache.fplPro?.players?.length && Date.parse(cache.fplPro.t) > now.getTime() - 3 * 86400000) {
     try {
       data.pro = await buildPro({ espn, api: E.API, fetchImpl, fpl: cache.fplPro, events: data.ranks.events, team, cache, now });
-      note('Deep stats (Opta via FPL, ESPN shots)', true, `${data.pro.players.length} players, ${data.pro.shotMatches} matches with shots, ${Math.round(data.pro.matchedShare * 100)}% of shots matched to players${data.pro.logsFailed ? `, ${data.pro.logsFailed} match logs missing` : ''}`);
+      note('Deep stats (Opta via FPL, ESPN shots)', true, `${data.pro.players.length} players, ${data.pro.shotMatches} matches with shots, ${Math.round(data.pro.matchedShare * 100)}% of shots matched to players, roles from ${data.pro.roleMatches || 0} line-ups${data.pro.rolesError ? ` (line-ups not updated: ${data.pro.rolesError})` : ''}${data.pro.logsFailed ? `, ${data.pro.logsFailed} match logs missing` : ''}`);
     } catch (err) {
       note('Deep stats (Opta via FPL, ESPN shots)', false, err.message);
     }

@@ -3,6 +3,7 @@
 import { leagueShots, shotsByPlayer, percentiles, fplLogs, teamSeasons, playerName, fold, RADAR_BY_POS } from './pro.mjs';
 import { sameClub } from './clubs.mjs';
 import { slugify } from '../text.mjs';
+import { fetchLineups, rolesFrom, fitRole } from './roles.mjs';
 
 export async function buildPro({ espn, api, fetchImpl, fpl, events, team, cache, now = new Date() }) {
   cache.shotlog ||= {};
@@ -15,9 +16,15 @@ export async function buildPro({ espn, api, fetchImpl, fpl, events, team, cache,
   if (!lfc) throw new Error(`couldn't find ${team.name} in Fantasy Premier League`);
 
   const players = fpl.players.map((p) => {
-    const s = sp.byId.get(p.id) || { sh: 0, sot: 0, box: 0, head: 0, bc: 0, kp: 0 };
-    return { ...p, name: playerName(p), club: teamShort.get(p.team) || '', clubName: teamName.get(p.team) || '', sh: s.sh, sot: s.sot, box: s.box, head: s.head, bc: s.bc, kp: s.kp };
+    const s = sp.byId.get(p.id) || { sh: 0, sot: 0, box: 0, head: 0, bc: 0, kp: 0, kg: 0, kxg: 0, ka: 0, kxa: 0 };
+    return { ...p, name: playerName(p), club: teamShort.get(p.team) || '', clubName: teamName.get(p.team) || '', sh: s.sh, sot: s.sot, box: s.box, head: s.head, bc: s.bc, kp: s.kp, kg: s.kg, kxg: s.kxg, ka: s.ka, kxa: s.kxa };
   });
+  // specialist roles from the Premier League's line-ups (kept between builds; without them, positions are used)
+  cache.plroles ||= {};
+  let rolesError = null;
+  try { await fetchLineups(fetchImpl, cache.plroles); } catch (err) { rolesError = err.message; }
+  const roles = rolesFrom(cache.plroles);
+  for (const p of players) { const r = fitRole(roles.get(Number(p.code)), p.pos); if (r) p.role = r; }
   const P = percentiles(players);
   for (const p of players) p.pct = P.of(p.id);
 
@@ -55,6 +62,7 @@ export async function buildPro({ espn, api, fetchImpl, fpl, events, team, cache,
     players, pool: P.pool, radar: RADAR_BY_POS,
     logs: Object.fromEntries(ours.map((p) => [p.id, logs[p.id] || []])), logsFailed: failed,
     shots, matchInfo, usFor, usAgainst, seasons,
+    roleMatches: Object.keys(cache.plroles.fx || {}).length, rolesError,
     shotMatches: matches.length, matchedShare: sp.total ? sp.matched / sp.total : 0,
   };
 }

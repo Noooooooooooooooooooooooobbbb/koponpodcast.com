@@ -6,7 +6,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { fplPlayers, fplLogs, compactShots, playerMatcher, shotsByPlayer, percentiles, matchOdds, teamSeasons } from '../lib/stats/pro.mjs';
-import { valueOf, fmt, percentilesAgainst, BY_POS, MEASURES, pctWords } from '../src/assets/pro-core.js';
+import { valueOf, fmt, percentilesAgainst, BY_POS, MEASURES, pctWords, ALL_COMPS_KEYS, ROLES, groupOf, keysFor } from '../src/assets/pro-core.js';
+import { slotRoles, slimLineups, rolesFrom, fitRole, roleFromWords } from '../lib/stats/roles.mjs';
 import { pizzaSvg, radarSvg, halfPitchSvg, matchBarsSvg, trendSvg, timeBarsSvg, heatmapSvg, heatZones } from '../src/assets/pro-charts.js';
 import { actionSpots, playerLines } from '../lib/stats/espn.mjs';
 import { profilePage, playersPage, teamPage, comparePage, playersJson, shotsJson, shortOf, compsFor } from '../src/pro-templates.mjs';
@@ -210,7 +211,8 @@ test('pro: the pages', async () => {
   const prof = profilePage(ctx, wirtz);
   assert.match(prof, /<link rel="canonical" href="https:\/\/koponpodcast.com\/stats\/players\/florian-wirtz\/">/);
   assert.match(prof, /Compared with every Premier League midfielder/);
-  assert.equal((prof.match(/class="pz-slice /g) || []).length, BY_POS.MID.length);
+  const plPanel = prof.slice(prof.indexOf('id="comp-pl"'));
+  assert.equal((plPanel.slice(0, plPanel.indexOf('id="comp-cl"')).match(/class="pz-slice /g) || []).length, BY_POS.MID.length);
   assert.match(prof, /Shot map[\s\S]*Match by match/);
   assert.match(prof, /href="\/stats\/compare\/\?a=\d+"/);
   assert.match(profilePage(ctx, keeper), /Goals prevented/);
@@ -318,6 +320,11 @@ test('player pages: Premier League, Champions League and cups, each with a heatm
   const mm = all.slice(all.indexOf('id="mm-h-all"'));
   assert.equal((mm.match(/<tr[^>]*><th scope="row">/g) || []).length, C.all.games.length, 'one row per game');
   assert.match(all, /\(Champions League\)/, 'each game says which competition');
+  // All comps has its own stats wheel, on measures worked out the same way in every competition
+  assert.match(all, /id="wheel-all"[\s\S]*Compared with every Premier League midfielder/);
+  assert.equal((all.match(/class="pz-slice /g) || []).length, ALL_COMPS_KEYS.length);
+  assert.match(all, /His numbers in every competition, per 90 minutes/);
+  assert.match(all, /no defending numbers for cup and European games/);
   assert.match(html, /<div class="comp-panel" role="tabpanel" id="comp-pl"[^>]*data-comp-panel="pl">/);
   assert.match(html, /<div class="comp-panel" role="tabpanel" id="comp-cl"[^>]*hidden>/);
   assert.match(html, /\/assets\/comp-tabs[.\w-]*\.js/);
@@ -378,4 +385,48 @@ test('Stats page: a Player stats button under Season stats, and every player ope
   assert.match(page, /Very small sample:<\/strong> only 40 Premier League minutes/);
   assert.match(page.slice(page.indexOf('id="wheel"')), /<figure class="pz"><svg/);
   assert.doesNotMatch(page, /hasn't played enough Premier League minutes/);
+});
+
+test('specialist roles: from where each player lined up, and players are compared only within their role', () => {
+  const r = (rows) => Object.fromEntries(slotRoles(rows));
+  // 4-3-3: full backs on the ends of the back four, wingers on the ends of the front three
+  assert.deepEqual(r([[1], [2, 3, 4, 5], [6, 7, 8], [9, 10, 11]]), { 1: 'GK', 2: 'FB', 3: 'CB', 4: 'CB', 5: 'FB', 6: 'CM', 7: 'CM', 8: 'CM', 9: 'W', 10: 'ST', 11: 'W' });
+  // 4-2-3-1: wide men and a number 10 behind the striker
+  assert.deepEqual(r([[1], [2, 3, 4, 5], [6, 7], [8, 9, 10], [11]]), { 1: 'GK', 2: 'FB', 3: 'CB', 4: 'CB', 5: 'FB', 6: 'CM', 7: 'CM', 8: 'W', 9: 'AM', 10: 'W', 11: 'ST' });
+  // 3-5-2: a back three is all centre backs, and the ends of the five are wing-backs
+  assert.deepEqual(r([[1], [2, 3, 4], [5, 6, 7, 8, 9], [10, 11]]), { 1: 'GK', 2: 'CB', 3: 'CB', 4: 'CB', 5: 'FB', 6: 'CM', 7: 'CM', 8: 'CM', 9: 'FB', 10: 'ST', 11: 'ST' });
+  // 4-4-2: wide midfielders count as wingers
+  assert.deepEqual(r([[1], [2, 3, 4, 5], [6, 7, 8, 9], [10, 11]]), { 1: 'GK', 2: 'FB', 3: 'CB', 4: 'CB', 5: 'FB', 6: 'W', 7: 'CM', 8: 'CM', 9: 'W', 10: 'ST', 11: 'ST' });
+  // 3-4-2-1: wing-backs, two behind the striker
+  assert.deepEqual(r([[1], [2, 3, 4], [5, 6, 7, 8], [9, 10], [11]]), { 1: 'GK', 2: 'CB', 3: 'CB', 4: 'CB', 5: 'FB', 6: 'CM', 7: 'CM', 8: 'FB', 9: 'AM', 10: 'AM', 11: 'ST' });
+  assert.equal(slotRoles(null).size, 0);
+  assert.equal(roleFromWords('Left/Right Winger'), 'W');
+  assert.equal(roleFromWords('Right Full Back'), 'FB');
+  assert.equal(roleFromWords('Centre Central Defender'), 'CB');
+  assert.equal(roleFromWords('Defender'), null, 'too vague');
+  // a match: starters from the formation, substitutes from their position words
+  const fx = { teamLists: [{ formation: { players: [[10], [11, 12, 13, 14], [15, 16, 17], [18, 19, 20]] }, lineup: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map((id) => ({ id, altIds: { opta: `p${id + 1000}` }, info: { positionInfo: 'Midfielder' } })), substitutes: [{ id: 30, altIds: { opta: 'p1030' }, info: { positionInfo: 'Left Winger' } }] }] };
+  const slim = slimLineups(fx);
+  assert.deepEqual(slim.find((x) => x[0] === 1011), [1011, 'FB', 1]);
+  assert.deepEqual(slim.find((x) => x[0] === 1030), [1030, 'W', 0]);
+  // his role is the one he has started in most
+  const roles = rolesFrom({ fx: { a: [[7, 'CM', 1], [8, 'W', 0]], b: [[7, 'FB', 1]], c: [[7, 'CM', 1]] } });
+  assert.equal(roles.get(7), 'CM');
+  assert.equal(roles.get(8), 'W', 'only on the bench: from his position words');
+  assert.equal(fitRole('W', 'GK'), 'GK');
+  assert.equal(fitRole('GK', 'DEF'), null);
+  // full backs are only compared with full backs
+  const mk = (id, pos, role, tk) => ({ id, pos, role, mins: 900, tk, xg: 0, xa: 0, kp: 0, cre: 0, cbi: 0, rec: 0, dc: 0, xgc: 0, cs: 0 });
+  const players = [mk(1, 'DEF', 'FB', 10), mk(2, 'DEF', 'FB', 20), mk(3, 'DEF', 'CB', 100), mk(4, 'DEF', 'CB', 200), mk(5, 'DEF', undefined, 5)];
+  assert.equal(groupOf(players[0]), 'FB');
+  assert.equal(groupOf(players[4]), 'DEF', 'no role yet: his position');
+  assert.deepEqual(keysFor(players[0]), BY_POS.DEF);
+  const fb = percentilesAgainst(players, 'FB', ['tk']);
+  assert.equal(fb.size, 2);
+  assert.equal(fb.of(players[1]).tk, 75, 'the better of two full backs, not judged against centre backs');
+  const P = percentiles(players);
+  assert.equal(P.pool.FB, 2);
+  assert.equal(P.pool.CB, 2);
+  assert.ok(P.of(2).tk > 50);
+  for (const k of Object.keys(ROLES)) assert.ok(ROLES[k][2].length >= 6, k);
 });

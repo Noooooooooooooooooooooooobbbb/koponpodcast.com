@@ -10,7 +10,7 @@
 //   teamSeason(shotMatches, …) → each team's season: xG for and against by match, goals by time, expected points
 import { shotList } from '../match.mjs';
 import { sameClub } from './clubs.mjs';
-import { BY_POS, percentilesAgainst, MIN_MINUTES as MIN } from '../../src/assets/pro-core.js';
+import { BY_POS, percentilesAgainst, groupOf, keysFor, MIN_MINUTES as MIN } from '../../src/assets/pro-core.js';
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36';
 const r2 = (v) => Math.round(v * 100) / 100;
@@ -133,7 +133,9 @@ export function playerMatcher(fpl) {
 export function shotsByPlayer(fpl, matches) {
   const find = playerMatcher(fpl);
   const out = new Map(); // fpl id → { sh, sot, box, head, bc, kp, npxg, shots: [...] }
-  const get = (id) => { if (!out.has(id)) out.set(id, { sh: 0, sot: 0, box: 0, head: 0, bc: 0, kp: 0, own: 0, shots: [] }); return out.get(id); };
+  // kg, kxg, ka, kxa: goals, xG, assists and xA worked out from the commentary the same way as for Liverpool's cup and
+  // European games, so the All comps stats wheel compares like with like
+  const get = (id) => { if (!out.has(id)) out.set(id, { sh: 0, sot: 0, box: 0, head: 0, bc: 0, kp: 0, own: 0, kg: 0, kxg: 0, ka: 0, kxa: 0, shots: [] }); return out.get(id); };
   let matched = 0, total = 0;
   for (const m of matches) {
     for (const s of m.s) {
@@ -149,23 +151,25 @@ export function shotsByPlayer(fpl, matches) {
         if (head) P.head++;
         if (xg >= 0.3 && !pen) P.bc++;
         if (!pen) P.own += xg;
+        P.kxg += xg || 0; if (o === 'g') P.kg++;
         P.shots.push([m.id, min, x, y, xg, o, head, pen]);
       }
       const q = assist && find(team, assist);
-      if (q) get(q.id).kp++;
+      if (q) { const Q = get(q.id); Q.kp++; Q.kxa += xg || 0; if (o === 'g') Q.ka++; }
     }
   }
-  for (const P of out.values()) P.own = r2(P.own);
+  for (const P of out.values()) { P.own = r2(P.own); P.kxg = r2(P.kxg); P.kxa = r2(P.kxa); }
   return { byId: out, matched, total };
 }
 
 // ---- Percentiles (the measures live in src/assets/pro-core.js, shared with the browser) -----------------------------
 /** Percentile (0–100) of each player's per-90 numbers against everyone in his position with 450+ minutes */
 export function percentiles(players) {
+  // each player against his specialist role (or, with no role yet, his position)
   const groups = {};
-  for (const pos of Object.keys(BY_POS)) groups[pos] = percentilesAgainst(players, pos, BY_POS[pos]);
+  for (const p of players) { const g = groupOf(p); groups[g] ||= percentilesAgainst(players, g, keysFor(p)); }
   const out = new Map();
-  for (const p of players) if (groups[p.pos]) out.set(p.id, groups[p.pos].of(p));
+  for (const p of players) out.set(p.id, groups[groupOf(p)].of(p));
   return { of: (id) => out.get(id) || {}, pool: Object.fromEntries(Object.entries(groups).map(([k, g]) => [k, g.size])) };
 }
 export const RADAR_BY_POS = BY_POS;

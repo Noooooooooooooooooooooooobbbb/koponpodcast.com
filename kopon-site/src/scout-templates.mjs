@@ -2,7 +2,7 @@
 import { esc } from '../lib/text.mjs';
 import { face } from './assets/fans-ui.js';
 import { trendSvg } from './assets/pro-charts.js';
-import { POS_PLURAL, fmt, measure } from './assets/pro-core.js';
+import { groupPlural, fmt, measure } from './assets/pro-core.js';
 import { compName } from './stats-templates.mjs';
 
 const UK = (o) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', ...o });
@@ -75,7 +75,7 @@ ${st.tags.length ? `<ul class="sc-tags">${st.tags.map((t) => `<li>${esc(t)}</li>
     const nums = P.from === 'pro'
       ? [['Goals', p.g], ['Assists', p.a], ['xG', p.xg.toFixed(1)], ['xA', p.xa.toFixed(1)], ['Shots', p.sh], ['Key passes', p.kp]]
       : [['Goals', p.g], ['Assists', p.a], ['xG', p.xg.toFixed(1)], ['xA', p.xa.toFixed(1)], ['Shots', p.sh], ['On target', p.sot]];
-    const best = (p.best || []).map((b) => `<li>Top ${Math.max(1, 100 - b.q)}% of Premier League ${esc(POS_PLURAL[p.pos] || 'players')} for ${esc(lowerFirst(b.label))} (${esc(fmt(b.k, b.v))}${measure(b.k)[4] ? ' per 90' : ''})</li>`).join('');
+    const best = (p.best || []).map((b) => `<li>Top ${Math.max(1, 100 - b.q)}% of Premier League ${esc(groupPlural(p))} for ${esc(lowerFirst(b.label))} (${esc(fmt(b.k, b.v))}${measure(b.k)[4] ? ' per 90' : ''})</li>`).join('');
     return `<li class="sc-p"><div class="sc-ph">${face({ name: p.name }, { size: 'md', team: 'opp' })}<div><span class="sc-rank">${i + 1}</span><b>${esc(p.name)}</b><small>${esc(POSN[p.pos] || p.pos || '')} · ${p.mins} min${P.from === 'games' ? ` in ${plural(p.apps, 'match')}` : ''}${p.small ? ' (small sample)' : ''}</small>${p.out ? `<span class="sc-out">${esc(p.out)}</span>` : ''}</div></div>
 <dl class="sc-nums">${nums.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>${best ? `<ul class="sc-best">${best}</ul>` : ''}</li>`;
   }).join('');

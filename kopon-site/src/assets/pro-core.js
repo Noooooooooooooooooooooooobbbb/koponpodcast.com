@@ -23,7 +23,14 @@ export const MEASURES = [
   ['sv', 'Saves', 'Saves', (p) => p.sv, true, true, 'def', 2, 'Saves'],
   ['svp', 'Save percentage', 'Save %', (p) => (p.sv + p.gc ? (p.sv / (p.sv + p.gc)) * 100 : null), false, true, 'def', 0, 'Shots on target he saved'],
   ['gp', 'Goals prevented', 'Goals prevented', (p) => p.xgc - p.gc, true, true, 'def', 2, 'Goals his team was expected to concede (xG against) minus the goals they did: above 0 means he kept out more than expected'],
+  // the All comps wheel: worked out from ESPN's match commentary the same way in every competition
+  ['ecg', 'Goals', 'Goals', (p) => p.kg, true, true, 'att', 2, 'Goals, from the match commentary'],
+  ['ecxg', 'xG', 'xG', (p) => p.kxg, true, true, 'att', 2, "Expected goals: Kop On's estimate of how many goals his shots were worth"],
+  ['eca', 'Assists', 'Assists', (p) => p.ka, true, true, 'cre', 2, 'Assists, from the match commentary'],
+  ['ecxa', 'xA', 'xA', (p) => p.kxa, true, true, 'cre', 2, "Expected assists: Kop On's estimate of how many goals the chances he made were worth"],
 ];
+/** The All comps wheel's measures: the same source for his cup and European games as for every Premier League player */
+export const ALL_COMPS_KEYS = ['ecg', 'ecxg', 'sh', 'eca', 'ecxa', 'kp'];
 export const BY_POS = {
   FWD: ['g', 'xg', 'sh', 'xgsh', 'thr', 'a', 'xa', 'kp', 'rec', 'tk'],
   MID: ['g', 'xg', 'sh', 'a', 'xa', 'kp', 'cre', 'tk', 'rec', 'cbi', 'dc'],
@@ -32,6 +39,22 @@ export const BY_POS = {
 };
 export const POS_NAME = { GK: 'goalkeeper', DEF: 'defender', MID: 'midfielder', FWD: 'forward' };
 export const POS_PLURAL = { GK: 'goalkeepers', DEF: 'defenders', MID: 'midfielders', FWD: 'forwards' };
+// Specialist roles, from where he has started most in the Premier League this season: [name, plural, measures].
+// A player with no role yet (no league line-ups) is compared with his whole Fantasy Premier League position instead.
+export const ROLES = {
+  GK: ['goalkeeper', 'goalkeepers', BY_POS.GK],
+  CB: ['centre back', 'centre backs', BY_POS.DEF],
+  FB: ['full back', 'full backs and wing-backs', BY_POS.DEF],
+  CM: ['central midfielder', 'central and defensive midfielders', BY_POS.MID],
+  AM: ['attacking midfielder', 'attacking midfielders', BY_POS.MID],
+  W: ['winger', 'wingers and wide midfielders', BY_POS.MID],
+  ST: ['striker', 'strikers', BY_POS.FWD],
+};
+/** The group he's compared with: his specialist role, else his position */
+export const groupOf = (p) => (p?.role && ROLES[p.role] ? p.role : p?.pos || 'MID');
+export const keysFor = (p) => (ROLES[groupOf(p)] || [])[2] || BY_POS[p?.pos] || BY_POS.MID;
+export const groupName = (p) => (ROLES[groupOf(p)] || [])[0] || POS_NAME[p?.pos] || 'player';
+export const groupPlural = (p) => (ROLES[groupOf(p)] || [])[1] || POS_PLURAL[p?.pos] || 'players';
 export const measure = (k) => MEASURES.find((m) => m[0] === k);
 
 /** The value shown for a measure: per 90 minutes where that's how it's compared */
@@ -49,9 +72,9 @@ export function fmt(k, v) {
   return k === 'svp' ? `${Math.round(v)}%` : v.toFixed(d);
 }
 
-/** Percentiles (0–100) for chosen measures against every player in a position with enough minutes */
-export function percentilesAgainst(players, pos, keys) {
-  const pool = players.filter((p) => p.pos === pos && p.mins >= MIN_MINUTES);
+/** Percentiles (0–100) for chosen measures against every player in a group (a role, or a position) with enough minutes */
+export function percentilesAgainst(players, group, keys) {
+  const pool = players.filter((p) => groupOf(p) === group && p.mins >= MIN_MINUTES);
   const sorted = Object.fromEntries(keys.map((k) => [k, pool.map((p) => valueOf(k, p)).filter((v) => v != null).sort((a, b) => a - b)]));
   return {
     size: pool.length,

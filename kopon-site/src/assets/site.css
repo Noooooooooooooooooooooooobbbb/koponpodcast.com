@@ -1157,6 +1157,9 @@ body.opp-open .opp-tab { visibility: hidden; }
   .pct-bar { width: 44px; }
 }
 .lbl-s { display: none; }
+/* long measure names wrap rather than push the table wider than its box */
+.pct-table th[scope="row"] { white-space: normal; min-width: 8em; }
+@media (max-width: 600px) { .pct-table th[scope="row"] { min-width: 0; } .pct-table th, .pct-table td { padding-left: 7px; padding-right: 7px; } }
 @media (max-width: 600px) { .pct-table .lbl-l { display: none; } .pct-table .lbl-s { display: inline; } .pct-table td.pct-cell { min-width: 0; } }
 
 /* ---- Fan zone: next match preview ------------------------------------------------- */
