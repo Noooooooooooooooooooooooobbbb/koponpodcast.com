@@ -43,6 +43,20 @@ const POS = {
   F: [0.93, 0], CF: [0.93, 0], ST: [0.93, 0], 'CF-R': [0.92, 0.3], 'CF-L': [0.92, -0.3], RF: [0.92, 0.3], LF: [0.92, -0.3],
 };
 const BROAD = { G: [0.06, 0], D: [0.3, 0], M: [0.62, 0], F: [0.93, 0] };
+// ESPN often gives only G, D, M or F; its formation place (Opta's numbering) says where in the line he stands:
+// 2 right back, 3 left back, 5 and 6 right and left centre backs, 4 and 8 the left and right holding or central
+// midfielders, 7 and 11 the right and left wide players, 10 the playmaker (or second striker), 9 the striker.
+// Checked against the Premier League's own line-ups (Aston Villa v Liverpool, 30 Dec 2026, both teams).
+const BY_PLACE = {
+  D: { 2: 'RB', 3: 'LB', 4: 'CD', 5: 'CD-R', 6: 'CD-L' },
+  M: { 2: 'RWB', 3: 'LWB', 4: 'DM-L', 6: 'DM', 7: 'RM', 8: 'DM-R', 9: 'AM', 10: 'AM', 11: 'LM' },
+  F: { 7: 'RW', 8: 'CF-R', 9: 'ST', 10: 'CF-L', 11: 'LW' },
+};
+export function refinePos(p) {
+  const pos = String(p?.pos || '').toUpperCase();
+  const better = /^[DMF]$/.test(pos) && BY_PLACE[pos][+p.place];
+  return better ? { ...p, pos: better } : p;
+}
 const where = (p) => POS[String(p.pos || '').toUpperCase()] || BROAD[posLetter(p.pos)] || null;
 // formation slot → the same depth/side measure
 const slotPoint = (s) => [s.line === 0 ? 0.06 : 0.3 + ((0.74 - s.y) / 0.52) * 0.62, (s.x - 0.5) * 2];
@@ -51,7 +65,7 @@ const slotPoint = (s) => [s.line === 0 ? 0.06 : 0.3 + ((0.74 - s.y) / 0.52) * 0.
 export function orderForFormation(players, formation) {
   const slots = formationSlots(formation);
   if (players.length < 11 || players.slice(0, 11).filter(where).length < 9) return players.slice(0, 11);
-  const xi = players.slice(0, 11).map((p) => (where(p) ? p : { ...p, pos: 'CM' }));
+  const xi = players.slice(0, 11).map(refinePos).map((p) => (where(p) ? p : { ...p, pos: 'CM' }));
   const res = Array(11).fill(null), left = new Set(xi.map((_, i) => i));
   const gk = xi.findIndex((p) => where(p)[0] < 0.1);
   if (gk >= 0) { res[0] = xi[gk]; left.delete(gk); }

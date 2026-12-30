@@ -431,3 +431,30 @@ test('player match stats: grouped into attack, passing, defending, running with 
   r = await handlePlayerMatch(new Request('http://x/api/player-match?m=1&p=1'), { fetchImpl: async () => { throw new Error('down'); } });
   assert.equal(r.status, 502);
 });
+
+test('line-ups: players stand where they really play (Aston Villa v Liverpool, 30 Dec 2026, checked against the Premier League and Google)', async () => {
+  const { orderForFormation, refinePos } = await import('../lib/fans/build.mjs');
+  const { usePlFormation } = await import('../lib/live.mjs');
+  const { formationSlots } = await import('../src/assets/fans-core.js');
+  // ESPN: only G/D/M/F, plus each player's formation place
+  const espn = [['Alisson Becker', 'G', 1, 1], ['Jeremie Frimpong', 'D', 2, 30], ['Kostas Tsimikas', 'D', 3, 21], ['Ronald Araujo', 'D', 5, 33], ['Jarell Jacquet', 'D', 6, 5], ['Alexis Mac Allister', 'M', 4, 10], ['Dominik Szoboszlai', 'M', 7, 8], ['Bradley Barcola', 'M', 11, 29], ['Trey Nyoni', 'M', 8, 42], ['Florian Wirtz', 'M', 10, 7], ['Alexander Isak', 'F', 9, 9]]
+    .map(([name, pos, place, num]) => ({ name, pos, place, num: String(num) }));
+  const slots = formationSlots('4-2-3-1');
+  const at = (xi) => Object.fromEntries(xi.map((p, i) => [slots[i].role, p.name.split(' ').pop()]));
+  const want = { GK: 'Becker', RB: 'Frimpong', RCB: 'Araujo', LCB: 'Jacquet', LB: 'Tsimikas', RDM: 'Nyoni', LDM: 'Allister', RW: 'Szoboszlai', AM: 'Wirtz', LW: 'Barcola', ST: 'Isak' };
+  assert.deepEqual(at(orderForFormation(espn, '4-2-3-1')), want, 'from ESPN alone (cup and European matches, match pages)');
+  assert.equal(refinePos({ pos: 'M', place: 4 }).pos, 'DM-L');
+  assert.equal(refinePos({ pos: 'CD-L', place: 6 }).pos, 'CD-L', 'a detailed position is kept');
+  // Premier League matches: the Premier League's own formation (each row right to left) decides
+  const scrambled = [...espn].reverse().map((p, i) => ({ ...p, opta: String(1000 + espn.indexOf(p)) }));
+  const lineups = { away: { formation: '4-2-3-1', xi: scrambled, subs: [] } };
+  const pl = (id) => ({ id, name: { display: espn[id - 1000].name }, altIds: { opta: `p${id}` }, matchShirtNumber: espn[id - 1000].num });
+  const rows = [[1000], [1001, 1003, 1004, 1002], [1008, 1005], [1006, 1009, 1007], [1010]];
+  const fix = { teams: [{ team: { id: 10, name: 'Liverpool', shortName: 'Liverpool' } }], teamLists: [{ teamId: 10, formation: { label: '4-2-3-1', players: rows }, lineup: rows.flat().map(pl), substitutes: [] }] };
+  usePlFormation(lineups, fix, { ha: 'home', name: 'Aston Villa', short: 'Aston Villa' }, { ha: 'away', name: 'Liverpool', short: 'Liverpool' });
+  assert.deepEqual(at(lineups.away.xi), want);
+  // if a starter can't be matched, ESPN's order stands
+  const partial = { away: { formation: '4-2-3-1', xi: scrambled.map((p, i) => (i ? p : { ...p, opta: '' })), subs: [] } };
+  usePlFormation(partial, fix, { ha: 'home', name: 'Aston Villa', short: 'Aston Villa' }, { ha: 'away', name: 'Liverpool', short: 'Liverpool' });
+  assert.equal(partial.away.xi[0].name, 'Alexander Isak');
+});

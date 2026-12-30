@@ -223,6 +223,23 @@ export async function plLineups({ fetchImpl = globalThis.fetch, ev, home, away, 
 // Each line-up player's Opta code, from the Premier League's team lists, matched by name
 // (ESPN's line-ups have no Opta codes). Opta codes open a player's full match stats.
 const foldName = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim();
+/** For Premier League matches, put each XI in the Premier League's own formation order (each row right to left),
+ *  which is where the players actually stand, when every starter is matched to it by Opta code */
+export function usePlFormation(lineups, fix, home, away) {
+  const pl = plTeamLists(fix, home, away, []);
+  for (const side of ['home', 'away']) {
+    const ours = lineups?.[side], theirs = pl?.[side];
+    if (!ours?.xi || ours.xi.length !== 11 || !theirs?.formation || theirs.xi.length !== 11 || ours.from === 'Premier League') continue;
+    const byOpta = new Map(ours.xi.filter((p) => p.opta).map((p) => [p.opta, p]));
+    const xi = theirs.xi.map((q) => byOpta.get(q.opta));
+    if (xi.some((p) => !p) || new Set(xi).size !== 11) continue;
+    xi.forEach((p, i) => { p.place = i + 1; if (theirs.xi[i].pos) p.pos = theirs.xi[i].pos; });
+    ours.xi = xi;
+    ours.formation = theirs.formation;
+  }
+  return lineups;
+}
+
 export function addOptaCodes(lineups, fix, home, away) {
   const pl = plTeamLists(fix, home, away, []);
   for (const side of ['home', 'away']) {
@@ -348,6 +365,7 @@ export async function liveNow({ fetchImpl = globalThis.fetch, teamId = '364', no
         out.lineups = { home: out.lineups.home || pl.home, away: out.lineups.away || pl.away };
       }
       addOptaCodes(out.lineups, fix, out.home, out.away);
+      usePlFormation(out.lineups, fix, out.home, out.away);
     }
   } catch { /* ESPN's answer stands */ }
   out.updated = now.toISOString();
