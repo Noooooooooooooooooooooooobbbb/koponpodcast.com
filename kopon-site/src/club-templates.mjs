@@ -6,7 +6,7 @@ import { proNav, seasonParts, ordinal, leaderboardSection } from './pro-template
 import { leagueTable } from './stats-templates.mjs';
 import { sameClub } from '../lib/stats/clubs.mjs';
 import { tapContext } from './match-templates.mjs';
-import { MIN_MINUTES, groupName, groupOf } from './assets/pro-core.js';
+import { MIN_MINUTES, groupName, groupOf, ageOn, longDate } from './assets/pro-core.js';
 
 const ROLE_SHORT = { GK: 'GK', CB: 'CB', FB: 'FB', CM: 'CM', AM: 'AM', W: 'W', ST: 'ST', DEF: 'DEF', MID: 'MID', FWD: 'FWD' };
 import { showValue } from '../lib/stats/teams.mjs';
@@ -47,11 +47,11 @@ function squadSection(ctx, s, name) {
   const rows = list.map((p) => {
     const d = esc(JSON.stringify({ name: p.name, opta: p.code ?? '' }));
     const few = p.mins < MIN_MINUTES;
-    return `<tr${few ? ' class="few"' : ''}><th scope="row"><button type="button" class="pl-link" data-pl="${d}">${esc(p.name)}</button>${isUs && p.slug ? ` <a class="pl-page" href="/stats/players/${esc(p.slug)}/#wheel" aria-label="${esc(p.name)}'s full page">→</a>` : ''}</th><td><span class="lbl-l">${esc(groupName(p))}</span><abbr class="lbl-s" title="${esc(groupName(p))}">${esc(ROLE_SHORT[groupOf(p)] || p.pos)}</abbr></td><td>${p.mins}</td><td>${p.starts ?? ''}</td><td>${p.g}</td><td>${p.a}</td><td>${n2(p.xg)}</td><td>${n2(p.xa)}</td><td>${p.sh}</td><td>${p.kp}</td><td>${n2(per90((p.xg || 0) + (p.xa || 0), p.mins))}</td></tr>`;
+    return `<tr${few ? ' class="few"' : ''}><th scope="row"><button type="button" class="pl-link" data-pl="${d}">${esc(p.name)}</button>${isUs && p.slug ? ` <a class="pl-page" href="/stats/players/${esc(p.slug)}/#wheel" aria-label="${esc(p.name)}'s full page">→</a>` : ''}</th><td>${p.dob && ageOn(p.dob) ? `<abbr title="${esc(`Born ${longDate(p.dob)}`)}">${ageOn(p.dob)}</abbr>` : '–'}</td><td><span class="lbl-l">${esc(groupName(p))}</span><abbr class="lbl-s" title="${esc(groupName(p))}">${esc(ROLE_SHORT[groupOf(p)] || p.pos)}</abbr></td><td>${p.mins}</td><td>${p.starts ?? ''}</td><td>${p.g}</td><td>${p.a}</td><td>${n2(p.xg)}</td><td>${n2(p.xa)}</td><td>${p.sh}</td><td>${p.kp}</td><td>${n2(per90((p.xg || 0) + (p.xa || 0), p.mins))}</td></tr>`;
   }).join('');
   return `<section class="block" aria-labelledby="sq-h" id="squad"><h2 class="h2" id="sq-h">The squad</h2>
 <p class="fine">Every ${esc(name)} player who has played in the Premier League this season, most minutes first. <strong>Tap a name</strong> for his stats wheel (against every Premier League player in his role), his season and Compare. Players under ${MIN_MINUTES} minutes are greyed out: too few for a fair percentile.</p>
-<div class="table-wrap" data-allow-scroll data-pl-ctx="${tap}"><table class="players squad-table"><thead><tr><th scope="col">Player</th><th scope="col">Role</th><th scope="col"><abbr title="Minutes">Mins</abbr></th><th scope="col"><abbr title="Starts">St</abbr></th><th scope="col"><abbr title="Goals">G</abbr></th><th scope="col"><abbr title="Assists">A</abbr></th><th scope="col">xG</th><th scope="col">xA</th><th scope="col"><abbr title="Shots">Sh</abbr></th><th scope="col"><abbr title="Key passes">KP</abbr></th><th scope="col"><abbr title="xG plus xA per 90 minutes">xG+xA /90</abbr></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
+<div class="table-wrap" data-allow-scroll data-pl-ctx="${tap}"><table class="players squad-table"><thead><tr><th scope="col">Player</th><th scope="col">Age</th><th scope="col">Role</th><th scope="col"><abbr title="Minutes">Mins</abbr></th><th scope="col"><abbr title="Starts">St</abbr></th><th scope="col"><abbr title="Goals">G</abbr></th><th scope="col"><abbr title="Assists">A</abbr></th><th scope="col">xG</th><th scope="col">xA</th><th scope="col"><abbr title="Shots">Sh</abbr></th><th scope="col"><abbr title="Key passes">KP</abbr></th><th scope="col"><abbr title="xG plus xA per 90 minutes">xG+xA /90</abbr></th></tr></thead><tbody>${rows}</tbody></table></div></section>`;
 }
 
 export function clubPage(ctx, s) {

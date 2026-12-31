@@ -18,7 +18,7 @@ const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-
 // only what team news needs, so it's small enough to keep between builds
 export function slimFpl(j) {
   if (!Array.isArray(j?.elements) || !Array.isArray(j?.teams) || j.teams.length < 18) throw new Error('unexpected answer from Fantasy Premier League');
-  const teams = j.teams.map((t) => ({ id: t.id, name: t.name, short: t.short_name }));
+  const teams = j.teams.map((t) => ({ id: t.id, name: t.name, short: t.short_name, code: t.code })); // code: the club's Opta id
   const list = j.elements
     .filter((e) => e.status && e.status !== 'a')
     .map((e) => ({ team: e.team, first: e.first_name || '', second: e.second_name || '', web: e.web_name || '', status: e.status, news: String(e.news || '').trim(), chance: e.chance_of_playing_next_round ?? null, added: e.news_added || null }));

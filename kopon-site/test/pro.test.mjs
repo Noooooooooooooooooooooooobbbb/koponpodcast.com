@@ -451,3 +451,49 @@ test('sides, the natural Compare partner and the top three for a measure', () =>
   assert.deepEqual(left.rank, { n: 1, of: 3 }, 'level with the best left back: joint first');
   assert.deepEqual(topThree(T, 'W', 'tk', { side: 'L' }).top, [], 'only full backs are split by side');
 });
+
+test('dates of birth and ages: from the Premier League\'s squad lists, shown on player pages, pop-ups and squads', async () => {
+  const { fetchBirths, plSeason, ageOn, longDate } = await import('../lib/stats/births.mjs');
+  assert.equal(plSeason(new Date('2026-12-31T12:00Z')), 2026);
+  assert.equal(plSeason(new Date('2027-03-01T12:00Z')), 2026);
+  assert.equal(plSeason(new Date('2027-07-01T12:00Z')), 2027);
+  // ages on and either side of a birthday (Kerkez, born 7 November 2003)
+  assert.equal(ageOn('2003-11-07', new Date('2026-11-06T12:00Z')), 22);
+  assert.equal(ageOn('2003-11-07', new Date('2026-11-07T00:30Z')), 23);
+  assert.equal(ageOn('2003-11-07', new Date('2026-12-31T12:00Z')), 23);
+  assert.equal(ageOn('bad'), null);
+  assert.equal(ageOn('1900-01-01'), null, 'not a believable age');
+  assert.equal(longDate('2003-05-03'), '3 May 2003');
+  // one request per club; kept for a week, asked again sooner (at most daily) for a player not in it yet
+  const asked = [];
+  const f = async (u) => { asked.push(String(u)); return new Response(JSON.stringify({ players: [{ id: '494595', dates: { birth: '2003-05-03' } }, { id: '1', dates: {} }] })); };
+  const now = new Date('2026-12-31T12:00Z');
+  const c = await fetchBirths(f, [14, 3], {}, { now });
+  assert.equal(asked.length, 2);
+  assert.match(asked[0], /\/competitions\/8\/seasons\/2026\/teams\/(14|3)\/squad$/);
+  assert.deepEqual(c.dob, { 494595: '2003-05-03' });
+  await fetchBirths(f, [14, 3], c, { now: new Date('2027-01-03T12:00Z') });
+  assert.equal(asked.length, 2, 'within the week: kept');
+  await fetchBirths(f, [14, 3], c, { now: new Date('2027-01-03T12:00Z'), want: ['999'] });
+  assert.equal(asked.length, 5, 'someone new who has played, and over a day since: the squads again, and his own record');
+  assert.match(asked[4], /\/api\/v1\/players\/999$/);
+  await fetchBirths(async () => new Response('', { status: 503 }), [14], c, { now: new Date('2027-02-01T12:00Z') });
+  assert.equal(c.dob['494595'], '2003-05-03', 'a failed refresh keeps what we had');
+  // on the pages
+  const { data } = await run();
+  const ctx = ctxOf(data);
+  const P = data.pro;
+  const wirtz = { ...P.players.find((p) => p.slug === 'florian-wirtz'), dob: '2003-05-03' };
+  const age = ageOn('2003-05-03');
+  assert.match(profilePage(ctx, wirtz), new RegExp(`<p class="pro-born">Born 3 May 2003 · <strong>age ${age}</strong></p>`));
+  assert.doesNotMatch(profilePage(ctx, { ...wirtz, dob: '' }), /pro-born/, 'no date: nothing shown');
+  const club = P.seasons.find((t) => t.fpl === wirtz.team);
+  if (club) {
+    const ctx2 = ctxOf({ ...data, pro: { ...P, players: P.players.map((p) => (p.id === wirtz.id ? wirtz : p)) } });
+    assert.match(clubPage(ctx2, club), new RegExp(`<abbr title="Born 3 May 2003">${age}</abbr>`));
+    assert.match(clubPage(ctx2, club), /<th scope="col">Age<\/th><th scope="col">Role<\/th>/);
+  }
+  const pj = playersJson({ ...P, players: [wirtz] });
+  const j = JSON.parse(pj);
+  assert.equal(j.rows[0][j.keys.indexOf('dob')], '2003-05-03', 'in the data the pop-ups use');
+});

@@ -1464,7 +1464,7 @@ html.pc-open { overflow: hidden; }
 .squad-table tr.few th .pl-link { color: var(--muted); }
 .squad-table th[scope="row"] { white-space: nowrap; text-align: left; }
 .squad-table td, .squad-table thead th { text-align: right; }
-.squad-table td:nth-child(2), .squad-table thead th:nth-child(-n+2) { text-align: left; }
+.squad-table td:nth-child(3), .squad-table thead th:nth-child(-n+3) { text-align: left; }
 @media (max-width: 700px) {
   .squad-table .lbl-l { display: none; } .squad-table .lbl-s { display: inline; text-decoration: none; }
   .squad-table th[scope="row"], .squad-table thead th:first-child { position: sticky; left: 0; z-index: 1; background: var(--bg-2); max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
@@ -1480,3 +1480,8 @@ html.pc-open { overflow: hidden; }
 .lb-table .pl-link { font-weight: inherit; }
 .lb-table .pl-link, .squad-table .pl-link { display: inline-flex; align-items: center; min-height: 40px; }
 .lb-table th.c-player, .squad-table th[scope="row"] { padding-top: 2px; padding-bottom: 2px; }
+
+/* date of birth and age under a player's name */
+.pro-born { margin: 4px 0 0; color: var(--muted); }
+.pro-born strong { color: var(--fg); font-weight: 600; }
+.squad-table abbr { text-decoration: none; cursor: help; }

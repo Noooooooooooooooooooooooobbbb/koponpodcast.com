@@ -4,6 +4,7 @@ import { leagueShots, shotsByPlayer, percentiles, fplLogs, teamSeasons, playerNa
 import { sameClub } from './clubs.mjs';
 import { slugify } from '../text.mjs';
 import { fetchLineups, rolesFrom, sidesFrom, fitRole } from './roles.mjs';
+import { fetchBirths } from './births.mjs';
 
 export async function buildPro({ espn, api, fetchImpl, fpl, events, team, cache, now = new Date() }) {
   cache.shotlog ||= {};
@@ -30,6 +31,10 @@ export async function buildPro({ espn, api, fetchImpl, fpl, events, team, cache,
     if (r) p.role = r;
     if ((r === 'FB' || r === 'W') && sides.get(Number(p.code))) p.side = sides.get(Number(p.code));
   }
+  // dates of birth from the Premier League's squad lists (kept between builds)
+  cache.births ||= {};
+  try { await fetchBirths(fetchImpl, fpl.teams.map((t) => t.code), cache.births, { now, want: players.filter((p) => p.mins > 0).map((p) => String(p.code)) }); } catch { /* the kept ones */ }
+  for (const p of players) { const d = cache.births.dob?.[String(p.code)]; if (d) p.dob = d; }
   const P = percentiles(players);
   for (const p of players) p.pct = P.of(p.id);
 
@@ -81,11 +86,11 @@ export async function buildPro({ espn, api, fetchImpl, fpl, events, team, cache,
   }
   return {
     updated: now.toISOString(), gw: fpl.gw, lfcTeam: lfc.id, lfcEspn,
-    teams: fpl.teams.map((t) => ({ id: t.id, name: t.name, short: t.short })),
+    teams: fpl.teams.map((t) => ({ id: t.id, name: t.name, short: t.short, code: t.code })),
     players, pool: P.pool, radar: RADAR_BY_POS,
     logs: Object.fromEntries(ours.map((p) => [p.id, logs[p.id] || []])), logsFailed: failed,
     shots, matchInfo, usFor, usAgainst, seasons, clubShots, clubSlugs,
-    roleMatches: Object.keys(cache.plroles.fx || {}).length, rolesError,
+    roleMatches: Object.keys(cache.plroles.fx || {}).length, rolesError, births: Object.keys(cache.births.dob || {}).length,
     shotMatches: matches.length, matchedShare: sp.total ? sp.matched / sp.total : 0,
   };
 }

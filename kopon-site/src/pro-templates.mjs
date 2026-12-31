@@ -8,7 +8,7 @@ import { esc, jsonForScript } from '../lib/text.mjs';
 import { layout } from './templates.mjs';
 import { face } from './assets/fans-ui.js';
 import { photoFinder } from './match-templates.mjs';
-import { MEASURES, BY_POS, POS_NAME, POS_PLURAL, MIN_MINUTES, measure, valueOf, fmt, pctWords, ALL_COMPS_KEYS, percentilesAgainst, groupOf, keysFor, groupName, groupPlural } from './assets/pro-core.js';
+import { MEASURES, BY_POS, POS_NAME, POS_PLURAL, MIN_MINUTES, measure, valueOf, fmt, pctWords, ALL_COMPS_KEYS, percentilesAgainst, groupOf, keysFor, groupName, groupPlural, ageOn, longDate } from './assets/pro-core.js';
 import { pizzaSvg, halfPitchSvg, matchBarsSvg, trendSvg, timeBarsSvg } from './assets/pro-charts.js';
 import { sameName } from '../lib/stats/espn.mjs';
 import { showValue } from '../lib/stats/teams.mjs';
@@ -194,6 +194,7 @@ ${proNav('')}
 <div class="pro-head">${face({ name: p.name, photo }, { size: 'xl' })}<div>
 <p class="kicker">Liverpool · ${esc(POSN[p.pos] || '')}${sq?.num || p.num ? ` · #${esc(sq?.num || p.num)}` : ''}</p>
 <h1 class="page-title">${esc(p.name)}</h1>
+${p.dob && ageOn(p.dob) ? `<p class="pro-born">Born ${esc(longDate(p.dob))} · <strong>age ${ageOn(p.dob)}</strong></p>` : ''}
 <p class="lede">His season in numbers. Pick a competition.</p></div></div>
 ${tabs}
 </div>
@@ -219,8 +220,8 @@ export function playersJson(P) {
   const teams = Object.fromEntries((P.teams || []).map((t) => [t.id, t.short]));
   return JSON.stringify({
     gw: P.gw, lfc: P.lfcTeam, teams,
-    keys: ['id', 'name', 'web', 'team', 'pos', 'role', 'side', 'mins', 'starts', 'g', 'xg', 'sh', 'sot', 'a', 'xa', 'kp', 'cre', 'thr', 'tk', 'rec', 'cbi', 'dc', 'xgc', 'gc', 'cs', 'sv', 'bc', 'box', 'slug', 'code', 'kg', 'kxg', 'ka', 'kxa'],
-    rows: P.players.map((p) => [p.id, p.name, p.web, p.team, p.pos, p.role || '', p.side || '', p.mins, p.starts, p.g, p.xg, p.sh, p.sot, p.a, p.xa, p.kp, p.cre, p.thr, p.tk, p.rec, p.cbi, p.dc, p.xgc, p.gc, p.cs, p.sv, p.bc, p.box, p.slug || '', p.code ?? null, p.kg ?? 0, p.kxg ?? 0, p.ka ?? 0, p.kxa ?? 0]),
+    keys: ['id', 'name', 'web', 'team', 'pos', 'role', 'side', 'mins', 'starts', 'g', 'xg', 'sh', 'sot', 'a', 'xa', 'kp', 'cre', 'thr', 'tk', 'rec', 'cbi', 'dc', 'xgc', 'gc', 'cs', 'sv', 'bc', 'box', 'slug', 'code', 'kg', 'kxg', 'ka', 'kxa', 'dob'],
+    rows: P.players.map((p) => [p.id, p.name, p.web, p.team, p.pos, p.role || '', p.side || '', p.mins, p.starts, p.g, p.xg, p.sh, p.sot, p.a, p.xa, p.kp, p.cre, p.thr, p.tk, p.rec, p.cbi, p.dc, p.xgc, p.gc, p.cs, p.sv, p.bc, p.box, p.slug || '', p.code ?? null, p.kg ?? 0, p.kxg ?? 0, p.ka ?? 0, p.kxa ?? 0, p.dob || '']),
   });
 }
 export const shotsJson = (P) => JSON.stringify({ shots: P.shots || {}, matches: P.matchInfo || {} });
@@ -263,7 +264,7 @@ ${proNav('/stats/players/')}
 </div>
 <div class="wrap">
 <section class="block first" aria-labelledby="sq-h"><h2 class="h2" id="sq-h">Liverpool players</h2>
-<div class="pro-squad">${ours.map((p) => `<a href="${profilePath(p)}#wheel">${face({ name: p.name, photo: photo(p.name) }, { size: 'md' })}<span><b>${esc(p.name)}</b><small>${esc(POSN[p.pos] || '')} · ${n0(p.mins)} min · ${p.g} G, ${p.a} A</small></span></a>`).join('')}</div></section>
+<div class="pro-squad">${ours.map((p) => `<a href="${profilePath(p)}#wheel">${face({ name: p.name, photo: photo(p.name) }, { size: 'md' })}<span><b>${esc(p.name)}</b><small>${esc(POSN[p.pos] || '')}${p.dob && ageOn(p.dob) ? ` · age ${ageOn(p.dob)}` : ''} · ${n0(p.mins)} min · ${p.g} G, ${p.a} A</small></span></a>`).join('')}</div></section>
 ${leaderboardSection(P)}
 ${credit(P)}
 </div>`;

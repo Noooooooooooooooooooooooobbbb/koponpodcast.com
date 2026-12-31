@@ -1,7 +1,7 @@
 // A player's stats wheel in a pop-up, opened from the line-ups on the live match centre:
 // his Premier League season against every player in his position, and a "Compare with…" box
 // to put any other Premier League player beside him. Loaded only when someone taps a player.
-import { MEASURES, MIN_MINUTES, measure, valueOf, fmt, percentilesAgainst, groupOf, keysFor, groupName, groupPlural } from './pro-core.js';
+import { MEASURES, MIN_MINUTES, measure, valueOf, fmt, percentilesAgainst, groupOf, keysFor, groupName, groupPlural, ageOn, longDate } from './pro-core.js';
 import { initTop3 } from './top3.js';
 import { pizzaSvg, radarSvg } from './pro-charts.js';
 import { findPlayer, unpack, fold } from './player-find.js';
@@ -79,7 +79,7 @@ function compareView(a, b) {
 export async function openPlayer(who, el = null) {
   opener = el;
   const d = dialog(), body = d.querySelector('#pc-body');
-  const head = (p) => `<div class="pc-head">${face({ name: who.name, photo: who.photo }, { size: 'lg', team: who.team || 'us' })}<div><p class="kicker">${esc(who.club || '')}${p ? ` · ${esc(groupName(p))}` : ''}${who.num ? ` · #${esc(who.num)}` : ''}</p><h2 class="h2" id="pc-h">${esc(who.name)}</h2>${p ? `<p class="fine">Premier League ${esc(seasonWord())}</p>` : ''}</div></div>`;
+  const head = (p) => `<div class="pc-head">${face({ name: who.name, photo: who.photo }, { size: 'lg', team: who.team || 'us' })}<div><p class="kicker">${esc(who.club || '')}${p ? ` · ${esc(groupName(p))}` : ''}${who.num ? ` · #${esc(who.num)}` : ''}${p?.dob && ageOn(p.dob) ? ` · <abbr title="${esc(`Born ${longDate(p.dob)}`)}">age ${ageOn(p.dob)}</abbr>` : ''}</p><h2 class="h2" id="pc-h">${esc(who.name)}</h2>${p ? `<p class="fine">Premier League ${esc(seasonWord())}</p>` : ''}</div></div>`;
   body.innerHTML = `${head(null)}<p class="fine">Loading his numbers…</p>`;
   document.documentElement.classList.add('pc-open');
   if (!d.open) { try { d.showModal(); } catch { d.setAttribute('open', ''); } }
