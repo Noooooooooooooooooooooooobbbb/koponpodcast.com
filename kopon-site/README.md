@@ -153,6 +153,7 @@ hideShorts: ['https://youtube.com/shorts/zyxwvutsrqp'],
 The site rebuilds:
 
 - **as soon as each match finishes**: every 15 minutes the checker asks the live centre whether the match is over, and if the site doesn't have it yet it rebuilds straight away (usually within 15 to 20 minutes of the final whistle), so the result, its match page, the tables and the next preview appear. If that build fails, it tries again every 15 minutes for 45 minutes, then in the 3-hourly slots. The build also asks ESPN about any match that kicked off in the last 8 hours, because ESPN's fixture list can take a while to mark a match as finished. As a back-up, it still rebuilds 2¼ hours after kick-off
+- **after every Premier League match, not just Liverpool's**: the 15-minute check compares the number of league games played in the Premier League's own table with the number in the site's table, and rebuilds once they differ and no other league match is still being played (it doesn't wait more than 3 hours for one), so the table, club pages and previews catch up. It waits at least 10 minutes after the last build (an hour if that build couldn't reach the Premier League's table, so a slow source can't cause a build every 15 minutes)
 - **every 3 hours on the day before and the day of a match**, to pick up team news
 - otherwise once a day
 
@@ -163,6 +164,14 @@ If every data source is down during a build, the page keeps the last good number
 To check the sources, open the latest deploy log in Netlify (**Deploys** → the top one) and look for lines starting `stats:`.
 
 The xG (expected goals) figures are Kop On's own estimate, worked out from where each shot was taken, using ESPN's match commentary. They're good for comparing teams, but they won't match Opta's numbers exactly.
+
+## The live Premier League table
+
+The Premier League table (on the Stats page, the Premier League stats page and in the "5th in the Premier League" lines) comes from the **Premier League's own table**, the same one premierleague.com shows (free, no key):
+
+- **At build time** the site takes the Premier League's numbers and order, keeping ESPN's (or football-data.org's) club names and badges. If the Premier League can't be reached, or a club doesn't line up, the ESPN or football-data.org table is used as before.
+- **On the page** the table updates itself from `/api/table` as soon as the page opens, then every minute while league matches are being played and every 10 minutes otherwise, only while the page is on screen. During matches, clubs that are playing get a red LIVE tag and a note under the table gives the scores. The Champions League and relegation colours stay with the positions. If `/api/table` can't be reached, or its clubs don't line up with the page's, the table built into the page stays as it is.
+- `/api/table` (`netlify/functions/table.mjs`) is shared by Netlify's CDN: 30 seconds during matches, 2 minutes otherwise, so the Premier League is asked a couple of times a minute at most however many people are watching.
 
 ## Sharing any page
 
