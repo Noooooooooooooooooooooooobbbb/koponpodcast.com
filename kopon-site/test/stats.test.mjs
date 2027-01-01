@@ -35,7 +35,8 @@ test('stats: everything from all three sources', async () => {
   assert.equal(data.seasonLeague.P, 8);
   assert.equal(data.seasonLeague.pts, 17);
   // tables from football-data.org
-  assert.equal(data.tables.pl.source, 'football-data.org');
+  assert.equal(data.tables.pl.source, 'Premier League', 'the Premier League’s own numbers on top of football-data.org’s rows');
+  assert.equal(data.tables.pl.played, data.tables.pl.rows.reduce((n, r) => n + r.P, 0));
   assert.equal(data.tables.pl.rows.length, 20);
   assert.equal(data.tables.ucl.rows.length, 36);
   assert.equal(data.scorers[0].name, 'Erling Haaland');
@@ -103,7 +104,7 @@ test('stats: second build reuses remembered match data and API-Football answers'
   const e1 = await run({}, {});
   const e2 = await run({}, {}, JSON.parse(JSON.stringify(e1.cache)));
   assert.deepEqual(e2.data.players, e1.data.players);
-  assert.ok(e2.made.length < 40, `second ESPN-only build makes few requests (${e2.made.length} v ${e1.made.length})`);
+  assert.ok(e2.made.length < 44, /* the Premier League's table is asked afresh each build */ `second ESPN-only build makes few requests (${e2.made.length} v ${e1.made.length})`);
   assert.equal(second.data.afUsage.used, 0, 'API-Football answers still fresh');
   const summaries = (m) => m.filter((u) => u.includes('/eng.1/summary')).length;
   assert.ok(summaries(first.made) >= 80);
@@ -116,7 +117,7 @@ test('stats: second build reuses remembered match data and API-Football answers'
 
 test('stats: without keys, ESPN alone still gives fixtures, a PL table and previews', async () => {
   const { data, made } = await run({}, {});
-  assert.equal(data.tables.pl.source, 'ESPN');
+  assert.equal(data.tables.pl.source, 'Premier League');
   assert.equal(data.tables.pl.rows[1].name, 'Liverpool');
   assert.equal(data.tables.ucl, undefined, 'no ESPN fixture for the UCL table: section left out');
   // player stats worked out from ESPN line-ups instead
@@ -135,7 +136,7 @@ test('stats: without keys, ESPN alone still gives fixtures, a PL table and previ
 
 test('stats: a refused key or an API error only removes its own section', async () => {
   const fd = await run({ failFd: true });
-  assert.equal(fd.data.tables.pl.source, 'ESPN', 'falls back to ESPN');
+  assert.equal(fd.data.tables.pl.source, 'Premier League', 'ESPN’s rows, the Premier League’s numbers');
   assert.ok(fd.data.sources.some((s) => !s.ok && /not in the free plan/.test(s.detail)));
   assert.deepEqual(fd.data.scorers, []);
   const af = await run({ failAf: true });
@@ -465,4 +466,13 @@ test('review fixes: rebuild while a match was still going', () => {
   assert.equal(decideRebuild(st('2026-10-28T22:00:00Z'), feed, now('2026-10-29T01:05:00Z')).rebuild, false, 'after 4 h only in a slot');
   assert.equal(decideRebuild(st('2026-10-28T22:00:00Z'), feed, now('2026-10-29T03:05:00Z')).rebuild, true);
   assert.equal(decideRebuild(st('2026-10-29T03:05:00Z'), feed, now('2026-10-29T06:05:00Z')).rebuild, false, 'built after it must have finished: stop');
+});
+
+test('stats: if the Premier League’s table can’t be reached, the usual table stays', async () => {
+  const base = statsFetch();
+  const fetchImpl = (url, init) => (String(url).includes('footballapi.pulselive.com/football/standings') ? Promise.resolve(new Response('down', { status: 503 })) : base(url, init));
+  const { data } = await buildStats({ fetchImpl, env: KEYS, config: siteConfig, now: new Date(TEST_NOW.getTime() + 7 * 3600000), cache: {} });
+  assert.equal(data.tables.pl.source, 'football-data.org');
+  assert.equal(data.tables.pl.rows.length, 20);
+  assert.ok(data.sources.some((s) => s.name === 'Premier League table (Premier League)' && !s.ok && /kept football-data\.org/.test(s.detail)));
 });

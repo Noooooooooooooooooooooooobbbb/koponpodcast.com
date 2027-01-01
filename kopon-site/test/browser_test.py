@@ -553,6 +553,45 @@ def main():
             res = page.locator('.result')
             check(res.count() == 8 and re.sub(r'\s+', ' ', res.nth(0).locator('.rs-teams').text_content()).strip() == 'Liverpool4–3Villarreal' and res.nth(0).locator('.res-w').count() == 1, 'latest results, newest first', res.nth(0).text_content()[:60])
             check(page.locator('#pl-table tbody tr').count() == 20 and page.locator('#pl-table tr.us').inner_text().split()[0] == '2', 'Premier League table with Liverpool highlighted')
+            check('Premier League' in page.inner_text('[data-live-src]'), 'the table comes from the Premier League itself')
+            # the table keeps itself up to date from /api/table: here the Premier League says the 2nd and
+            # 3rd clubs have swapped, and the new 2nd is playing now
+            st_ok, st_body = get('/api/table')
+            check(st_ok == 200 and len(json.loads(st_body)['rows']) == 20, '/api/table answers with all 20 clubs')
+            t = json.loads(st_body)
+            keys = page.evaluate("[...document.querySelectorAll('#pl-table tbody tr')].map(r => r.dataset.club)")
+            check(sorted(keys) == sorted(r['key'] for r in t['rows']), 'every club in the built table lines up with the Premier League’s')
+            rows = [dict(r) for r in t['rows']]
+            rows[1], rows[2] = rows[2], rows[1]
+            rows[1]['pos'], rows[2]['pos'] = 2, 3
+            rows[1]['Pts'] = rows[2]['Pts'] + 1; rows[1]['P'] += 1; rows[1]['W'] += 1; rows[1]['form'] = 'WWDLW'
+            fake = {**t, 'rows': rows, 'live': True, 'playing': [rows[1]['key']], 'games': [{'home': rows[1]['name'], 'away': 'Somebody', 'hs': 2, 'as': 0, 'clock': "70'"}]}
+            zones_before = page.evaluate("[...document.querySelectorAll('#pl-table tbody tr')].map(r => [...r.classList].filter(c => c.startsWith('z-')).join())")
+            page.route('**/api/table', lambda route: route.fulfill(status=200, content_type='application/json', body=json.dumps(fake)))
+            page.reload(wait_until='networkidle'); page.wait_for_timeout(300)
+            order = page.evaluate("[...document.querySelectorAll('#pl-table tbody tr')].map(r => [r.dataset.club, r.cells[0].textContent, r.cells[9].textContent])")
+            check([o[0] for o in order] == [r['key'] for r in rows] and order[1][1] == '2' and order[1][2] == str(rows[1]['Pts']), 'the live table re-orders the clubs and updates their points', str(order[:3]))
+            check(page.locator('#pl-table tr.us').inner_text().split()[0] == '3' and page.locator('[data-live-pos="liverpool"]').first.inner_text() == '3rd', 'Liverpool drop to 3rd in the table and in "3rd in the Premier League"', page.locator('[data-live-pos]').first.inner_text())
+            check(page.evaluate("[...document.querySelectorAll('#pl-table tbody tr')].map(r => [...r.classList].filter(c => c.startsWith('z-')).join())") == zones_before, 'the Champions League and relegation colours stay with the positions')
+            check(page.locator('#pl-table tbody tr').nth(1).locator('.lt-live').count() == 1 and page.locator('#pl-table .lt-live').count() == 1, 'a LIVE tag on the club playing now')
+            check(page.locator('[data-live-note].on').is_visible() and '2–0' in page.inner_text('[data-live-note]'), 'a note says the table is live, with the score', page.inner_text('[data-live-note]'))
+            page.unroute('**/api/table')
+            # a table that doesn't line up is left alone
+            page.route('**/api/table', lambda route: route.fulfill(status=200, content_type='application/json', body=json.dumps({**t, 'rows': t['rows'][:19]})))
+            page.reload(wait_until='networkidle'); page.wait_for_timeout(300)
+            check(page.locator('#pl-table tr.us').inner_text().split()[0] == '2' and page.locator('[data-live-note]').is_hidden(), 'a table that doesn’t line up leaves the built one alone')
+            page.route('**/api/table', lambda route: route.fulfill(status=502, content_type='application/json', body='{"error":"x"}'))
+            page.reload(wait_until='networkidle'); page.wait_for_timeout(300)
+            check(page.locator('#pl-table tbody tr').count() == 20 and page.locator('#pl-table tr.us').inner_text().split()[0] == '2', 'if /api/table is down, the built table stays')
+            page.unroute('**/api/table')
+            page.route('**/api/table', lambda route: route.fulfill(status=200, content_type='application/json', body=json.dumps(fake)))
+            page.set_viewport_size({'width': 390, 'height': 900}); page.reload(wait_until='networkidle'); page.wait_for_timeout(300)
+            check(page.evaluate("document.documentElement.scrollWidth <= 390"), 'live table fits a phone screen')
+            page.locator('section[aria-labelledby="pl-h"]').screenshot(path=f'{SHOTS}/live-table-390.png')
+            page.set_viewport_size({'width': 1280, 'height': 900}); page.reload(wait_until='networkidle'); page.wait_for_timeout(300)
+            page.locator('section[aria-labelledby="pl-h"]').screenshot(path=f'{SHOTS}/live-table-1280.png')
+            page.unroute('**/api/table')
+            page.reload(wait_until='networkidle')
             vis = lambda sel: page.evaluate(f"[...document.querySelectorAll('{sel}')].filter(r => r.offsetParent).length")
             check(vis('#ucl-table tbody tr') == 8, f'Champions League table starts with the top 8 ({vis("#ucl-table tbody tr")})')
             page.click('.table-toggle')
@@ -628,7 +667,7 @@ def main():
             page = browser.new_page(viewport={'width': 390, 'height': 900}); errs = []
             page.on('pageerror', lambda e: errs.append(str(e)))
             page.goto(BASE + '/stats/', wait_until='networkidle')
-            check(page.locator('#pl-table tbody tr').count() == 20 and 'ESPN' in page.inner_text('.legend'), 'no API keys: Premier League table from ESPN')
+            check(page.locator('#pl-table tbody tr').count() == 20 and 'Premier League' in page.inner_text('.legend'), 'no API keys: the Premier League table still there (the Premier League’s own, over ESPN’s rows)')
             check(page.locator('#ucl-table').count() == 0 and page.locator('.scorers').count() == 0, 'sections that need a key are left out')
             vis = lambda sel: page.evaluate(f"[...document.querySelectorAll('{sel}')].filter(e => !e.hidden && e.offsetParent !== null).length")
             check(vis('#players-table tbody tr') == 13 and page.locator('#players-table [data-sort="passPct"]').count() == 0 and 'ESPN line-ups' in page.inner_text('section[aria-labelledby="players-h"]'), 'player stats from ESPN line-ups, without the columns ESPN lacks')

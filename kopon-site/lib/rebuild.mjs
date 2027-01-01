@@ -7,7 +7,7 @@
 // everything else (edits, daily refresh, retrying after a failed build) only
 // happens in the first 15 minutes of every 3rd hour. Worst case if builds
 // keep failing: 8 a day, plus up to 3 extra on the day an episode comes out.
-export function decideRebuild(live, feed, { now = new Date(), maxAgeHours = 24, match = null } = {}) {
+export function decideRebuild(live, feed, { now = new Date(), maxAgeHours = 24, match = null, table = null } = {}) {
   if (!feed || !feed.count) return { rebuild: false, reason: 'Feed returned no episodes; leaving the site alone' };
   const slot = now.getUTCHours() % 3 === 0 && now.getUTCMinutes() < 15;
   const gated = (reason) => (slot ? { rebuild: true, reason } : { rebuild: false, reason: `${reason} (waiting for the next 3-hourly slot)` });
@@ -53,6 +53,16 @@ export function decideRebuild(live, feed, { now = new Date(), maxAgeHours = 24, 
       return gated('Match finished: updating the stats');
     }
     if (sinceKo < 0 && -sinceKo < 26 * 3600000 && now.getTime() - builtAt > 6 * 3600000) return gated('Matchday: refreshing team news');
+  }
+  // Another Premier League match has finished (the Premier League's table has more games played than the
+  // live site's): rebuild, so the table, club pages and previews catch up. Waits until no league match is
+  // being played (unless that takes 3 hours), and at least 10 minutes after the last build (an hour if that
+  // build couldn't get the Premier League's own table, so a lagging source can't cause a build every 15 minutes)
+  const built = Number(live.plPlayed);
+  if (table && Number.isFinite(table.played) && live.plPlayed != null && Number.isFinite(built) && table.played > built) {
+    const since = Number.isFinite(builtAt) ? now.getTime() - builtAt : Infinity;
+    const wait = live.plSource === 'Premier League' ? 10 * 60000 : 60 * 60000;
+    if (since >= wait && (!table.live || since >= 3 * 3600000)) return { rebuild: true, reason: 'Premier League match finished: updating the table' };
   }
   // Slots are 3 h apart, so allow 3 h early to keep the refresh roughly every maxAgeHours
   if (maxAgeHours && (!Number.isFinite(builtAt) || now.getTime() - builtAt > Math.max(1, maxAgeHours - 3) * 3600000)) {
@@ -118,7 +128,15 @@ export async function runScheduledCheck({ feedUrl, siteUrl, hookUrl, fetchImpl =
       if (res.ok) { const m = await res.json(); match = { state: m.state, id: m.id, finalWhistle: m.finalWhistle }; }
     } catch (err) { log(`Live centre unavailable (${err.message})`); }
   }
-  const decision = decideRebuild(live, feed, { now, maxAgeHours, match });
+  // the Premier League table as it stands (shared by the CDN, so this is cheap)
+  let table = null;
+  if (live?.plPlayed != null) {
+    try {
+      const res = await fetchImpl(`${siteUrl.replace(/\/+$/, '')}/api/table`, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(10000) });
+      if (res.ok) { const t = await res.json(); if (Number.isFinite(t.played)) table = { played: t.played, live: !!t.live }; }
+    } catch (err) { log(`Live table unavailable (${err.message})`); }
+  }
+  const decision = decideRebuild(live, feed, { now, maxAgeHours, match, table });
   log(decision.reason);
   if (decision.rebuild) {
     try {

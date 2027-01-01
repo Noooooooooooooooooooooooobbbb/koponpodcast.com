@@ -281,6 +281,12 @@ export function statsFetch({ failFd = false, failAf = false, afRemaining = 90 } 
       }
       return J({}, 404);
     }
+    // the Premier League's own table (the same numbers as football-data.org's here)
+    if (u.host === 'footballapi.pulselive.com' && /\/football\/(compseasons|standings|fixtures)$|\/competitions\/1\/compseasons$/.test(u.pathname)) {
+      if (u.pathname.endsWith('compseasons')) return J({ content: [{ id: 841, label: '2026/27' }] });
+      if (u.pathname.endsWith('/fixtures')) return J({ content: [] });
+      return J({ live: false, tables: [{ entries: plTable().standings[0].table.map((r) => ({ position: r.position, team: { id: r.team.id, name: r.team.name.replace(/ FC$/, ''), shortName: r.team.shortName, altIds: { opta: `t${r.team.id}` } }, overall: { played: r.playedGames, won: r.won, drawn: r.draw, lost: r.lost, goalsFor: r.goalsFor, goalsAgainst: r.goalsAgainst, goalsDifference: r.goalDifference, points: r.points }, form: [] })) }] });
+    }
     if (u.host === 'api.football-data.org') {
       if (failFd) return J({ message: 'The resource you are looking for is restricted.' }, 403);
       if (init.headers?.['X-Auth-Token'] !== 'fd-test-key') return J({ message: 'bad key' }, 400);

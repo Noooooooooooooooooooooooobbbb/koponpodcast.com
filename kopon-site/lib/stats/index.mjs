@@ -1,5 +1,6 @@
 // Builds everything the Stats pages show. Each source is optional: if one
 // fails, its section is left out and the rest of the site still builds.
+import { fetchLiveTable, overlayTable } from '../live-table.mjs';
 import { slugify } from '../text.mjs';
 import * as E from './espn.mjs';
 import { fdGet, fdTable, fdScorers, apiFootball, playerSeason, afInjuries } from './sources.mjs';
@@ -129,6 +130,16 @@ export async function buildStats({ fetchImpl, env = {}, config, now = new Date()
         note(`${label} table`, false, err2.message);
       }
     }
+  }
+  // the Premier League's own table, the most up to date (ESPN's and football-data.org's can lag a match)
+  if (data.tables.pl) {
+    try {
+      const live = await fetchLiveTable(fetchImpl, { now: now.getTime() });
+      const rows = overlayTable(data.tables.pl.rows, live);
+      if (rows) { data.tables.pl = { ...data.tables.pl, rows, source: 'Premier League', played: live.played }; note('Premier League table (Premier League)', true); }
+      else note('Premier League table (Premier League)', false, "clubs didn't line up; kept " + data.tables.pl.source);
+    } catch (err) { note('Premier League table (Premier League)', false, `${err.message}; kept ${data.tables.pl.source}`); }
+    data.tables.pl.played ??= data.tables.pl.rows.reduce((n, r) => n + (Number(r.P) || 0), 0);
   }
   if (data.tables.pl || data.tables.ucl) note('League tables', true, data.tables.pl?.source || data.tables.ucl?.source);
   if (fdKey) {

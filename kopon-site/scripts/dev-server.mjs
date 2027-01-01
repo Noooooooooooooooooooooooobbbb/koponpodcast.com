@@ -63,6 +63,7 @@ process.env.KOPON_STORE_DIR ||= join(ROOT, '.fans-store'); // votes go in a loca
 const fansFn = (await import(pathToFileURL(join(ROOT, 'netlify/functions/fans.mjs')).href)).default;
 const { handleLive } = await import(pathToFileURL(join(ROOT, 'netlify/functions/live.mjs')).href);
 const { handlePlayerMatch } = await import(pathToFileURL(join(ROOT, 'netlify/functions/player-match.mjs')).href);
+const { handleTable } = await import(pathToFileURL(join(ROOT, 'netlify/functions/table.mjs')).href);
 // with --fixtures, the live match is a replay of a real match (test/fixtures/live-fixtures.mjs)
 const liveFixture = flag('--fixtures') ? await import(pathToFileURL(join(ROOT, 'test/fixtures/live-fixtures.mjs')).href) : null;
 const nowish = () => (process.env.KOPON_NOW ? new Date(process.env.KOPON_NOW) : new Date());
@@ -107,6 +108,12 @@ const server = createServer(async (req, res) => {
     if (url.pathname === '/api/player-match') {
       const r = await handlePlayerMatch(new Request(url), liveFixture ? { fetchImpl: liveFixture.liveFetch(nowish) } : {});
       res.writeHead(r.status, { 'content-type': 'application/json; charset=utf-8' }); res.end(await r.text()); return;
+    }
+    if (url.pathname === '/api/table') {
+      // with --fixtures, the pretend season's table (test/fixtures/stats-fixtures.mjs)
+      const fx = flag('--fixtures') ? await import(pathToFileURL(join(ROOT, 'test/fixtures/stats-fixtures.mjs')).href) : null;
+      const r = await handleTable(new Request(url), fx ? { fetchImpl: fx.statsFetch(), now: nowish().getTime() } : {});
+      res.writeHead(r.status, Object.fromEntries(r.headers)); return res.end(await r.text());
     }
     if (url.pathname === '/api/live') {
       const { _resetLiveCache } = await import(pathToFileURL(join(ROOT, 'lib/live.mjs')).href);

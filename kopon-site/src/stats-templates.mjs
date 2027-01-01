@@ -2,6 +2,7 @@
 // Everything that came from an API is escaped with esc().
 import { scoutPreviewSection } from './scout-templates.mjs';
 import { esc, jsonForScript, slugify } from '../lib/text.mjs';
+import { clubKey } from './assets/club-key.js';
 import { layout, commentsBlock } from './templates.mjs';
 import { featureLinks } from './feature-templates.mjs';
 import { lastXISection, pickTeamSection } from './match-templates.mjs';
@@ -51,8 +52,8 @@ function oppLine(ctx, m) {
   const S = ctx.stats.scouts?.[String(m.id)];
   const bits = [];
   if (S?.form?.games?.length) bits.push(`<span class="fx-last" aria-hidden="true">Last ${S.form.games.length}</span><span class="fx-form" aria-label="Their last ${S.form.games.length}: ${S.form.games.map((g) => ({ W: 'won', D: 'drew', L: 'lost' }[g.r])).join(', ')}">${S.form.games.map((g) => `<span class="res res-${g.r.toLowerCase()}" aria-hidden="true">${g.r}</span>`).join('')}</span>`);
-  const row = (ctx.stats.tables?.pl?.rows || []).find((r) => String(r.id) === String(m.opp.id) || r.team === m.opp.name);
-  if (row) bits.push(`<span class="fx-pos">${esc(ordinal(row.pos ?? row.rank))} in the Premier League</span>`);
+  const row = (ctx.stats.tables?.pl?.rows || []).find((r) => String(r.id) === String(m.opp.id) || sameTeam(r, m.opp));
+  if (row) bits.push(`<span class="fx-pos"><span data-live-pos="${esc(clubKey(row.full || row.name))}">${esc(ordinal(row.pos ?? row.rank))}</span> in the Premier League</span>`);
   if (S?.traits?.strengths?.[0]) bits.push(`<span class="fx-trait">Strength: ${esc(S.traits.strengths[0].label.toLowerCase())}</span>`);
   return bits.length ? `<span class="fx-opp-stats">${bits.join('')}</span>` : '';
 }
@@ -102,14 +103,18 @@ export function leagueTable(ctx, key, { collapse = 0, highlight = [], id = '', s
   if (!t || !t.rows?.length) return '';
   const usRow = t.rows.find((r) => isUsRow(ctx, r));
   const shown = (r) => !collapse || r.pos <= collapse || r === usRow || highlight.some((h) => h === r);
-  return `<div class="table-wrap" data-allow-scroll><table class="league${collapse ? ' collapsible' : ''}"${id ? ` id="${esc(id)}"` : ''}>
+  // the whole Premier League table refreshes itself from /api/table (live-table.js)
+  const live = key === 'pl' && !collapse && !highlight.length;
+  return `<div class="table-wrap" data-allow-scroll><table class="league${collapse ? ' collapsible' : ''}"${id ? ` id="${esc(id)}"` : ''}${live ? ' data-live-table="pl"' : ''}>
 <caption class="visually-hidden">${esc(t.name)} table</caption>
 <thead><tr><th scope="col" class="c-pos"><abbr title="Position">#</abbr></th><th scope="col" class="c-team">Club</th><th scope="col"><abbr title="Played">P</abbr></th><th scope="col" class="hide-sm"><abbr title="Won">W</abbr></th><th scope="col" class="hide-sm"><abbr title="Drawn">D</abbr></th><th scope="col" class="hide-sm"><abbr title="Lost">L</abbr></th><th scope="col" class="hide-sm"><abbr title="Goals for">GF</abbr></th><th scope="col" class="hide-sm"><abbr title="Goals against">GA</abbr></th><th scope="col"><abbr title="Goal difference">GD</abbr></th><th scope="col"><abbr title="Points">Pts</abbr></th>${t.rows.some((r) => r.form) ? '<th scope="col" class="c-form hide-sm">Form</th>' : ''}</tr></thead>
-<tbody>${t.rows.map((r) => `<tr class="${[ZONES[key]?.(r.pos, size || t.rows.length), r === usRow || highlight.includes(r) ? 'us' : '', shown(r) ? '' : 'more'].filter(Boolean).join(' ')}"><td class="c-pos">${esc(r.pos)}</td><th scope="row" class="c-team">${crest(r.logo, 20)}<span>${link && link(r) ? `<a href="${esc(link(r))}">${esc(r.name)}</a>` : esc(r.name)}</span></th><td>${esc(r.P)}</td><td class="hide-sm">${esc(r.W)}</td><td class="hide-sm">${esc(r.D)}</td><td class="hide-sm">${esc(r.L)}</td><td class="hide-sm">${esc(r.GF)}</td><td class="hide-sm">${esc(r.GA)}</td><td>${r.GD > 0 ? '+' : ''}${esc(r.GD)}</td><td class="c-pts">${esc(r.Pts)}</td>${t.rows.some((x) => x.form) ? `<td class="c-form hide-sm">${[...String(r.form || '')].reverse().map((c) => badge(c)).join('')}</td>` : ''}</tr>`).join('')}</tbody>
+<tbody>${t.rows.map((r) => `<tr class="${[ZONES[key]?.(r.pos, size || t.rows.length), r === usRow || highlight.includes(r) ? 'us' : '', shown(r) ? '' : 'more'].filter(Boolean).join(' ')}"${live ? ` data-club="${esc(clubKey(r.full || r.name))}"` : ''}><td class="c-pos">${esc(r.pos)}</td><th scope="row" class="c-team">${crest(r.logo, 20)}<span>${link && link(r) ? `<a href="${esc(link(r))}">${esc(r.name)}</a>` : esc(r.name)}</span></th><td>${esc(r.P)}</td><td class="hide-sm">${esc(r.W)}</td><td class="hide-sm">${esc(r.D)}</td><td class="hide-sm">${esc(r.L)}</td><td class="hide-sm">${esc(r.GF)}</td><td class="hide-sm">${esc(r.GA)}</td><td>${r.GD > 0 ? '+' : ''}${esc(r.GD)}</td><td class="c-pts">${esc(r.Pts)}</td>${t.rows.some((x) => x.form) ? `<td class="c-form hide-sm">${[...String(r.form || '')].reverse().map((c) => badge(c)).join('')}</td>` : ''}</tr>`).join('')}</tbody>
 </table></div>
-<p class="legend">${LEGENDS[key] || ''}<span class="src">Source: ${esc(t.source)}${t.matchday ? ` · matchday ${esc(t.matchday)}` : ''}</span></p>
+<p class="legend">${LEGENDS[key] || ''}<span class="src"${live ? ' data-live-src' : ''}>Source: ${esc(t.source)}${t.matchday ? ` · matchday ${esc(t.matchday)}` : ''}</span></p>${live ? '<p class="live-table-note" data-live-note hidden></p>' : ''}
 ${collapse && t.rows.length > collapse + 1 ? `<button type="button" class="btn btn-small table-toggle" data-table="${esc(id)}" aria-controls="${esc(id)}" aria-expanded="false" hidden>Show all ${t.rows.length} teams</button>` : ''}`;
 }
+// the same club under any of its names (table rows from one source, fixtures from another)
+const sameTeam = (r, t) => !!t && [r.full, r.name].some((a) => a && [t.name, t.displayName, t.shortName].some((b) => b && clubKey(a) === clubKey(b)));
 const isUsRow = (ctx, r) => {
   const us = ctx.stats.team;
   return r && (String(r.id) === String(us.id) || [r.name, r.full].some((n) => n && n.replace(/\s+FC$/i, '').toLowerCase() === String(us.name).toLowerCase()));
@@ -212,11 +217,12 @@ function scorersList(ctx) {
 </section>`;
 }
 
-const SOURCE_LINKS = { ESPN: 'https://www.espn.co.uk/football/', 'football-data.org': 'https://www.football-data.org/', 'API-Football': 'https://www.api-football.com/' };
+const SOURCE_LINKS = { ESPN: 'https://www.espn.co.uk/football/', 'football-data.org': 'https://www.football-data.org/', 'API-Football': 'https://www.api-football.com/', 'Premier League': 'https://www.premierleague.com/tables' };
 function sourcesNote(ctx) {
   const used = new Set(['ESPN']);
   for (const s of ctx.stats.sources || []) if (s.ok) for (const k of Object.keys(SOURCE_LINKS)) if (s.name.includes(k) || s.detail?.includes?.(k)) used.add(k);
   if (Object.values(ctx.stats.tables || {}).some((t) => t.source === 'football-data.org')) used.add('football-data.org');
+  if (ctx.stats.tables?.pl?.source === 'Premier League') used.add('Premier League');
   return `<p class="sources-note">Updated ${esc(fmtUpdated(ctx.stats.updated))} UK time${ctx.stats.stale ? ' (the latest update failed, so these are the last good numbers)' : ''}. Data: ${[...used].map((k) => `<a href="${SOURCE_LINKS[k]}" rel="noopener">${esc(k)}</a>`).join(', ')}.</p>`;
 }
 
@@ -284,16 +290,16 @@ ${list.length > 6 ? `<details class="mg-table"><summary>Earlier in the series ($
 
 function statsNav(ctx) {
   const st = ctx.stats, us = st.team;
-  const lg = st.seasonLeague, plRow = (st.tables?.pl?.rows || []).find((r) => String(r.id) === String(us.id) || r.team === us.name);
-  const seasonLine = [plRow?.pos ? `${ordinal(plRow.pos)} in the Premier League` : '', lg?.P ? `${lg.pts} points from ${lg.P} games` : ''].filter(Boolean).join(' · ');
+  const lg = st.seasonLeague, plRow = (st.tables?.pl?.rows || []).find((r) => String(r.id) === String(us.id) || sameTeam(r, us));
+  const seasonLine = [plRow?.pos ? `<span data-live-pos="${esc(clubKey(plRow.full || plRow.name))}">${esc(ordinal(plRow.pos))}</span> in the Premier League` : '', lg?.P ? esc(`${lg.pts} points from ${lg.P} games`) : ''].filter(Boolean).join(' · ');
   const last = st.results?.[0];
   const lastLine = last ? `Last: ${last.home ? `${us.shortName || us.name} ${last.gf}–${last.ga} ${last.opp.shortName || last.opp.name}` : `${last.opp.shortName || last.opp.name} ${last.ga}–${last.gf} ${us.shortName || us.name}`}` : '';
   const nx = st.next?.[0];
   const nextLine = nx ? `Next: ${nx.opp.shortName || nx.opp.name} (${nx.isHome ? 'H' : 'A'}), ${when(nx)}` : '';
   const squad = (ctx.stats?.players || []).filter((p) => p.mins > 0).length;
-  const cards = [['#season', 'Season stats', seasonLine || 'Team and player stats'], ...(squad ? [['#player-stats', 'Player stats', `${squad} players this season. Tap one for his stats wheel`]] : []), ...(ctx.stats?.pro?.clubSlugs ? [['/stats/premier-league/', 'Premier League stats', 'The table, every club and every player']] : []), ['#previous', 'Previous matches', lastLine || 'Results with team and player stats'], ['#next', 'Next matches', nextLine || 'Statistical previews']];
+  const cards = [['#season', 'Season stats', seasonLine || 'Team and player stats', true], ...(squad ? [['#player-stats', 'Player stats', `${squad} players this season. Tap one for his stats wheel`]] : []), ...(ctx.stats?.pro?.clubSlugs ? [['/stats/premier-league/', 'Premier League stats', 'The table, every club and every player']] : []), ['#previous', 'Previous matches', lastLine || 'Results with team and player stats'], ['#next', 'Next matches', nextLine || 'Statistical previews']];
   for (const [slug, ser, list] of seriesOf(ctx)) cards.push([`#${slug}`, ser.name, `Latest: ${list[0].title}`]);
-  return `<nav class="st-nav" aria-label="Stats sections">${cards.map(([h, t, d]) => `<a href="${h}"><b>${esc(t)}</b><span>${esc(d)}</span></a>`).join('')}</nav>`;
+  return `<nav class="st-nav" aria-label="Stats sections">${cards.map(([h, t, d, html]) => `<a href="${h}"><b>${esc(t)}</b><span>${html ? d : esc(d)}</span></a>`).join('')}</nav>`;
 }
 
 const pageLd = (ctx, name, path) => ({ '@context': 'https://schema.org', '@type': 'WebPage', name, url: ctx.config.siteUrl + path, isPartOf: { '@id': `${ctx.config.siteUrl}/#podcast` } });
