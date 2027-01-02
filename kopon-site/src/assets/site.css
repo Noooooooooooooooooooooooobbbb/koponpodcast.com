@@ -1490,3 +1490,17 @@ html.pc-open { overflow: hidden; }
 .pro-born { margin: 4px 0 0; color: var(--muted); }
 .pro-born strong { color: var(--fg); font-weight: 600; }
 .squad-table abbr { text-decoration: none; cursor: help; }
+
+/* a predicted XI inside an article: the Pick your XI pitch, then an invitation to pick your own */
+.art-xi { margin: 1.6rem 0; }
+.art-xi-head { max-width: 560px; margin-left: auto; margin-right: auto; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.art-xi-head .kicker { margin: 0; }
+.art-xi-form { font-weight: 800; color: #fff; font-size: .95rem; }
+.art-xi-pitch { max-width: 560px; margin: 0 auto; }
+.art-xi .lv-tap { cursor: pointer; }
+.art-xi .lv-tap:hover .face, .art-xi .lv-tap:focus-visible .face { box-shadow: 0 0 0 3px var(--gold), 0 6px 16px rgba(0,0,0,.35); }
+.art-xi .lv-tap:focus-visible { outline: none; }
+.art-xi-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 18px; max-width: 560px; margin: 14px auto 0; padding: 14px 16px; border-radius: 14px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.1); }
+.art-xi-cta p { margin: 0; flex: 1 1 240px; }
+.art-xi-cta .btn { flex: 0 0 auto; }
+.notes .art-xi-cta a.btn-primary { color: #fff; text-decoration: none; }

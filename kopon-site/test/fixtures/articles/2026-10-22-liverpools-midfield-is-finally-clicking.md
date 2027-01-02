@@ -30,6 +30,10 @@ Fans noticed it too. One of the most-liked posts of the day put it simply:
 1. Sunday's game
 2. The cup tie
 
+## How we'd line up
+
+Alisson; Bradley, Konaté, Van Dijk, Kerkez; Gravenberch, Mac Allister; Salah, Szoboszlai, Wirtz; Ekitike.
+
 ---
 
 Liverpool went into the weekend with plenty to think about after a busy week at the AXA Training Centre. The squad looked sharp in training and the manager spoke calmly about the run of fixtures ahead. Liverpool went into the weekend with plenty to think about after a busy week at the AXA Training Centre. The squad looked sharp in training and the manager spoke calmly about the run of fixtures ahead. Liverpool went into the weekend with plenty to think about after a busy week at the AXA Training Centre. The squad looked sharp in training and the manager spoke calmly about the run of fixtures ahead. Liverpool went into the weekend with plenty to think about after a busy week at the AXA Training Centre. The squad looked sharp in training and the manager spoke calmly about the run of fixtures ahead. Liverpool went into the weekend with plenty to think about after a busy week at the AXA Training Centre. The squad looked sharp in training and the manager spoke calmly about the run of fixtures ahead.  Read more in our [stats section](/stats/).

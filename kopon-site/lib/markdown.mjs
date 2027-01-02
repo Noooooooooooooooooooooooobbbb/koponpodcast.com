@@ -2,6 +2,10 @@
 // Supports: ## and ### headings, paragraphs, **bold**, *italic*, [links](https://…),
 // > quotes (with an optional "— credit" last line), - and 1. lists, --- dividers and
 // | tables | like | this | (a header row, then a |---|---:| row; a colon on the right aligns right).
+// A predicted XI written as its own paragraph, goalkeeper first, then each line from right to left,
+// lines split by semicolons ("Alisson; Szoboszlai, Araújo, Jacquet, Tsimikas; Nyoni, Mac Allister;
+// Frimpong, Wirtz, Barcola; Isak."), optionally starting "Predicted XI:", becomes a line-up graphic
+// when the page passes an `xi` drawer (see xiLine below).
 // Everything else is shown as plain text: raw HTML is never passed through.
 import { esc } from './text.mjs';
 
@@ -23,11 +27,29 @@ export function inline(text) {
   return s;
 }
 
-export function markdown(src) {
+// "Alisson; Szoboszlai, Araújo, Jacquet, Tsimikas; …" → { formation: '4-2-3-1', rows: [['Alisson'], [...], …] }, or null
+export function xiLine(text) {
+  let t = String(text || '').trim().replace(/^\*\*?([^*]{1,40}?)\*\*?\s*/, (m, lead) => (/^(predicted xi|predicted line-?up|our xi)\b/i.test(lead) ? `${lead.replace(/:\s*$/, '')}: ` : m));
+  t = t.replace(/^(predicted xi|predicted line-?up|our xi)\s*(\([^)]*\))?\s*:\s*/i, '').replace(/[.\s]+$/, '');
+  if (!t.includes(';')) return null;
+  const rows = t.split(';').map((g) => g.split(',').map((n) => n.trim()).filter(Boolean));
+  const ok = (n) => /^[\p{L}][\p{L}'’.\- ]{1,29}$/u.test(n) && n.split(' ').length <= 4;
+  if (rows.length < 3 || rows.length > 5 || rows[0].length !== 1 || rows.some((r) => !r.length || r.length > 6) || !rows.flat().every(ok)) return null;
+  if (rows.flat().length !== 11) return null;
+  return { formation: rows.slice(1).map((r) => r.length).join('-'), rows };
+}
+
+export function markdown(src, { xi = null } = {}) {
   const lines = String(src || '').replace(/\r\n?/g, '\n').split('\n');
   const out = [];
   let para = [], list = null, quote = null;
-  const flushPara = () => { if (para.length) { out.push(`<p>${inline(para.join(' '))}</p>`); para = []; } };
+  const flushPara = () => {
+    if (!para.length) return;
+    const text = para.join(' '), team = xi ? xiLine(text) : null;
+    const drawn = team ? xi(team, text) : '';
+    out.push(drawn || `<p>${inline(text)}</p>`);
+    para = [];
+  };
   const flushList = () => { if (list) { out.push(`<${list.tag}>${list.items.map((i) => `<li>${inline(i)}</li>`).join('')}</${list.tag}>`); list = null; } };
   const flushQuote = () => {
     if (!quote) return;

@@ -357,3 +357,61 @@ test('trends: the /api/trends address is cached briefly when sources fail', asyn
   const down = await handleTrends(new Request('https://x/api/trends'), { fetchImpl: async () => new Response('down', { status: 503 }), now: NOW });
   assert.match(down.headers.get('Netlify-CDN-Cache-Control'), /s-maxage=120/);
 });
+
+// ---- a predicted XI drawn as a line-up graphic -------------------------------------------
+import { xiLine } from '../lib/markdown.mjs';
+import { xiGraphic, findInSquad } from '../src/article-templates.mjs';
+
+const COV = 'Alisson; Szoboszlai, Araújo, Jacquet, Tsimikas; Nyoni, Mac Allister; Frimpong, Wirtz, Barcola; Isak.';
+const SQUAD = [
+  ['Alisson Becker', 'Becker', '1'], ['Dominik Szoboszlai', 'Szoboszlai', '8'], ['Ronald Araujo', 'Araujo', '33'], ['Jérémy Jacquet', 'Jacquet', '5'], ['Kostas Tsimikas', 'Tsimikas', '21'],
+  ['Trey Nyoni', 'Nyoni', '42'], ['Alexis Mac Allister', 'Mac Allister', '10'], ['Jeremie Frimpong', 'Frimpong', '30'], ['Florian Wirtz', 'Wirtz', '7'], ['Bradley Barcola', 'Barcola', '29'],
+  ['Alexander Isak', 'Isak', '9'], ['Alexis Example', 'Example', '99'], ['Curtis Jones', 'Jones', '17'],
+].map(([name, short, num]) => ({ id: name.toLowerCase().replace(/ /g, '-'), name, short, num, photo: `https://images.fotmob.com/image_resources/playerimages/${num}.png`, flag: 'https://a.espncdn.com/i/teamlogos/countries/500/fra.png' }));
+
+test('a predicted XI line is recognised, with its formation from the lines', () => {
+  assert.deepEqual(xiLine(COV), { formation: '4-2-3-1', rows: [['Alisson'], ['Szoboszlai', 'Araújo', 'Jacquet', 'Tsimikas'], ['Nyoni', 'Mac Allister'], ['Frimpong', 'Wirtz', 'Barcola'], ['Isak']] });
+  assert.equal(xiLine(`Predicted XI: ${COV}`).formation, '4-2-3-1');
+  assert.equal(xiLine(`**Predicted XI:** ${COV}`).formation, '4-2-3-1');
+  assert.equal(xiLine('Alisson; Frimpong, Araújo, Jacquet, Tsimikas; Szoboszlai, Mac Allister, Wirtz; Ngumoha, Isak, Muñoz.').formation, '4-3-3');
+  // ordinary sentences with semicolons, or the wrong number of players, stay as text
+  assert.equal(xiLine('He started well; then he tired, and we lost; a shame.'), null);
+  assert.equal(xiLine('Alisson; Szoboszlai, Araújo, Jacquet; Isak.'), null);
+  assert.equal(xiLine('Alisson, Becker; Szoboszlai, Araújo, Jacquet, Tsimikas; Nyoni, Mac Allister; Frimpong, Wirtz; Isak.'), null);
+});
+
+test('players are found in the squad by surname, full name or the short name on the shirt', () => {
+  assert.equal(findInSquad(SQUAD, 'Araújo').num, '33');
+  assert.equal(findInSquad(SQUAD, 'Mac Allister').name, 'Alexis Mac Allister');
+  assert.equal(findInSquad(SQUAD, 'Alisson').name, 'Alisson Becker');
+  assert.equal(findInSquad(SQUAD, 'Jacquet').name, 'Jérémy Jacquet');
+  assert.equal(findInSquad(SQUAD, 'Alexis'), null, 'two Alexises: no guess');
+  assert.equal(findInSquad(SQUAD, 'Nobody'), null);
+});
+
+test('the article draws the XI on the Pick your XI pitch, tappable, with an invitation to pick your own', () => {
+  const ctx = { builtAt: new Date('2027-01-02T10:00:00Z'), stats: { team: { name: 'Liverpool' }, fans: { squad: SQUAD, lineup: { kickoff: '2027-01-02T15:00Z', closes: '2027-01-02T15:00Z', isHome: true, opp: { shortName: 'Coventry' } } } } };
+  const body = `Some words.\n\n*Our guess.*\n\n${COV}\n\nMore words.`;
+  const html = markdown(body, { xi: (t, text) => xiGraphic(ctx, t, text) });
+  assert.match(html, /<figure class="art-xi">/);
+  assert.equal((html.match(/class="spot lv-tap"/g) || []).length, 11);
+  assert.match(html, /class="pitch pitch-tap art-xi-pitch"/);
+  assert.match(html, /<span class="spot-name" aria-hidden="true">Becker<\/span>/);
+  assert.match(html, /<span class="spot-num" aria-hidden="true">33<\/span>/);
+  assert.match(html, /RB: Dominik Szoboszlai, number 8/);
+  assert.match(html, /LW: Bradley Barcola, number 29/);
+  assert.match(html, /ST: Alexander Isak, number 9/);
+  assert.match(html, /href="\/fans\/lineup\/">Pick your XI v Coventry<\/a>/);
+  assert.match(html, /<p class="visually-hidden">Alisson; Szoboszlai/, 'the list is still there for screen readers');
+  assert.match(html, /<p>Some words.<\/p>/);
+  assert.match(html, /<p>More words.<\/p>/);
+  // after kick-off: the invitation is for the next match
+  const later = xiGraphic({ ...ctx, builtAt: new Date('2027-01-02T17:00:00Z') }, xiLine(COV), COV);
+  assert.match(later, /Pick your XI<\/a>/);
+  assert.doesNotMatch(later, /v Coventry/);
+  // a player not in the squad still gets his place, with initials
+  const odd = xiGraphic(ctx, xiLine(COV.replace('Isak', 'Someone New')), COV);
+  assert.match(odd, /ST: Someone New/);
+  // without the drawer (e.g. the plain-text word count) it stays a paragraph
+  assert.match(markdown(COV), /^<p>Alisson; Szoboszlai/);
+});

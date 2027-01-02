@@ -3,12 +3,49 @@ import { esc } from '../lib/text.mjs';
 import { markdown } from '../lib/markdown.mjs';
 import { articlePath, previewPath, readingMinutes } from '../lib/articles.mjs';
 import { layout } from './templates.mjs';
+import { face } from './assets/fans-ui.js';
+import { formationSlots, pitchPos, PITCH_LINES } from './assets/fans-core.js';
+import { tapData, tapContext } from './match-templates.mjs';
 
 const fmtDate = (iso) => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
 export { shareLinks, shareBlock } from './share-templates.mjs';
 import { shareBlock, SHARE_ICON } from './share-templates.mjs';
 
 const shortDate = (iso) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${iso}T12:00:00Z`));
+
+// A predicted XI in an article, drawn on the same pitch as Pick your XI (faces, flags, shirt numbers,
+// names), with each player tappable for his pop-up, and an invitation to pick your own.
+const foldName = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim();
+export function findInSquad(squad, name) {
+  const n = foldName(name);
+  if (!n) return null;
+  const hits = (test) => squad.filter((p) => test(foldName(p.name), foldName(p.short)));
+  for (const test of [(f) => f === n, (f, s) => s === n, (f) => f.endsWith(` ${n}`), (f) => f.startsWith(`${n} `), (f) => f.split(' ').includes(n)]) {
+    const h = hits(test);
+    if (h.length === 1) return h[0];
+  }
+  return null;
+}
+
+export function xiGraphic(ctx, team, text) {
+  const F = ctx.stats?.fans, squad = F?.squad || [], club = ctx.stats?.team?.name || 'Liverpool';
+  const slots = formationSlots(team.formation);
+  const names = team.rows.flat();
+  if (slots.length !== 11 || names.length !== 11) return '';
+  const spots = names.map((nm, i) => {
+    const p = findInSquad(squad, nm) || { name: nm };
+    const short = p.short || nm;
+    return `<li class="spot lv-tap" style="${pitchPos(slots[i])}" data-pl="${tapData({ name: p.name, num: p.num || '', opta: p.opta || '' }, { photo: p.photo || '', withMatch: false })}" tabindex="0" role="button" aria-label="${esc(slots[i].role)}: ${esc(p.name)}${p.num ? `, number ${esc(p.num)}` : ''}. Tap for his stats"><span class="spot-btn">${face(p, { size: 'lg' })}${p.flag ? `<img class="spot-flag" src="${esc(p.flag)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}${p.num ? `<span class="spot-num" aria-hidden="true">${esc(p.num)}</span>` : ''}<span class="spot-name" aria-hidden="true">${esc(short)}</span></span></li>`;
+  }).join('');
+  const L = F?.lineup, open = L && Date.parse(L.closes || L.kickoff) > (ctx.builtAt ? new Date(ctx.builtAt).getTime() : Date.now());
+  const vs = L ? `${L.isHome ? 'v' : 'at'} ${L.opp.shortName}` : '';
+  return `<figure class="art-xi">
+<figcaption class="art-xi-head"><span class="kicker">Kop On!’s predicted XI</span><span class="art-xi-form">${esc(team.formation)}</span></figcaption>
+<div class="pitch pitch-tap art-xi-pitch" aria-label="Kop On!’s predicted ${esc(club)} line-up (${esc(team.formation)}): tap a player for his stats" data-pl-ctx="${tapContext({ club, abbr: 'LIV', team: 'us', pl: null })}">${PITCH_LINES}<ol class="spots">${spots}</ol></div>
+<p class="visually-hidden">${esc(text)}</p>
+<div class="art-xi-cta"><p><strong>Would you pick the same side?</strong> ${open ? `Choose your own XI ${esc(vs)} and see how it compares with every other fan’s.` : 'Choose your own XI for the next match and see how it compares with every other fan’s.'}</p><a class="btn btn-primary" href="/fans/lineup/">Pick your XI${open ? ` ${esc(vs)}` : ''}</a></div>
+</figure>`;
+}
 
 export function articlePage(ctx, a, { draft = false, more = [] } = {}) {
   const path = draft ? previewPath(a) : articlePath(a);
@@ -32,7 +69,7 @@ ${ser ? `<p class="kicker art-series"><a href="/stats/#${esc(a.series)}">${esc(s
 ${draft ? '' : `<p class="share-top"><a class="share-jump" href="#share">${SHARE_ICON}<span>Share</span></a></p>`}
 </header>
 <div class="notes art-body">
-${markdown(a.body)}
+${markdown(a.body, { xi: (team, text) => xiGraphic(ctx, team, text) })}
 </div>
 ${draft ? '' : `<section id="share" class="art-share" aria-label="Share this article">${shareBlock(shareUrl, a.title)}</section>`}
 <footer class="art-foot">

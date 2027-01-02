@@ -1391,6 +1391,29 @@ def main():
             clip = dp.evaluate('navigator.clipboard.readText()')
             top = dp.evaluate("document.querySelector('.page-share').getBoundingClientRect().top")
             check(clip == 'https://koponpodcast.com/stats/' and 0 <= top < 900 and 'Link copied' in dp.inner_text('.page-share .share-status'), 'on a computer it copies the link and brings up the share links', f'{clip} top={top}')
+            # a predicted XI in an article is drawn on the Pick your XI pitch, with an invitation to pick your own
+            ap = browser.new_page(); ap.on('pageerror', lambda e: serr.append(str(e)))
+            for w in (390, 1280):
+                ap.set_viewport_size({'width': w, 'height': 900})
+                ap.goto(BASE + '/articles/liverpools-midfield-is-finally-clicking/', wait_until='networkidle')
+                fig = ap.locator('.art-xi')
+                check(fig.count() == 1 and fig.locator('.pitch .spot').count() == 11, f'article at {w}px: the predicted XI is a pitch with 11 players')
+                names = [n.upper() for n in fig.locator('.spot-name').all_inner_texts()]
+                check(names == ['BECKER', 'BRADLEY', 'KONATE', 'VAN DIJK', 'KERKEZ', 'GRAVENBERCH', 'MAC ALLISTER', 'SALAH', 'SZOBOSZLAI', 'WIRTZ', 'EKITIKE'] and 'Conor Bradley' in fig.locator('.spot').nth(1).get_attribute('aria-label'), 'each player is found in the squad (Bradley is Conor, not Barcola), in the order written', str(names))
+                check(fig.locator('.face img').count() >= 1 and fig.locator('.spot-num').count() == 11, 'faces and shirt numbers, as on Pick your XI')
+                boxes = [b for b in (fig.locator('.spot').nth(k).bounding_box() for k in range(11)) if b]
+                rb, lb = boxes[1], boxes[4]
+                check(rb['x'] > lb['x'], 'the right back (written first) is on the right, the left back on the left')
+                check(ap.evaluate('document.documentElement.scrollWidth') <= w, f'article XI fits at {w}px')
+                cta = fig.locator('.art-xi-cta a')
+                check(cta.get_attribute('href') == '/fans/lineup/' and 'Pick your XI' in cta.inner_text(), 'an invitation to pick your own XI')
+                col = ap.evaluate("getComputedStyle(document.querySelector('.art-xi-cta a')).color")
+                check(col == 'rgb(255, 255, 255)', 'the button text is white on red', col)
+                fig.locator('.lv-tap').nth(9).click(); ap.wait_for_timeout(800)
+                check(ap.locator('dialog[open]').count() == 1 and 'Wirtz' in ap.locator('dialog[open]').inner_text(), 'tapping a player opens his pop-up')
+                ap.keyboard.press('Escape'); ap.wait_for_timeout(200)
+                if SHOTS: fig.screenshot(path=f'{SHOTS}/article-xi-{w}.png')
+            ap.close()
             draft = get('/articles/preview/fedcba9876543210/')[1] if get('/articles/preview/fedcba9876543210/')[0] == 200 else ''
             ed = get('/editor/')[1]
             check('data-share' not in ed and (not draft or 'data-share' not in draft), 'private pages (the editor, draft previews) have no share buttons')
