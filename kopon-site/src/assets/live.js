@@ -11,7 +11,7 @@ if (app) {
   const $ = (id) => document.getElementById(id);
   const TEAM = app.dataset.team || '364';
   const baseTitle = document.title;
-  let data = null, seen = null, timer = null, lastFetch = 0, side = null, showAll = false, failures = 0, drawn = '';
+  let data = null, seen = null, timer = null, lastFetch = 0, showAll = false, failures = 0, drawn = '';
 
   // ---- faces: Liverpool's squad photos from the fan zone ----------------------------------
   const fold = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -112,11 +112,19 @@ ${m.state === 'post' && !m.postponed ? '<p class="lv-after"><a href="/fans/">Rat
     return b.length ? `<span class="lv-marks" aria-hidden="true">${b.join('')}</span>` : '';
   }
   const said = (p) => [p.goals?.length ? `${p.goals.length} goal${p.goals.length > 1 ? 's' : ''}` : '', p.red ? 'sent off' : p.yellow ? 'booked' : '', p.off ? `substituted ${p.off}` : '', p.on ? `came on ${p.on}` : ''].filter(Boolean).join(', ');
+  // the Premier League's own headshot, for players from other clubs (by Opta id); initials if there's none
+  const plPhoto = (p) => (/^\d{3,9}$/.test(String(p?.opta || '')) ? `https://resources.premierleague.com/premierleague25/photos/players/110x140/${p.opta}.png` : '');
+  // both teams' line-ups, home then away: side by side on wider screens, one under the other on phones
+  function lineupsHtml(m) {
+    return `<div class="lv-xis">${['home', 'away'].map((s) => { const t = s === 'home' ? m.home : m.away, lu = m.lineups?.[s];
+      return `<div class="lv-xi-team" data-side="${s}"><h3 class="lv-xi-h">${t?.logo && /^https:\/\//.test(t.logo) ? `<img src="${esc(t.logo)}" alt="" width="28" height="28" loading="lazy" onerror="this.remove()">` : ''}<span>${esc(t?.short || t?.name || '')}</span>${lu?.formation ? `<small class="lv-form">${esc(lu.formation)}</small>` : ''}</h3>${lineupHtml(m, s)}</div>`; }).join('')}</div>
+<p class="fine lv-tip">Tap any player, on either team, for his season stats wheel, and to compare him with anyone in the Premier League.</p>`;
+  }
   function lineupHtml(m, s) {
     const lu = m.lineups?.[s];
     if (!lu) return `<p class="fine">${m.state === 'pre' ? 'Line-ups usually come out an hour before kick-off.' : 'Line-ups not available.'}</p>`;
     const team = s === (m.home.id === TEAM ? 'home' : 'away') ? 'us' : 'opp';
-    const person = (p) => { const sq = team === 'us' ? squadOf(p.name) : null; return { name: p.name, photo: sq?.photo || '', short: sq?.short || shortName(p.name) }; };
+    const person = (p) => { const sq = team === 'us' ? squadOf(p.name) : null; return { name: p.name, photo: sq?.photo || plPhoto(p), short: sq?.short || shortName(p.name) }; };
     let pitch = '';
     if (lu.formation && lu.xi.length === 11) {
       const slots = formationSlots(lu.formation);
@@ -126,10 +134,9 @@ ${m.state === 'post' && !m.postponed ? '<p class="lv-after"><a href="/fans/">Rat
       }).join('')}</ol></div>`;
     }
     const list = (arr, k) => arr.map((p, i) => `<li class="lv-tap" data-pk="${s}:${k}:${i}" tabindex="0" role="button" aria-label="${esc(p.name)}: season stats">${face(person(p), { size: 'xs', team })}<span class="lv-pn">${p.num ? `<b>${esc(p.num)}</b> ` : ''}${esc(p.name)}</span><span class="lv-pd">${esc(said(p))}</span></li>`).join('');
-    return `<p class="lv-form">${esc(lu.formation || '')}</p>${pitch}${pitch ? '' : `<h3 class="h3">Starting XI</h3><ul class="lv-list">${list(lu.xi, 'xi')}</ul>`}
+    return `${pitch}${pitch ? '' : `<h3 class="h3">Starting XI</h3><ul class="lv-list">${list(lu.xi, 'xi')}</ul>`}
 <p class="visually-hidden">Starting eleven: ${esc(lu.xi.map((p) => `${p.name}${said(p) ? ` (${said(p)})` : ''}`).join('; '))}.</p>
-${lu.subs?.length ? `<h3 class="h3">Substitutes</h3><ul class="lv-list">${list(lu.subs, 'subs')}</ul>` : ''}
-<p class="fine lv-tip">Tap a player for his season stats wheel, and to compare him with anyone in the Premier League.</p>`;
+${lu.subs?.length ? `<h3 class="h3">Substitutes</h3><ul class="lv-list">${list(lu.subs, 'subs')}</ul>` : ''}`;
   }
 
   // ---- tap a player: his stats wheel, and compare -------------------------------------------------
@@ -142,7 +149,7 @@ ${lu.subs?.length ? `<h3 class="h3">Substitutes</h3><ul class="lv-list">${list(l
     const sq = team === 'us' ? squadOf(p.name) : null;
     import('./player-card.js').then(({ openPlayer }) => openPlayer({
       name: p.name, opta: p.opta || '', num: p.num, abbr: club.abbr || '', club: club.short || club.name || '',
-      photo: sq?.photo || '', team, pl: /premier league/i.test(m.comp || '') ? true : null,
+      photo: sq?.photo || plPhoto(p), team, pl: /premier league/i.test(m.comp || '') ? true : null,
       st: p.st || null, vs: (sd === 'home' ? m.away : m.home).short || '', mins: p.st ? minsOf(m, p, k === 'xi') : null,
       optaMatch: m.optaMatch || '', live: m.state === 'in',
     }, el)).catch(() => {});
@@ -178,9 +185,7 @@ ${lu.subs?.length ? `<h3 class="h3">Substitutes</h3><ul class="lv-list">${list(l
       $('lv-ptabs').innerHTML = ['home', 'away'].map((s) => `<button type="button" class="chip" data-side="${s}" aria-pressed="${s === pside}">${esc((s === 'home' ? m.home : m.away).short)}</button>`).join('');
       $('lv-pl').innerHTML = playersHtml(m, pside);
       $('lv-players').hidden = !['in', 'post'].includes(m.state);
-      side ||= ours;
-      $('lv-tabs').innerHTML = ['home', 'away'].map((s) => `<button type="button" class="chip" data-side="${s}" aria-pressed="${s === side}">${esc((s === 'home' ? m.home : m.away).short)}</button>`).join('');
-      $('lv-xi').innerHTML = lineupHtml(m, side);
+      $('lv-xi').innerHTML = lineupsHtml(m);
       // shot map, chance quality and momentum: only redrawn when something changed (keeps the shot list open)
       const g = { shots: m.shots || [], momentum: m.momentum || null };
       $('lv-graphics').hidden = !g.shots.length && !g.momentum;
@@ -239,7 +244,6 @@ ${lu.subs?.length ? `<h3 class="h3">Substitutes</h3><ul class="lv-list">${list(l
     else { clearTimeout(timer); timer = setTimeout(load, 15000); }
   });
   $('lv-ptabs')?.addEventListener('click', (e) => { const b = e.target.closest('[data-side]'); if (!b || !data) return; pside = b.dataset.side; render(data); $('lv-ptabs').querySelector(`[data-side="${pside}"]`)?.focus(); });
-  $('lv-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-side]'); if (!b || !data) return; side = b.dataset.side; render(data); $('lv-tabs').querySelector(`[data-side="${side}"]`)?.focus(); });
   $('lv-more').addEventListener('click', () => { showAll = true; if (data) render(data); });
   load();
 }

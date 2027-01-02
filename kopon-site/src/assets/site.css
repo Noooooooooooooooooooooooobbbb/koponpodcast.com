@@ -895,7 +895,12 @@ body.opp-open .opp-tab { visibility: hidden; }
 .lv-stats .d-h, .lv-stats .d-a { white-space: nowrap; }
 .lv-stats .d-bar { width: calc(100% - 66px); }
 .lv-tabs { margin: 0 0 12px; }
-.lv-form { margin: 0 0 6px; font-size: 13px; font-weight: 700; letter-spacing: .1em; color: var(--muted); }
+.lv-form { margin-left: auto; font-size: 13px; font-weight: 700; letter-spacing: .1em; color: var(--muted); }
+.lv-xis { display: grid; gap: 22px; }
+@media (min-width: 760px) { .lv-xis { grid-template-columns: 1fr 1fr; gap: 20px; } }
+.lv-xi-team { min-width: 0; }
+.lv-xi-h { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 1.05rem; font-weight: 800; }
+.lv-xi-h img { width: 28px; height: 28px; object-fit: contain; }
 .lv-pitch .lv-was { opacity: .62; }
 .lv-marks { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; font-weight: 800; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.8); }
 .lv-marks .lv-card { width: 9px; height: 12px; margin: 0 2px; }

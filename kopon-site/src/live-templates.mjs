@@ -48,7 +48,6 @@ export function livePage(ctx) {
 </section>
 <section class="block lv-lineups" id="lv-lineups" aria-labelledby="lv-xi-h" hidden>
 <h2 class="h2" id="lv-xi-h">Line-ups</h2>
-<div class="chips lv-tabs" id="lv-tabs" role="group" aria-label="Choose a team"></div>
 <div id="lv-xi"></div>
 </section>
 <section class="block lv-players" id="lv-players" aria-labelledby="lv-pl-h" hidden>

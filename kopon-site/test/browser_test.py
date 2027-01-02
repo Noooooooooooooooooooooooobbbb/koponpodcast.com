@@ -1239,10 +1239,14 @@ def main():
                 check(t is not None and 'Havertz' in t and d['min'] in t and 'Goal' in t, "live: tap Arsenal's goal on the shot map: Havertz, and the minute", f'{d} {t!r}'[:200])
                 page.keyboard.press('Escape')
                 page.click('#lv-g .mg-table summary')
-                check(page.locator('#lv-xi .spot').count() == 11 and 'ISAK' in page.inner_text('#lv-xi').upper(), "live: Liverpool's line-up on the pitch")
-                page.click('#lv-tabs [data-side="away"]')
-                check('RAYA' in page.inner_text('#lv-xi').upper() and page.get_attribute('#lv-tabs [data-side="away"]', 'aria-pressed') == 'true', "live: switch to Arsenal's line-up")
-                page.click('#lv-tabs [data-side="home"]')
+                check(page.locator('#lv-xi [data-side="home"] .spot').count() == 11 and 'ISAK' in page.inner_text('#lv-xi [data-side="home"]').upper(), "live: Liverpool's line-up on the pitch")
+                check(page.locator('#lv-xi [data-side="away"] .spot').count() == 11 and 'RAYA' in page.inner_text('#lv-xi [data-side="away"]').upper() and 'Arsenal' in page.inner_text('#lv-xi [data-side="away"] .lv-xi-h'), "live: Arsenal's line-up on its own pitch, at the same time")
+                check(page.locator('#lv-tabs').count() == 0 and page.locator('#lv-xi .lv-tip').count() == 1, 'live: no team buttons to switch between; one tip line')
+                hb, ab = page.locator('#lv-xi [data-side="home"]').bounding_box(), page.locator('#lv-xi [data-side="away"]').bounding_box()
+                check(abs(hb['y'] - ab['y']) < 2 and ab['x'] > hb['x'] + hb['width'] - 1, 'live at 1280px: the two line-ups side by side, home on the left')
+                oi = page.locator('#lv-xi [data-side="away"] .face img')
+                opp_img = oi.first.get_attribute('src') if oi.count() else ''
+                check(opp_img == '' or 'resources.premierleague.com/premierleague25/photos/players/' in opp_img, "live: the opposition's faces are the Premier League's own photos (or initials)", opp_img)
                 # tap a player: his stats wheel, and compare him with anyone
                 wz = page.locator('#lv-xi .lv-tap[aria-label^="Florian Wirtz"]')
                 if wz.count():
@@ -1255,10 +1259,9 @@ def main():
                     check(not page.evaluate("document.querySelector('.pc-dlg').open") and 'Florian Wirtz' in (page.evaluate("document.activeElement.getAttribute('aria-label')") or ''), 'live: Escape closes it and goes back to the player')
                 else:
                     check(False, 'live: Florian Wirtz is in the replayed line-up to tap')
-                page.click('#lv-tabs [data-side="away"]')
                 page.locator('#lv-xi .lv-tap[aria-label^="David Raya"]').click(); page.wait_for_selector('.pc-dlg[open]'); page.wait_for_function("!document.getElementById('pc-body').textContent.includes('Loading')")
                 check('No Premier League numbers for David Raya' in page.inner_text('#pc-body'), 'live: a player with no numbers says so')
-                page.keyboard.press('Escape'); page.click('#lv-tabs [data-side="home"]')
+                page.keyboard.press('Escape'); page.wait_for_timeout(150)
                 check(page.title() == "Liverpool 0–1 Arsenal (21') | Kop On! live", f'live: the score in the browser tab ({page.title()})')
                 # the page checks again by itself: half-time
                 setnow(55); page.clock.fast_forward('00:31'); until("document.getElementById('lv-board').innerText.toLowerCase().includes('half-time')")
@@ -1268,7 +1271,7 @@ def main():
                 check(shots_ht > shots21 and page.locator('#lv-g .mg-table[open]').count() == 1 and page.locator('#lv-g .mg-table tbody tr').count() >= shots_ht, f'live: the graphics update ({shots21} → {shots_ht} shots) and the open shot list stays open')
                 # 82 minutes: substitutions on the pitch and the bench
                 setnow(100); page.clock.fast_forward('00:31'); until("document.getElementById('lv-board').innerText.includes(\"82'\")")
-                check(page.locator('#lv-xi .lv-was').count() == 5 and '↓59' in page.inner_text('#lv-xi') and 'came on 59' in page.inner_text('#lv-xi'), 'live: who has been substituted, and who came on')
+                check(page.locator('#lv-xi [data-side="home"] .lv-was').count() == 5 and '↓59' in page.inner_text('#lv-xi') and 'came on 59' in page.inner_text('#lv-xi'), 'live: who has been substituted, and who came on')
                 check(page.locator('.lv-ev').count() == 10 and page.is_visible('#lv-more'), 'live: the latest 10 moments, with a "Show all" button')
                 page.click('#lv-more'); check(page.locator('.lv-ev').count() == 16 and not page.is_visible('#lv-more'), 'live: "Show all" shows every moment')
                 # ESPN goes quiet: the last score stays, with a calm message
@@ -1293,7 +1296,6 @@ def main():
                 asked = []
                 page.route('**/api/player-match**', lambda r: (asked.append(r.request.url), r.fulfill(json=pm)))
                 page.clock.fast_forward('05:00'); until("!!document.querySelector('#lv-xi')")
-                page.click('#lv-tabs [data-side="home"]')
                 page.locator('#lv-xi .lv-tap[aria-label^="Florian Wirtz"]').click(); page.wait_for_selector('.pc-dlg .ms-grp', timeout=8000)
                 heads = [' '.join(h.inner_text().split()).upper() for h in page.locator('.ms-gh').all()]
                 check(heads == ['⚽ ATTACK', '🎯 PASSING AND CREATING', '🛡️ DEFENDING', '🏃 RUNNING WITH THE BALL'] and 'm=2645351&p=424876' in (asked[0] if asked else ''), f'live: a player\'s match numbers in groups: attack, passing, defending, running ({heads})')
@@ -1324,7 +1326,10 @@ def main():
                 setnow(100)
                 ctx = fan_context(browser, 390, 844, when=iso(100)); page = ctx.new_page()
                 page.goto(BASE + '/live/', wait_until='networkidle'); page.wait_for_selector('.lv-num', timeout=8000)
-                check(page.evaluate("document.documentElement.scrollWidth <= innerWidth") and page.locator('#lv-xi .spot').count() == 11, 'live @390: no sideways scrolling, line-up on the pitch')
+                check(page.evaluate("document.documentElement.scrollWidth <= innerWidth") and page.locator('#lv-xi .spot').count() == 22, 'live @390: no sideways scrolling, both line-ups on the pitch')
+                hb, ab = page.locator('#lv-xi [data-side="home"]').bounding_box(), page.locator('#lv-xi [data-side="away"]').bounding_box()
+                check(ab['y'] >= hb['y'] + hb['height'] - 1, 'live @390: the away line-up under the home one')
+                if SHOTS: page.locator('#lv-lineups').screenshot(path=f'{SHOTS}/live-lineups-390.png')
                 ctx.close()
                 ctx = fan_context(browser, 360, 740, when=iso(100)); page = ctx.new_page()
                 page.goto(BASE + '/live/', wait_until='networkidle'); page.wait_for_selector('.lv-num', timeout=8000)
