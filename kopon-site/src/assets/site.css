@@ -897,7 +897,12 @@ body.opp-open .opp-tab { visibility: hidden; }
 .lv-tabs { margin: 0 0 12px; }
 .lv-form { margin-left: auto; font-size: 13px; font-weight: 700; letter-spacing: .1em; color: var(--muted); }
 .lv-xis { display: grid; gap: 22px; }
-@media (min-width: 760px) { .lv-xis { grid-template-columns: 1fr 1fr; gap: 20px; } }
+@media (min-width: 760px) {
+  .lv-xis { grid-template-columns: 1fr 1fr; gap: 28px; }
+  .lv-xis .lv-pitch { max-width: none; }
+  .lv-xis .lv-list { columns: 1; }
+}
+.lv-xis .lv-pitch { max-width: none; }
 .lv-xi-team { min-width: 0; }
 .lv-xi-h { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 1.05rem; font-weight: 800; }
 .lv-xi-h img { width: 28px; height: 28px; object-fit: contain; }
